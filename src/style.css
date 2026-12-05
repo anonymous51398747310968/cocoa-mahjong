@@ -131,7 +131,7 @@ button { font-family: inherit; cursor: pointer; }
 .ch.em { color: #e0562f; font-weight: 800; }
 ruby rt { font-size: 19px; font-weight: 800; color: #b07a4a; letter-spacing: 0; opacity: 0; text-shadow: none; }
 ruby rt.v { opacity: 1; }
-.msg .next { position: absolute; right: 58px; bottom: 28px; width: 34px; height: 34px; opacity: 0; font-size: 0; }
+.msg .next { position: absolute; right: 96px; bottom: 34px; width: 34px; height: 34px; opacity: 0; font-size: 0; }
 .msg .next::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, #f7b98a, var(--pink)); transform: rotate(45deg); border-radius: 7px; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--pink2); }
 .msg .next.on { opacity: 1; animation: bob .9s infinite; }
 @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(9px); } }
@@ -485,4 +485,5 @@ ruby rt.v { opacity: 1; }
 .ct-out { margin-top: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 21px; color: var(--brown2); }
 .ct-out textarea { height: 64px; resize: none; border-radius: 16px; border: 3px solid var(--line); background: #fff; padding: 8px 14px; font: 15px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); -webkit-user-select: text; user-select: text; }
 .ct-panel .foot { margin-top: 18px; }
+.ct-panel .foot .btn.warn { background: linear-gradient(#fff3f0, #ffd9cf); color: #c0392b; box-shadow: 0 0 0 4px #e8836f, 0 9px 0 1px rgba(107,74,52,.22); }
 .ct-panel .foot .btn { height: 72px; font-size: 28px; padding: 0 44px; }

@@ -94,7 +94,7 @@ export async function openCropTool(panel: HTMLElement, onClose: () => void): Pro
         </div>
       </div>
     </div>
-    <div class="ct-out"><span>調整が終わったら「コピー」を押して、チャットに貼ってください</span><textarea id="ctOut" readonly spellcheck="false"></textarea></div>
+    <div class="ct-out"><span>調整が終わったら「コピー」を押して、チャットに貼ってください(コピーできないときは、下の枠の中を選んでコピー)</span><textarea id="ctOut" readonly spellcheck="false"></textarea></div>
     <div class="foot"><button class="btn" id="ctClear">調整を全部取り消す</button><button class="btn" id="ctCopy">コピー</button><button class="btn primary" id="ctClose">とじる</button></div>`;
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string): T => panel.querySelector(`#${id}`) as T;
@@ -118,8 +118,14 @@ export async function openCropTool(panel: HTMLElement, onClose: () => void): Pro
     b.classList.toggle('none', !c.has.icon && !c.has.sprite);
   };
 
+  // 書き込み済みの値に、このブラウザでの調整を重ねた全体を出す。貼ってもらえば、そのまま全部を差し替えられる
   const renderOut = (): void => {
-    $<HTMLTextAreaElement>('ctOut').value = `顔枠の調整 ${JSON.stringify(draft)}`;
+    const all: CropTable = {};
+    for (const who of new Set([...Object.keys(ICON_CROPS), ...Object.keys(draft)]) as Set<CharId>) {
+      const merged = { ...ICON_CROPS[who], ...draft[who] };
+      if (Object.keys(merged).length) all[who] = merged;
+    }
+    $<HTMLTextAreaElement>('ctOut').value = `顔枠の調整 ${JSON.stringify(all)}`;
   };
 
   const renderEdit = (): void => {
@@ -246,19 +252,36 @@ export async function openCropTool(panel: HTMLElement, onClose: () => void): Pro
     renderOut();
   });
 
+  // ほかの表情も、同じ種類の絵(立ち絵どうし、顔アイコンどうし)だけそろえる。
+  // ふつうの顔が顔アイコン(_icon.png)なら、立ち絵の値で上書きしない
   $('ctSame').addEventListener('click', () => {
     const c = current(sel.who, sel.face);
     if (!c) return;
     for (const face of FACES) {
-      if (face === sel.face || !cellOf(sel.who, face).has[c.src]) continue;
+      if (face === sel.face || current(sel.who, face)?.src !== c.src) continue;
       store(sel.who, face, { ...c });
       renderCell(sel.who, face);
     }
     renderOut();
   });
 
+  // 全部取り消すときは、もう一度押してもらう(ページによっては確認の窓が出せないため、ボタンで確かめる)
+  let clearArmed = 0;
   $('ctClear').addEventListener('click', () => {
-    if (!window.confirm('このブラウザで調整した値を、全部取り消しますか？')) return;
+    const b = $('ctClear');
+    if (!clearArmed) {
+      b.textContent = 'もう一度押すと全部取り消します';
+      b.classList.add('warn');
+      clearArmed = window.setTimeout(() => {
+        clearArmed = 0;
+        if (panel.isConnected) { b.textContent = '調整を全部取り消す'; b.classList.remove('warn'); }
+      }, 3000);
+      return;
+    }
+    clearTimeout(clearArmed);
+    clearArmed = 0;
+    b.textContent = '調整を全部取り消す';
+    b.classList.remove('warn');
     draft = {};
     clearDraft();
     setDraft(draft);
