@@ -1,9 +1,11 @@
-// 対局画面の試作。局の途中(東1局、7巡目)の場面から始め、自分のツモと打牌が動く。
+// 対局画面の試作。局の途中(東1局、7巡目)の場面から始め、自分のツモと打牌、リーチ、ポン、ツモ・ロンの宣言が動く。
 // 相手は「引いた牌をそのまま捨てる」だけで、鳴きもあがりもしない。見た目と操作感を確かめるためのもの。
-import { Shoupai, Util } from '@kobalab/majiang-core';
+// チー、カン、点数の計算は、まだ無い。
+import { Game, Shoupai, Util, rule } from '@kobalab/majiang-core';
 import { sfx } from '../audio';
-import { save } from '../state';
+import { persist, save } from '../state';
 import type { Table } from '../table';
+import { tileNum } from '../tiles';
 import { MatchHud, type ActButton, type SeatInfo } from './hud';
 import { MatchView, type HandSlot, type SeatState } from './view';
 
@@ -14,6 +16,11 @@ function paistr(codes: string[]): string {
   const by: Record<string, string> = { m: '', p: '', s: '', z: '' };
   for (const c of codes) by[c[0]] += c[1];
   return (['m', 'p', 's', 'z'] as const).filter((k) => by[k]).map((k) => k + by[k]).join('');
+}
+
+/** 赤い5を普通の5として見た書き方(同じ牌かどうかを比べるとき) */
+function norm(code: string): string {
+  return code[0] + tileNum(code);
 }
 
 /** 決まった並びの乱数(試作の場面を毎回同じにする) */
@@ -37,6 +44,13 @@ function fullSet(): string[] {
 /** 打牌に使うキー(キーボードの最上段の左から13個)。e.code で見るので、日本語入力中でも効く */
 const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'IntlYen'];
 
+/** 自分から見た、牌を出した人の向き(ライブラリの書き方)。1:下家 2:対面 3:上家 */
+const DIR = ['', '+', '=', '-'];
+
+const RULE = rule();
+
+type Choice = 'pon' | 'ron' | 'pass';
+
 export class MatchProto {
   active = false;
   private view: MatchView;
@@ -46,17 +60,22 @@ export class MatchProto {
   private pool: string[] = [];
   private remaining = 0;
   private kyotaku = 0;
-  private turn = 0;
   private riichiPending = false;
   private myTurn = false;
   private runId = 0;
   private dora: string[] = [];
+  /** ロンを見送ったあと、次に自分が捨てるまでロンできない(リーチ中はずっと) */
+  private skippedRon = false;
+  private riichiSkipped = false;
+  /** 試作の場面で、最初の一巡にリゼが發を捨てる(ポンのボタンを見せるため) */
+  private stagedPon = false;
+  private choose: ((c: Choice) => void) | null = null;
   onMenu: (() => void) | null = null;
 
   constructor(private table: Table, private root: HTMLElement) {
     this.view = new MatchView(table);
     this.hud = new MatchHud(root);
-    this.view.onDiscard = (s) => void this.discard(s);
+    this.view.onAssistChanged = () => this.hud.setDora(this.dora, this.table.assistOn);
     root.addEventListener('pointermove', (e) => {
       if (!this.active) return;
       const p = this.stagePoint(e);
@@ -103,13 +122,13 @@ export class MatchProto {
       { who: 'cocoa', name: 'ココア', wind: 2 },
       { who: 'chino', name: 'チノ', wind: 3 },
     ];
-    await this.hud.build(infos, '試作版：あなたのツモと打牌だけが動きます。相手は引いた牌をそのまま捨てます');
+    await this.hud.build(infos, '試作版：相手は引いた牌をそのまま捨てます。チー、カン、点数の計算はまだありません');
     if (run !== this.runId) return;
     this.hud.on('mtMenu', () => this.onMenu?.());
     this.hud.on('mtAssist', () => {
       save.settings.tileAssist = !save.settings.tileAssist;
+      persist();
       this.table.setAssist(save.settings.tileAssist);
-      this.hud.setDora(this.dora, save.settings.tileAssist);
       sfx('select');
     });
 
@@ -127,6 +146,10 @@ export class MatchProto {
     ];
     this.kyotaku = 1;
     this.riichiPending = false;
+    this.skippedRon = false;
+    this.riichiSkipped = false;
+    this.stagedPon = true;
+    this.choose = null;
     this.dora = ['p4'];
     this.hand = ['m2', 'm3', 'm4', 'p0', 'p6', 'p7', 's3', 's4', 's5', 's7', 's8', 'z6', 'z6'];
     const firstDraw = 'z3';
@@ -152,8 +175,9 @@ export class MatchProto {
     this.view.buildPanel();
     this.view.setPonds();
     this.view.layoutHands();
+    this.view.setSelfMelds([]);
     this.view.setStick(2, true);
-    this.hud.setDora(this.dora, save.settings.tileAssist);
+    this.hud.setDora(this.dora, this.table.assistOn);
     this.hud.setRiichi(2, true);
     this.view.setHand(this.hand, null, false);
     this.updateKeys();
@@ -167,13 +191,13 @@ export class MatchProto {
     this.active = false;
     this.runId++;
     this.myTurn = false;
+    this.choose = null;
     this.view.handEnabled = false;
     this.view.close();
     this.root.innerHTML = '';
   }
 
   private setTurn(seat: number): void {
-    this.turn = seat;
     this.view.updatePanel({ round: '東1局', honba: 0, kyotaku: this.kyotaku, remaining: this.remaining, turn: seat });
     this.hud.setTurn(seat);
   }
@@ -182,6 +206,12 @@ export class MatchProto {
     const slots = this.view.handSlots();
     const d = this.view.drawnSlot;
     this.hud.setKeys(slots.filter((s) => s !== d).map((s) => s.x), d ? d.x : null);
+  }
+
+  /** 自分の手(鳴いた牌も含む)。extra は引いた牌 */
+  private shoupai(extra?: string): Shoupai {
+    const melds = this.seats[0].melds.map((m) => ',' + m.codes[0][0] + m.codes.map((c) => c[1]).join('') + (m.sideways === 2 ? '+' : m.sideways === 1 ? '=' : '-'));
+    return Shoupai.fromString(paistr(this.hand) + (extra ?? '') + melds.join(''));
   }
 
   // ---- 自分の番 ----
@@ -197,22 +227,22 @@ export class MatchProto {
     for (const s of this.view.handSlots()) s.locked = lockAll && s !== this.view.drawnSlot;
     this.updateKeys();
     sfx('tile');
+    this.startMyTurn();
+  }
+
+  private startMyTurn(): void {
     this.myTurn = true;
     this.view.handEnabled = true;
     this.refreshActs();
   }
 
-  private shoupai14(): Shoupai {
-    const d = this.view.drawnSlot;
-    return Shoupai.fromString(paistr(this.hand) + (d ? d.code : ''));
-  }
-
   private refreshActs(): void {
     const list: ActButton[] = [];
-    if (this.myTurn) {
-      const sp = this.shoupai14();
-      if (Util.xiangting(sp) === -1) list.push({ id: 'tsumo', label: 'ツモ', kind: 'win' });
-      if (!this.seats[0].riichi && !this.riichiPending && this.seats[0].score >= 1000 && this.remaining >= 4 && this.riichiChoices().length) {
+    const d = this.view.drawnSlot;
+    if (this.myTurn && d) {
+      const sp = this.shoupai(d.code);
+      if (Game.allow_hule(RULE, sp, null, 0, 0, this.seats[0].riichi || this.remaining === 0)) list.push({ id: 'tsumo', label: 'ツモ', kind: 'win' });
+      if (!this.seats[0].riichi && !this.riichiPending && !this.seats[0].melds.length && this.seats[0].score >= 1000 && this.remaining >= 4 && this.riichiChoices().length) {
         list.push({ id: 'riichi', label: 'リーチ', kind: 'riichi' });
       }
     }
@@ -221,7 +251,9 @@ export class MatchProto {
 
   /** 捨てるとテンパイになる牌 */
   private riichiChoices(): string[] {
-    const sp = this.shoupai14();
+    const d = this.view.drawnSlot;
+    if (!d) return [];
+    const sp = this.shoupai(d.code);
     const out: string[] = [];
     for (const p of sp.get_dapai() ?? []) {
       const c = p.replace('_', '');
@@ -239,18 +271,28 @@ export class MatchProto {
       this.hud.flash('リーチ', '#e2668a');
       this.refreshActs();
     } else if (id === 'tsumo') {
-      this.myTurn = false;
-      this.view.handEnabled = false;
+      this.finishWin('ツモ', '#ee9d4c');
+    } else if (id === 'pon' || id === 'ron' || id === 'pass') {
+      const c = this.choose;
+      this.choose = null;
       this.hud.setActs([], () => undefined);
-      this.hud.flash('ツモ', '#ee9d4c');
-      this.hud.showEnd('あがり！', '試作版では、点数の計算と表示はまだありません。', 'もう一度', () => this.restart());
+      c?.(id);
     }
+  }
+
+  private finishWin(word: string, color: string): void {
+    this.myTurn = false;
+    this.view.handEnabled = false;
+    this.hud.setActs([], () => undefined);
+    this.hud.flash(word, color);
+    this.hud.showEnd('あがり！', '試作版では、点数の計算と表示はまだありません。', 'もう一度', () => this.restart());
   }
 
   private async discard(slot: HandSlot): Promise<void> {
     if (!this.myTurn || slot.locked) return;
+    const drawn = this.view.drawnSlot;
     // リーチのあとは、引いた牌しか捨てられない
-    if (this.seats[0].riichi && slot !== this.view.drawnSlot) return;
+    if (this.seats[0].riichi && slot !== drawn) return;
     this.myTurn = false;
     this.view.handEnabled = false;
     this.hud.setActs([], () => undefined);
@@ -258,15 +300,17 @@ export class MatchProto {
     const code = slot.code;
     const sideways = this.riichiPending;
     // 手牌から抜く(引いた牌を捨てたときは、手牌はそのまま)
-    if (slot !== this.view.drawnSlot) {
+    if (slot !== drawn) {
       this.hand.splice(this.hand.indexOf(code), 1);
-      this.hand.push(this.view.drawnSlot!.code);
+      if (drawn) this.hand.push(drawn.code);
     }
     for (const s of this.view.handSlots()) s.locked = false;
+    this.skippedRon = false;
     await this.view.removeFromHand(slot);
     if (run !== this.runId) return;
     this.view.setHand(this.hand, null);
     this.hud.setKeys([], null);
+    this.seats[0].discards.push({ code, sideways });
     await this.view.addDiscard(0, { code, sideways });
     if (sideways) {
       this.riichiPending = false;
@@ -289,7 +333,14 @@ export class MatchProto {
       this.setTurn(seat);
       await wait(0.35);
       if (run !== this.runId) return;
-      const code = this.pool.pop()!;
+      let code = this.pool.pop()!;
+      if (this.stagedPon && seat === 1) {
+        // 試作の場面: リゼが發を捨てる。山に残っていれば、引いた牌と入れ替える
+        this.stagedPon = false;
+        const k = this.pool.indexOf('z6');
+        if (k >= 0) this.pool[k] = code;
+        code = 'z6';
+      }
       this.remaining = this.pool.length;
       this.view.drawFromWall();
       this.view.setOppDrawn(seat, true);
@@ -297,13 +348,76 @@ export class MatchProto {
       await wait(0.8);
       if (run !== this.runId) return;
       this.view.setOppDrawn(seat, false);
+      this.seats[seat].discards.push({ code, sideways: false });
       await this.view.addDiscard(seat, { code, sideways: false });
       if (run !== this.runId) return;
+      const c = await this.offerCall(seat, code);
+      if (run !== this.runId) return;
+      if (c === 'ron') return this.finishWin('ロン', '#ee9d4c');
+      if (c === 'pon') return this.pon(seat, code);
     }
     if (!this.pool.length) return this.ryukyoku();
     await wait(0.3);
     if (run !== this.runId) return;
     this.drawSelf(this.pool.pop()!);
+  }
+
+  /** 相手の捨てた牌で、ロンかポンができればボタンを出して待つ */
+  private offerCall(seat: number, code: string): Promise<Choice | null> {
+    const me = this.seats[0];
+    const sp = this.shoupai();
+    const furiten = this.skippedRon || this.riichiSkipped || this.isFuriten(sp);
+    const canRon = Game.allow_hule(RULE, sp, code + DIR[seat], 0, 0, me.riichi || this.remaining === 0, !furiten);
+    const canPon = !me.riichi && this.pool.length > 0 && this.hand.filter((c) => norm(c) === norm(code)).length >= 2;
+    if (!canRon && !canPon) return Promise.resolve(null);
+    const list: ActButton[] = [];
+    if (canRon) list.push({ id: 'ron', label: 'ロン', kind: 'win' });
+    if (canPon) list.push({ id: 'pon', label: 'ポン', kind: 'call' });
+    list.push({ id: 'pass', label: 'パス', kind: 'pass' });
+    this.hud.setActs(list, (id) => this.press(id));
+    sfx('pop');
+    return new Promise((resolve) => {
+      this.choose = (c) => {
+        if (c === 'pass' && canRon) {
+          // ロンを見送ると、次に自分が捨てるまでロンできない。リーチ中なら、この局はずっと
+          this.skippedRon = true;
+          if (me.riichi) this.riichiSkipped = true;
+        }
+        resolve(c);
+      };
+    });
+  }
+
+  /** 待ちの牌を、自分で捨てていたらロンできない */
+  private isFuriten(sp: Shoupai): boolean {
+    if (Util.xiangting(sp) !== 0) return false;
+    const waits = new Set(Util.tingpai(sp).map(norm));
+    return this.seats[0].discards.some((d) => waits.has(norm(d.code)));
+  }
+
+  private async pon(seat: number, code: string): Promise<void> {
+    sfx('select');
+    this.hud.flash('ポン', '#3f9a62');
+    this.seats[seat].discards.pop();
+    this.view.popDiscard(seat);
+    // 手から同じ牌を2枚。赤い5は残せるなら残す
+    const take: string[] = [];
+    for (const c of [...this.hand].sort((a, b) => (a === norm(a) ? -1 : 1) - (b === norm(b) ? -1 : 1))) {
+      if (take.length < 2 && norm(c) === norm(code)) take.push(c);
+    }
+    for (const c of take) this.hand.splice(this.hand.indexOf(c), 1);
+    // 横にする牌は、出した人の向き: 上家なら左、対面なら真ん中、下家なら右
+    const sidewaysAt = seat === 3 ? 0 : seat === 2 ? 1 : 2;
+    const codes = [...take];
+    codes.splice(sidewaysAt, 0, code);
+    this.seats[0].melds.push({ codes, sideways: sidewaysAt });
+    this.view.setSelfMelds(this.seats[0].melds);
+    this.view.setHand(this.hand, null);
+    // 鳴いた直後は、鳴いた牌と同じ牌を捨てられない(喰い替えなし)
+    for (const s of this.view.handSlots()) s.locked = norm(s.code) === norm(code);
+    this.setTurn(0);
+    this.updateKeys();
+    this.startMyTurn();
   }
 
   private ryukyoku(): void {

@@ -358,7 +358,7 @@ ruby rt.v { opacity: 1; }
 .mt-act.pass { background: linear-gradient(#fffdf6, #ffe7c0); color: var(--ink); box-shadow: 0 0 0 4px var(--line), 0 9px 0 1px rgba(107,74,52,.22), inset 0 6px 0 rgba(255,255,255,.8); }
 @keyframes actIn { from { opacity: 0; transform: translateY(30px) scale(.8); } }
 
-.mt-note { position: absolute; right: 28px; bottom: 26px; width: 270px; padding: 10px 16px; border-radius: 16px; background: rgba(255,250,240,.85); color: var(--brown2); font-size: 18px; line-height: 1.5; font-weight: 800; pointer-events: none; }
+.mt-note { position: absolute; right: 28px; top: 24px; width: 300px; padding: 10px 16px; border-radius: 16px; background: rgba(255,250,240,.85); color: var(--brown2); font-size: 18px; line-height: 1.5; font-weight: 800; pointer-events: none; }
 
 /* 宣言の文字 */
 .mt-flash { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }

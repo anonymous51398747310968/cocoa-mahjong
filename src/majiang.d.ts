@@ -11,6 +11,16 @@ declare module '@kobalab/majiang-core' {
     readonly lizhi: boolean;
     readonly menqian: boolean;
   }
+  /** ルール。引数なしで標準(赤牌は各色1枚など) */
+  export type Rule = Record<string, unknown>;
+  export function rule(opts?: Record<string, unknown>): Rule;
+  export class Game {
+    /**
+     * あがれるか(役があるか、フリテンでないかも含む)。p はロンする牌に、出した人の向きを付けたもの
+     * ('+' 下家、'=' 対面、'-' 上家)。ツモなら null。hupai はリーチや海底など、状況による役があるか
+     */
+    static allow_hule(rule: Rule, shoupai: Shoupai, p: string | null, zhuangfeng: number, menfeng: number, hupai: boolean, neng_rong?: boolean): boolean;
+  }
   export const Util: {
     /** あがりまでの距離(シャンテン数)。0 でテンパイ、-1 であがりの形 */
     xiangting(shoupai: Shoupai): number;

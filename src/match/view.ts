@@ -124,6 +124,10 @@ export class MatchView {
   /** 自分が打牌できるとき true。マウスを乗せた牌が浮く */
   handEnabled = false;
   onDiscard: ((slot: HandSlot) => void) | null = null;
+  /** 補助表示が切り替わったとき(画面の上の表示も描き直す) */
+  onAssistChanged: (() => void) | null = null;
+  /** 自分の鳴いた牌(手牌の場面の右下) */
+  private selfMelds = new THREE.Group();
 
   constructor(private table: Table) {
     // 手牌用のカメラ。画角を狭くして、z=0 の面で 1 = 1px になる距離に置く
@@ -154,7 +158,11 @@ export class MatchView {
     this.table.scene3d.add(this.root);
     this.table.overlay = { scene: this.handScene, camera: this.handCam };
     this.table.onFrame = (now) => this.frame(now);
-    this.table.onAssist = () => this.refreshFaces();
+    this.table.onAssist = () => {
+      this.refreshFaces();
+      this.onAssistChanged?.();
+    };
+    this.handScene.add(this.selfMelds);
     // 自分の席から斜めに見下ろす。手牌を重ねるぶん、卓を画面の上寄りに置く
     this.table.setView(V(0, 32, 18), V(0, 0, 0), 0.06);
   }
@@ -167,8 +175,13 @@ export class MatchView {
     this.root.clear();
     this.handScene.remove(...this.hand.map((h) => h.obj.group));
     if (this.drawn) this.handScene.remove(this.drawn.obj.group);
+    this.handScene.remove(this.selfMelds);
+    this.selfMelds.clear();
     this.hand = [];
     this.drawn = null;
+    this.hovered = null;
+    this.sticks = [];
+    this.oppDrawn = [];
   }
 
   // ---- 組み立て ----
@@ -370,7 +383,8 @@ export class MatchView {
       const mg = new THREE.Group();
       // 鳴いた牌は、その人の右手前に寝かせる。右端から左へ並べる
       let x = 12.6;
-      for (const m of [...s.melds].reverse()) {
+      // 自分の鳴いた牌は、手牌と同じ場面(画面の右下)に出す
+      for (const m of seat === 0 ? [] : [...s.melds].reverse()) {
         for (let i = m.codes.length - 1; i >= 0; i--) {
           const side = i === m.sideways;
           const w = side ? TH : TW;
@@ -479,6 +493,14 @@ export class MatchView {
     await this.table.animate(0.32, (e) => { t.group.position.y = pos.y + 1.6 * (1 - e); }, easeBounce);
   }
 
+  /** 最後に捨てた牌を河から取る(ポンされたとき) */
+  popDiscard(seat: number): void {
+    this.pondCount[seat].pop();
+    const g = this.ponds[seat];
+    const last = g.children[g.children.length - 1];
+    if (last) g.remove(last);
+  }
+
   /** リーチ棒を、その人の捨て牌の手前に置く */
   setStick(seat: number, on: boolean): void {
     if (this.sticks[seat]) {
@@ -562,6 +584,29 @@ export class MatchView {
     }
   }
 
+  /** 自分の鳴いた牌を、画面の右下に右から並べる。横にする牌は、鳴いた相手の向きを表す */
+  setSelfMelds(melds: Meld[]): void {
+    this.selfMelds.clear();
+    const px = 70;
+    const bottom = HAND_Y + (HAND_PX * TH) / 2;
+    let x = 1880;
+    for (const m of [...melds].reverse()) {
+      for (let i = m.codes.length - 1; i >= 0; i--) {
+        const side = i === m.sideways;
+        const w = (side ? TH : TW) * px;
+        x -= w / 2;
+        const t = makeTile(m.codes[i], this.table.assistOn);
+        t.group.scale.setScalar(px);
+        const h = (side ? TW : TH) * px;
+        t.group.position.set(x - 960, 540 - (bottom - h / 2), 0);
+        t.group.rotation.set(HAND_TILT, 0, side ? Math.PI / 2 : 0);
+        this.selfMelds.add(t.group);
+        x -= w / 2 + 3;
+      }
+      x -= 18;
+    }
+  }
+
   /** 左から並べた手牌(引いた牌は最後) */
   handSlots(): HandSlot[] {
     return [...this.hand, ...(this.drawn ? [this.drawn] : [])];
@@ -615,6 +660,10 @@ export class MatchView {
       if (t) t.face.map = tileTexture(t.code, on);
     });
     for (const s of this.handSlots()) s.obj.face.map = tileTexture(s.code, on);
+    this.selfMelds.traverse((o) => {
+      const t = o.userData.tile as TileObj | undefined;
+      if (t) t.face.map = tileTexture(t.code, on);
+    });
   }
 
   private frame(_now: number): void {
