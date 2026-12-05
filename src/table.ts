@@ -120,6 +120,11 @@ export class Table {
     for (const t of all) t.face.map = tileTexture(t.code, on);
   }
 
+  /** 図柄のキャッシュを消したあと、表示中の牌に描き直した図柄を貼り直す */
+  refreshFaces(): void {
+    this.setAssist(this.assist);
+  }
+
   private tween(dur: number, fn: (e: number) => void, ease: Ease = easeInOut, delay = 0): Promise<void> {
     return new Promise((done) => {
       this.tweens.push({ start: performance.now() + delay * 1000, dur: dur * 1000, fn, ease, done });

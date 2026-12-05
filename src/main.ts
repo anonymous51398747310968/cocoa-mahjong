@@ -48,7 +48,17 @@ $('app').innerHTML = `
 </div>`;
 
 const stage = $('stage');
-const table = new Table($<HTMLCanvasElement>('three'));
+/** 3D が使えないブラウザでは、真っ黒な画面のまま止まらないよう、理由と直し方を出して止める */
+function makeTable(): Table {
+  try {
+    return new Table($<HTMLCanvasElement>('three'));
+  } catch (e) {
+    $('app').innerHTML = `<div class="nogl"><b>3Dの表示が使えないため、ゲームを始められません。</b>
+<p>ブラウザの設定で「ハードウェア アクセラレーション」(グラフィック アクセラレーション)をオンにしてから、開き直してください。</p></div>`;
+    throw e;
+  }
+}
+const table = makeTable();
 const novel = new Novel(table);
 
 function fit(): void {
@@ -300,6 +310,11 @@ void preloadTileFont().then(() => {
   clearTileTextures();
   table.setAssist(save.settings.tileAssist);
   showTitle();
+  // 確認版はフォントをネットから読むので、待ち時間を過ぎてから届くことがある。届いたら牌の図柄を描き直す
+  document.fonts.addEventListener('loadingdone', () => {
+    clearTileTextures();
+    table.refreshFaces();
+  });
 });
 
 // 動作確認用
