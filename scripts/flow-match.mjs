@@ -137,6 +137,8 @@ const SNAP = () => {
           after: [...panel.querySelectorAll('.rows .sc.after')].map((x) => Number(x.textContent)),
           html: panel.innerHTML.length,
           height: panel.querySelector('.box')?.getBoundingClientRect().height ?? 0,
+          // 前の周回で見た箱か(クリックが効く前にもう一度見ただけなら、数えない)
+          seen: panel.querySelector('.box')?.dataset.seen === '1',
         }
       : null,
   };
@@ -259,7 +261,7 @@ export default async function (page, shot) {
   await shot('match-setup');
   await page.click('#fsStart');
 
-  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, hands: 0, scoreChecks: 0, pauseCheck: false, wins: [], again: false };
+  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, reclicks: 0, hands: 0, scoreChecks: 0, pauseCheck: false, wins: [], again: false };
   const shotsTaken = new Set();
   let lastAfter = null;
   let lastRound = null;
@@ -290,8 +292,16 @@ export default async function (page, shot) {
     }
 
     // 結果の箱
+    if (s.panel && s.panel.seen) {
+      // 同じ箱がまだ出ている。「次へ」を押し直す
+      stats.reclicks++;
+      await page.click('.mt-end .btns button.primary');
+      await page.waitForTimeout(300);
+      continue;
+    }
     if (s.panel) {
       const t = s.panel.title;
+      await page.evaluate(() => { const b = document.querySelector('#mtEnd.on .box'); if (b) b.dataset.seen = '1'; });
       stats.panels[t] = (stats.panels[t] ?? 0) + 1;
       if (s.panel.height > 1060) fail(`結果の箱が画面からはみ出す(高さ ${s.panel.height})`, s);
       if (t === 'あがり') {
