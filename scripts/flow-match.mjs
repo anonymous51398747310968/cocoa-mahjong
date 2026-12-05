@@ -10,6 +10,7 @@
 //   MATCH_LENGTH  tonpu(既定) / hanchan
 //   MATCH_RIG     1 にすると、先に1回始めてメニューからやめ(途中でやめて始め直す確認)、
 //                 次の対局の最初の2局に山を仕込む。1局目は主人公がリーチしてツモ、2局目はリーチしてロンになりやすい山
+//                 kan にすると、1局目に主人公が暗槓できる山(最初のツモで4枚目。もう1組の4枚目は相手の手に)
 //   MATCH_AGAIN   1 にすると、終局の箱で「もう一度」を押し、2回目の対局を1局打ってから止める
 import Majiang from '@kobalab/majiang-core';
 
@@ -17,18 +18,20 @@ const POLICY = process.env.MATCH_POLICY ?? 'accept';
 const HANDS = Number(process.env.MATCH_HANDS ?? 0);
 const SEED = Number(process.env.MATCH_SEED ?? 1);
 const LENGTH = process.env.MATCH_LENGTH ?? 'tonpu';
-const RIG = process.env.MATCH_RIG === '1';
+const RIG = process.env.MATCH_RIG === '1' || process.env.MATCH_RIG === 'kan' ? process.env.MATCH_RIG : null;
 const AGAIN = process.env.MATCH_AGAIN === '1';
 
 /** 進行役に、仕込んだ山を使わせる(ページの中で動かす)。主人公の配牌とツモ、相手の配牌、王牌を決め、残りはでたらめ */
-const INSTALL_RIG = () => {
+const INSTALL_RIG = (set) => {
   const g = window.__game.match.game;
   const proto = Object.getPrototypeOf(g);
   const Shan = g._model.shan.constructor;
   const orig = proto.qipai;
   // m23456 p234 s234 p88: 1・4・7萬待ち
   const hand = ['m2', 'm3', 'm4', 'm5', 'm6', 'p2', 'p3', 'p4', 's2', 's3', 's4', 'p8', 'p8'];
-  window.__rig = [
+  // m111 p999 s159 z1234: テンパイしていないので、リーチより先にカンを選べる
+  const kanHand = ['m1', 'm1', 'm1', 'p9', 'p9', 'p9', 's1', 's5', 's9', 'z1', 'z2', 'z3', 'z4'];
+  window.__rig = set === 'kan' ? [{ hand: kanHand, draws: ['m1'], opp: ['p9'] }] : [
     // 1回目のツモは中(リーチで捨てる)、2回目のツモであがる。残りのあがり牌と中は王牌へ
     { hand, draws: ['z7', 'm4', 'm1', 'm7'], dead: ['z7', 'z7', 'z7', 'm1', 'm1', 'm1', 'm4', 'm4', 'm7', 'm7', 'm7'] },
     // あがり牌はすべて相手の配牌へ(主人公はツモであがれない)
@@ -205,7 +208,7 @@ export default async function (page, shot) {
     await page.waitForSelector('.fs-char');
     await page.click('#fsStart');
     await page.waitForFunction(() => !!window.__game.match.game?._model?.shan, null, { timeout: 120000 });
-    await page.evaluate(INSTALL_RIG);
+    await page.evaluate(INSTALL_RIG, RIG);
     await page.waitForTimeout(2500);
     await page.click('#mtMenu');
     await page.waitForSelector('.overlay.on #mTitle');
