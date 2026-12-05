@@ -611,7 +611,9 @@ export class MatchGame {
     const head = `<div class="res-head"><b>${this.names[v]}</b>の${from === null ? 'ツモ' : `ロン<small>(${this.names[from]}から)</small>`}</div>`;
     const yaku = `<ul class="yaku${h.hupai.length > 4 ? ' many' : ''}">${h.hupai.map((y) => `<li><span>${yakuName(y.name)}</span><b>${yakuFan(y.fanshu)}</b></li>`).join('')}</ul>`;
     const dora = `<div class="dora"><span>ドラ表示</span>${this.tiles(this.dora)}${h.fubaopai ? `<span>裏ドラ表示</span>${this.tiles(h.fubaopai)}` : ''}</div>`;
-    const pts = `<div class="pts"><span>${scoreLabel(h.fu, h.fanshu, h.damanguan)}</span><b>${h.defen}点</b></div>`;
+    // 本場とリーチ棒のぶんは点数の外で受け取るので、点数の動きと合うよう書き添える
+    const extra = h.fenpei[h.l] - h.defen;
+    const pts = `<div class="pts"><span>${scoreLabel(h.fu, h.fanshu, h.damanguan)}</span><b>${h.defen}点</b>${extra > 0 ? `<small>リーチ棒・本場 +${extra}</small>` : ''}</div>`;
     const body = `<div class="mt-res">${head}${this.handHtml(h.shoupai, true)}${dora}<div class="mid">${yaku}${pts}</div>${this.scoreRows(before, delta)}</div>`;
     await this.hud.showPanel('あがり', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
     this.endScores = before.map((b, o) => b + delta[o]);
