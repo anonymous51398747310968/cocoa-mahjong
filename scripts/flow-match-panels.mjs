@@ -39,7 +39,8 @@ export default async function (page, shot) {
       fu: 20, fanshu: 13, defen: 48000,
       hupai: [{ name: '立直', fanshu: 1 }, { name: '一発', fanshu: 1 }, { name: '門前清自摸和', fanshu: 1 }, { name: '断幺九', fanshu: 1 }, { name: '平和', fanshu: 1 }, { name: '三色同順', fanshu: 2 },
         { name: '一盃口', fanshu: 1 }, { name: 'ドラ', fanshu: 2 }, { name: '赤ドラ', fanshu: 1 }, { name: '裏ドラ', fanshu: 2 }],
-      fenpei: [48000, -16000, -16000, -16000].map((_, i, a) => (i === m.human.seat ? 48000 : -16000)),
+      // 1本場・リーチ棒1本(「リーチ棒・本場 +1300」が出る)
+      fenpei: [0, 0, 0, 0].map((_, i) => (i === m.human.seat ? 49300 : -16100)),
     });
   });
   await check('hule-many');
