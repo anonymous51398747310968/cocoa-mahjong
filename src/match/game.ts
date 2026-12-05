@@ -9,12 +9,14 @@
 // 自分を 0 にして左回りに 1,2,3 と振るので、画面の席 v と id はいつも同じ。進行役の席 l(0 が東=親)は局ごとに回る。
 import { Game, type HuleMsg, type Msg, type Paipu, type Reply } from '@kobalab/majiang-core';
 import { sfx } from '../audio';
-import { CHARS } from '../chars';
+import { CHARS, iconHtml } from '../chars';
 import { persist, save, type AssistLevel } from '../state';
 import type { Face } from '../script';
 import type { Table } from '../table';
 import { tileNum } from '../tiles';
 import { AssistUi } from './assist-ui';
+import { banter, line, type Scene } from './lines';
+import { firstYakuComment, recordGame, recordLabel, recordWin } from './records';
 import { CpuPlayer, type CpuLevel, type CpuStyle } from './cpu';
 import { MatchHud, tileImg, type ActButton, type SeatInfo } from './hud';
 import { matchRule, type MatchLength } from './rules';
@@ -122,6 +124,8 @@ export class MatchGame {
   /** 自分の番の入力待ち */
   private turnWait: { opts: TurnOptions; riichi: boolean; resolve: (r: Reply) => void } | null = null;
   private assist: AssistUi;
+  /** 対局の最初の局を配ったか(開局のあいさつを1回だけ出す) */
+  private opened = false;
 
   constructor(private table: Table, private root: HTMLElement) {
     this.view = new MatchView(table);
@@ -193,6 +197,7 @@ export class MatchGame {
   async start(setup: MatchSetup): Promise<void> {
     this.teardown();
     this.active = true;
+    this.opened = false;
     const run = ++this.run;
     this.setup = setup;
     // 相手3人の席はくじで決める。id 1 が右、2 が向かい、3 が左
@@ -353,6 +358,40 @@ export class MatchGame {
     if (v !== 0) this.hud.setFace(v, face, holdMs);
   }
 
+  /** 相手キャラ(画面の席 v)の一言。主人公の席には出さない */
+  private say(v: number, scene: Scene, delay = 0): void {
+    const who = this.whoById[v];
+    if (!who) return;
+    const t = line(who, scene);
+    if (delay) window.setTimeout(() => this.hud.say(v, t), delay * this.pace);
+    else this.hud.say(v, t);
+  }
+
+  /** 相手3人のうち、でたらめに1人 */
+  private someone(except: number[] = []): number | null {
+    const c = [1, 2, 3].filter((v) => !except.includes(v));
+    return c.length ? c[Math.floor(Math.random() * c.length)] : null;
+  }
+
+  /** カットインを出すか(設定)。riichi はリーチのカットイン */
+  private cutinOn(riichi: boolean): boolean {
+    const c = save.settings.cutin;
+    return c === 'always' || (c === 'win' && !riichi);
+  }
+
+  /** 相手キャラのカットイン。出さない設定なら、宣言の文字と吹き出しにする */
+  private async declare(v: number, word: string, scene: Scene, face: Face, color: string): Promise<void> {
+    const who = this.whoById[v]!;
+    const t = line(who, scene);
+    if (this.cutinOn(scene === 'riichi')) {
+      sfx('pop');
+      await this.hud.cutin({ who, face, word, text: t, ms: 1400 * this.pace });
+    } else {
+      this.hud.flash(word, color);
+      this.hud.say(v, t);
+    }
+  }
+
   private async onQipai(): Promise<void> {
     const h = this.human!;
     const b = this.board;
@@ -388,7 +427,12 @@ export class MatchGame {
     const honba = b.changbang ? ` ${b.changbang}本場` : '';
     this.hud.flash(this.roundName() + honba, h.seat === 0 ? '#e2668a' : '#ee9d4c');
     sfx('pop');
-    await this.pause(1300);
+    if (!this.opened) {
+      // 開局のあいさつ。3人が順に
+      this.opened = true;
+      [1, 2, 3].forEach((v, i) => this.say(v, 'start', 500 + i * 450));
+      await this.pause(1900);
+    } else await this.pause(1300);
   }
 
   private async onZimo(z: { l: number; p: string }, rinshan: boolean, turn?: TurnOptions): Promise<Reply | undefined> {
@@ -426,12 +470,19 @@ export class MatchGame {
       this.seats[v].riichi = true;
       this.view.setStick(v, true);
       this.hud.setRiichi(v, true);
-      this.hud.flash('リーチ', '#e2668a');
-      sfx('pop');
-      // 自分のリーチには相手3人が驚く。相手のリーチは、その人が得意げ
-      if (v === 0) for (const o of [1, 2, 3]) this.face(o, 'surprise', 1600);
-      else this.face(v, 'proud', 2400);
-      await this.pause(900);
+      // 自分のリーチには相手3人が驚き、1人が一言。相手のリーチは、その人が得意げ(カットイン)
+      if (v === 0) {
+        this.hud.flash('リーチ', '#e2668a');
+        sfx('pop');
+        for (const o of [1, 2, 3]) this.face(o, 'surprise', 1600);
+        const o = this.someone();
+        if (o !== null) this.say(o, 'playerRiichi', 500);
+        await this.pause(900);
+      } else {
+        this.face(v, 'proud', 2400);
+        await this.declare(v, 'リーチ', 'riichi', 'proud', '#e2668a');
+        if (!this.cutinOn(true)) await this.pause(900);
+      }
     }
     this.refreshPanel(v);
     const r = call ? await this.offerCall(call) : undefined;
@@ -461,6 +512,7 @@ export class MatchGame {
       this.seats[v].drawn = name !== 'カン';
       this.view.layoutHands();
       this.hud.callout(v, name);
+      this.say(v, 'call', 250);
     }
     this.refreshPanel(v);
     await this.pause(600);
@@ -685,6 +737,33 @@ export class MatchGame {
     }).join('')}</div>`;
   }
 
+  /**
+   * あがりへの一言: 振り込んだ相手キャラ、主人公のあがりならココア(いなければ誰か1人)、
+   * 決まった組み合わせ(リゼとシャロ、ココアとチノなど)の掛け合い
+   */
+  private reactToWin(v: number, from: number | null): void {
+    const seated = [1, 2, 3].map((o) => this.whoById[o]).filter((w): w is CpuStyle => !!w);
+    const seatOf = (w: CpuStyle): number => this.whoById.indexOf(w);
+    const used: number[] = [v];
+    const winner = this.whoById[v];
+    const b = winner ? banter(winner, seated, from !== null ? this.whoById[from] : null) : null;
+    if (b) {
+      const by = seatOf(b.by);
+      window.setTimeout(() => this.hud.say(by, b.text), 300 * this.pace);
+      used.push(by);
+      if (b.reply) window.setTimeout(() => this.hud.say(v, b.reply!), 1300 * this.pace);
+    }
+    if (from !== null && from !== 0 && !used.includes(from)) {
+      this.say(from, 'dealin', 300);
+      used.push(from);
+    }
+    if (v === 0) {
+      const c = seated.includes('cocoa') ? seatOf('cocoa') : null;
+      const o = c !== null && !used.includes(c) ? c : this.someone(used);
+      if (o !== null) this.say(o, 'playerWin', 500);
+    }
+  }
+
   private async onHule(h: HuleMsg): Promise<void> {
     const v = this.vs(h.l);
     const from = h.baojia == null ? null : this.vs(h.baojia);
@@ -694,14 +773,17 @@ export class MatchGame {
     this.hud.setActs([], () => undefined);
     this.hud.setKeys([], null);
     sfx('ok');
-    this.hud.flash(from === null ? 'ツモ' : 'ロン', '#ee9d4c');
     // あがった人は笑顔、振り込んだ人は困り顔、ほかは驚く。自分があがったら、先生のココアは(振り込んでいなければ)笑顔でほめる
     for (let o = 1; o < 4; o++) {
       const who = this.whoById[o];
       const f: Face = o === v ? 'smile' : o === from ? 'trouble' : who === 'cocoa' && v === 0 ? 'smile' : 'surprise';
       this.face(o, f);
     }
-    await this.pause(1500);
+    const word = from === null ? 'ツモ' : 'ロン';
+    if (v === 0) this.hud.flash(word, '#ee9d4c');
+    else await this.declare(v, word, from === null ? 'tsumo' : 'ron', 'smile', '#ee9d4c');
+    this.reactToWin(v, from);
+    await this.pause(v !== 0 && this.cutinOn(false) ? 1700 : 1900);
     const before = [0, 1, 2, 3].map((o) => this.board.defen[o]);
     const delta = [0, 1, 2, 3].map((o) => h.fenpei[this.lOf(o)]);
     const head = `<div class="res-head"><b>${this.names[v]}</b>の${from === null ? 'ツモ' : `ロン<small>(${this.names[from]}から)</small>`}</div>`;
@@ -711,9 +793,19 @@ export class MatchGame {
     const extra = h.fenpei[h.l] - h.defen;
     const pts = `<div class="pts"><span>${scoreLabel(h.fu, h.fanshu, h.damanguan)}</span><b>${h.defen}点</b>${extra > 0 ? `<small>リーチ棒・本場 +${extra}</small>` : ''}</div>`;
     const body = `<div class="mt-res">${head}${this.handHtml(h.shoupai, true)}${dora}<div class="mid">${yaku}${pts}</div>${this.scoreRows(before, delta)}</div>`;
+    // 自分のあがりは記録する。初めての役があれば、結果のあとにココアが一言
+    const fresh = v === 0 ? recordWin(h.hupai) : [];
     await this.hud.showPanel('あがり', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
     this.endScores = before.map((b, o) => b + delta[o]);
     this.refreshPanel(-1);
+    if (fresh.length) {
+      const icon = await iconHtml('cocoa', 'smile');
+      const names = fresh.map((k) => `<b>${recordLabel(k)}</b>`).join('・');
+      // ココアは、いちばんまれな役についてひとこと
+      const say = firstYakuComment(fresh[fresh.length - 1]).replace(/\n/g, '<br>');
+      sfx('ok');
+      await this.hud.showPanel('はじめての役', `<div class="mt-first"><div class="names">${names}</div><div class="talk">${icon}<div class="say"><div class="nm">ココア</div><p>${say}</p></div></div></div>`, [{ id: 'next', label: '次へ', primary: true }], 'first');
+    }
   }
 
   private async onPingju(p: { name: string; shoupai: string[]; fenpei: number[] }): Promise<void> {
@@ -723,7 +815,9 @@ export class MatchGame {
     this.hud.setActs([], () => undefined);
     this.hud.setKeys([], null);
     this.hud.flash('流局', '#4f8fc4');
-    await this.pause(1400);
+    const o = this.someone();
+    if (o !== null) this.say(o, 'ryukyoku', 400);
+    await this.pause(1800);
     const before = [0, 1, 2, 3].map((o) => this.board.defen[o]);
     const delta = [0, 1, 2, 3].map((o) => p.fenpei[this.lOf(o)]);
     const tenpai = (o: number): boolean => !!p.shoupai[this.lOf(o)];
@@ -743,8 +837,12 @@ export class MatchGame {
     const order = [0, 1, 2, 3].sort((a, b) => paipu.rank[a] - paipu.rank[b]);
     // 順位に合わせた顔: 1位は笑顔、4位は困り顔
     for (let o = 1; o < 4; o++) this.face(o, paipu.rank[o] === 1 ? 'smile' : paipu.rank[o] === 4 ? 'trouble' : 'normal');
+    // 順位ごとの一言。結果の箱に重ならないよう、箱を出す前に見せる
+    [1, 2, 3].forEach((o, i) => this.say(o, paipu.rank[o] === 1 ? 'rank1' : paipu.rank[o] === 4 ? 'rank4' : 'mid', i * 350));
+    await this.pause(2300);
     const rows = order.map((o) => `<div class="row rank${paipu.rank[o]}"><span class="rk">${paipu.rank[o]}位</span><span class="nm">${this.names[o]}</span><span class="sc after">${paipu.defen[o]}</span></div>`).join('');
     const mine = paipu.rank[0];
+    recordGame(mine);
     const msg = mine === 1 ? 'トップ！　おめでとう！' : `${mine}位でした。おつかれさま！`;
     // 持ち点が0点未満になって途中で終わったときは、そのわけを書く(早く終わって戸惑わないように)
     const bust = order.filter((o) => paipu.defen[o] < 0).map((o) => this.names[o]);

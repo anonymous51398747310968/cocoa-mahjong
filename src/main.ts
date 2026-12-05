@@ -11,6 +11,8 @@ import { Table } from './table';
 import { openCropTool } from './croptool';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { ASSIST_GLYPHS } from './match/assist-ui';
+import { LINE_GLYPHS } from './match/lines';
+import { RECORD_GLYPHS, recordsHtml } from './match/records';
 import { clearTileTextures, drawTileFace, preloadTileFont, tileFontReady } from './tiles';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -322,20 +324,29 @@ function openCrop(): void {
 const FREE_CHARS: CpuStyle[] = ['cocoa', 'chino', 'rize', 'chiya', 'sharo'];
 
 /** 対局の前に、相手3人・長さ・強さを選ぶ。前回選んだものが初期値 */
-async function openFreeSetup(): Promise<void> {
+/** チュートリアルを卒業したか(最後の章を終えたか) */
+const graduated = (): boolean => save.cleared.includes('ch9');
+
+async function openFreeSetup(keep?: CpuStyle[]): Promise<void> {
   const f = save.free;
-  let picked = f.opponents.filter((w) => FREE_CHARS.includes(w)).slice(0, 3);
+  let picked = (keep ?? f.opponents).filter((w) => FREE_CHARS.includes(w)).slice(0, 3);
   const cards = await Promise.all(FREE_CHARS.map(async (w) => `<button class="fs-char" data-who="${w}" style="--c:${CHARS[w].dark}">${await iconHtml(w)}<span class="nm">${CHARS[w].name}</span><span class="ck">✓</span></button>`));
+  // 卒業する前は、ココアが「先に特訓しない？」と一言添える(止めはしない)
+  const cocoa = graduated() ? '' : `<div class="fs-cocoa">${await iconHtml('cocoa', 'smile')}<div class="say">先に特訓しない？　……なーんてね。打ってみるのも、いい練習だよ！</div></div>`;
+  const opt = (label: string, note: string, html: string): string => `<div class="fs-opt"><div class="label">${label}</div>${html}<div class="note">${note}</div></div>`;
   const p = openPanel(`
     <h2>フリー対局</h2>
     <div class="body">
+      ${cocoa}
       <div class="fs-head">いっしょに打つ人を3人えらんでね<span class="fs-count" id="fsCount"></span></div>
       <div class="fs-chars">${cards.join('')}</div>
-      <div class="row"><div class="label">対局の長さ</div>${seg('len', [['tonpu', '東風戦'], ['hanchan', '半荘戦']], f.length)}</div>
-      <div class="row"><div><div class="label">相手の強さ</div><div class="note">「やさしい」は、ときどき損な牌を捨てます</div></div>${seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level)}</div>
-      <div class="row"><div><div class="label">補助</div><div class="note">対局中も、左の「補助」ボタンで変えられます</div></div>${seg('al', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], save.settings.assistLevel)}</div>
+      <div class="fs-opts">
+        ${opt('対局の長さ', '東風戦は4局ほど、半荘戦は8局ほど', seg('len', [['tonpu', '東風戦'], ['hanchan', '半荘戦']], f.length))}
+        ${opt('相手の強さ', '「やさしい」は、ときどきミスをします', seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level))}
+        ${opt('補助', '対局中も、左の「補助」ボタンで変えられます', seg('al', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], save.settings.assistLevel))}
+      </div>
     </div>
-    <div class="foot"><button class="btn" id="pClose">もどる</button><button class="btn primary" id="fsStart">はじめる</button></div>`);
+    <div class="foot"><button class="btn" id="pClose">もどる</button><button class="btn" id="fsRec">記録</button><button class="btn primary" id="fsStart">はじめる</button></div>`);
   const sync = (): void => {
     p.querySelectorAll<HTMLElement>('.fs-char').forEach((b) => b.classList.toggle('sel', picked.includes(b.dataset.who as CpuStyle)));
     const left = 3 - picked.length;
@@ -358,9 +369,14 @@ async function openFreeSetup(): Promise<void> {
     if (g.dataset.seg === 'len') f.length = b.dataset.v as typeof f.length;
     else if (g.dataset.seg === 'al') save.settings.assistLevel = b.dataset.v as typeof save.settings.assistLevel;
     else f.level = b.dataset.v as typeof f.level;
+    persist();
     sfx('select');
   }));
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
+  p.querySelector('#fsRec')!.addEventListener('click', () => {
+    sfx('select');
+    openRecords(picked);
+  });
   p.querySelector('#fsStart')!.addEventListener('click', () => {
     if (picked.length !== 3) return;
     f.opponents = picked;
@@ -368,6 +384,15 @@ async function openFreeSetup(): Promise<void> {
     sfx('ok');
     closePanel();
     startMatch({ opponents: picked, length: f.length, level: f.level });
+  });
+}
+
+/** フリー対局の記録。もどると準備の画面へ(選んでいた3人はそのまま) */
+function openRecords(keep: CpuStyle[]): void {
+  const p = openPanel(`<h2>記録</h2><div class="body">${recordsHtml()}</div><div class="foot"><button class="btn primary" id="pClose">もどる</button></div>`);
+  p.querySelector('#pClose')!.addEventListener('click', () => {
+    sfx('select');
+    void openFreeSetup(keep);
   });
 }
 
@@ -439,7 +464,7 @@ void preloadTileFont().then(() => {
   showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！からこの対局は保存されません0点を下回ったので、ここで終わりです' + ASSIST_GLYPHS,
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！からこの対局は保存されません0点を下回ったので、ここで終わりです先に特訓しない？　……なーんてね。打ってみるのも、いい練習だよ！東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
     'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
       'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );

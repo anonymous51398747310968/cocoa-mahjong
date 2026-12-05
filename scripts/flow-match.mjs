@@ -274,7 +274,7 @@ export default async function (page, shot) {
       if (!shotsTaken.has(t) || many) {
         shotsTaken.add(t);
         await page.waitForTimeout(500);
-        await shot('match-panel-' + (t === 'あがり' ? 'hule' : t === '流局' ? 'pingju' : 'jieju') + (many ? '-' + stats.panels[t] : ''));
+        await shot('match-panel-' + (t === 'あがり' ? 'hule' : t === '流局' ? 'pingju' : t === 'はじめての役' ? 'first' : 'jieju') + (many ? '-' + stats.panels[t] : ''));
       }
       if (t === '終局') {
         const sum = s.panel.after.reduce((a, b) => a + b, 0);
@@ -294,7 +294,8 @@ export default async function (page, shot) {
         await page.waitForTimeout(1500);
         continue;
       }
-      lastAfter = s.panel.after;
+      // 初めての役の箱は、点数を出さない
+      if (t !== 'はじめての役') lastAfter = s.panel.after;
       await page.click('.mt-end .btns button[data-id="next"]');
       await page.waitForTimeout(300);
       continue;

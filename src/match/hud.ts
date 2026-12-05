@@ -1,5 +1,6 @@
 // 対局画面の、3Dの上に重ねる表示(ドラ表示、顔枠、ボタン、キーの案内、宣言の文字)。
-import { CHARS, iconHtml } from '../chars';
+import { CHARS, charImage, hasImage, iconHtml, placeholderSvg } from '../chars';
+import { DEFAULT_CROP, cropOf } from '../icon-crops';
 import type { Face, Who } from '../script';
 import { drawTileFace } from '../tiles';
 
@@ -64,6 +65,7 @@ export class MatchHud {
       <div class="mt-tip" id="mtTip"></div>
       ${note ? `<div class="mt-note">${note}</div>` : ''}
       <div class="mt-flash" id="mtFlash"></div>
+      <div class="mt-cut" id="mtCut"></div>
       <div class="mt-end" id="mtEnd"></div>`;
   }
 
@@ -101,6 +103,68 @@ export class MatchHud {
     b.textContent = text;
     seatEl.appendChild(b);
     window.setTimeout(() => b.remove(), 1500);
+  }
+
+  /** 顔枠の横に、キャラの一言(吹き出し)。ms のあいだ出す */
+  say(seat: number, text: string, ms = 2600): void {
+    const seatEl = this.root.querySelector(`#mtSeat${seat}`);
+    if (!seatEl) return;
+    seatEl.querySelector('.mt-say')?.remove();
+    const b = document.createElement('div');
+    b.className = 'mt-say';
+    b.textContent = text;
+    b.style.setProperty('--life', `${ms}ms`);
+    seatEl.appendChild(b);
+    window.setTimeout(() => b.remove(), ms);
+  }
+
+  /**
+   * カットイン(相手のリーチ・ツモ・ロン)。帯が画面を横切り、立ち絵とセリフが出る。
+   * ms たつか、押されたら終わる。絵は {who}_cutin.png があればそれを、無ければ立ち絵の顔のあたりを拡大して使う
+   */
+  async cutin(o: { who: Exclude<Who, 'narr'>; face: Face; word: string; text: string; ms: number }): Promise<void> {
+    const el = $(this.root, '#mtCut');
+    if (!el) return;
+    const c = CHARS[o.who];
+    const special = `assets/characters/${o.who}_cutin.png`;
+    let art: string;
+    if (await hasImage(special)) art = `<img class="wide" src="${special}" alt="">`;
+    else {
+      const url = await charImage(o.who, o.face);
+      if (url) {
+        // 顔枠の切り抜き値から、立ち絵の中の顔の位置と大きさを出す(絵の幅に対する割合)
+        const set = cropOf(o.who, o.face);
+        const cr = set && set.src === 'sprite' ? set : DEFAULT_CROP.sprite;
+        const dia = 100 / cr.w;
+        const width = 340 / dia;
+        const left = 430 - (-cr.l / cr.w) * width - 170;
+        const top = 200 - (-cr.t / cr.w) * width - 170;
+        art = `<img src="${url}" alt="" style="width:${width}px;left:${left}px;top:${top}px">`;
+      } else art = `<div class="ph">${placeholderSvg(o.who, o.face)}</div>`;
+    }
+    el.style.setProperty('--c', c.color);
+    el.style.setProperty('--d', c.dark);
+    el.innerHTML = `<div class="band"><div class="in"><div class="art">${art}</div><div class="word">${o.word}</div><div class="text">${o.text}</div></div></div>`;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const end = (): void => {
+        if (done) return;
+        done = true;
+        el.removeEventListener('pointerdown', skip);
+        el.classList.remove('on');
+        el.innerHTML = '';
+        resolve();
+      };
+      const skip = (e: Event): void => {
+        e.stopPropagation();
+        end();
+      };
+      el.addEventListener('pointerdown', skip);
+      window.setTimeout(end, o.ms);
+    });
   }
 
   setTurn(seat: number): void {
