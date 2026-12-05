@@ -472,7 +472,8 @@ export class MatchView {
       const hg = new THREE.Group();
       const pitch = (TW + 0.03) * HAND_SCALE;
       const n = s.handCount;
-      const right = Math.min(x - 0.6, (n / 2) * pitch);
+      // 引いた牌(手牌の右に少し離して立てる)のぶんも、鳴いた牌の手前で止める
+      const right = Math.min(x - 0.6 - (pitch + 0.35), (n / 2) * pitch);
       const start = right - n * pitch + pitch / 2;
       const put = (lx: number): TileObj => {
         const t = makeTile('z5', this.table.assistOn);
