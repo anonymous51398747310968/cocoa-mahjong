@@ -51,9 +51,29 @@ declare module '@kobalab/majiang-core' {
     fulou?: { l: number; m: string };
     gang?: { l: number; m: string };
     kaigang?: { baopai: string };
-    hule?: Record<string, unknown>;
+    hule?: HuleMsg;
     pingju?: { name: string; shoupai: string[]; fenpei: number[] };
     jieju?: Paipu;
+  }
+
+  /** あがりの知らせ。l はあがった人の席、baojia は振り込んだ人の席(ツモなら null) */
+  export interface HuleMsg {
+    l: number;
+    /** あがった形の手牌(ロンなら、あがり牌を引いた形) */
+    shoupai: string;
+    baojia: number | null;
+    /** 裏ドラの表示牌(リーチしていなければ null) */
+    fubaopai: string[] | null;
+    fu?: number;
+    fanshu?: number;
+    /** 役満の倍数 */
+    damanguan?: number;
+    /** あがりの点数 */
+    defen: number;
+    /** 役。役満は fanshu が '*' の並び */
+    hupai: { name: string; fanshu: number | string }[];
+    /** 席ごとの点数の増減(場のリーチ棒と積み棒を含む) */
+    fenpei: number[];
   }
 
   /** 知らせへの返事。何もしないなら空 */
