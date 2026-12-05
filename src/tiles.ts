@@ -249,12 +249,6 @@ export function drawTileFace(code: string, assist: boolean): HTMLCanvasElement {
       ctx.arc(46, 42, 33, 0, Math.PI * 2);
       ctx.fill();
       text(ctx, String(num), 46, 44, 46, '#ffffff');
-      if (num === 6 || num === 9) {
-        // 6と9は下線で見分ける(向かいの席の牌は逆さに見えるので、6が9に読めてしまう)
-        ctx.fillStyle = '#ffffff';
-        rr(ctx, 35, 64, 22, 5, 2.5);
-        ctx.fill();
-      }
       if (red) {
         // 赤い5は、丸印の外側に赤い輪を足して見分けられるようにする
         ctx.strokeStyle = RED;

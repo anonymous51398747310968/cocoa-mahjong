@@ -11,6 +11,7 @@
 //   MATCH_RIG     1 にすると、先に1回始めてメニューからやめ(途中でやめて始め直す確認)、
 //                 次の対局の最初の2局に山を仕込む。1局目は主人公がリーチしてツモ、2局目はリーチしてロンになりやすい山
 //                 kan にすると、1局目に主人公が暗槓できる山(最初のツモで4枚目。もう1組の4枚目は相手の手に)
+//   MATCH_SHOT_TURN  自分の何手目で手番の画面を撮るか(既定 2)
 //   MATCH_AGAIN   1 にすると、終局の箱で「もう一度」を押し、2回目の対局を1局打ってから止める
 import Majiang from '@kobalab/majiang-core';
 
@@ -344,7 +345,7 @@ export default async function (page, shot) {
 
     if (s.turn) {
       stats.turns++;
-      if (stats.turns === 2) await shot('match-turn');
+      if (stats.turns === Number(process.env.MATCH_SHOT_TURN ?? 2)) await shot('match-turn');
       const o = s.turn.opts;
       const accept = POLICY !== 'pass';
       if (s.acts.includes('tsumo')) {
