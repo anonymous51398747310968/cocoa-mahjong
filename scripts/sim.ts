@@ -190,10 +190,11 @@ const LINEUPS: CpuStyle[][] = [
 const started = Date.now();
 while (stat.hands < HANDS) {
   const lineup = LINEUPS[stat.games % LINEUPS.length];
-  // 4つの並びを、easy と normal で1周ずつ(強さと席の並びが重ならないように)
-  const level: CpuLevel = Math.floor(stat.games / LINEUPS.length) % 2 ? 'normal' : 'easy';
-  const players = lineup.map((w, id) => new WatchedCpu(w, level, `${w}(${level}) id${id}`));
-  const label = (id: number): string => `${lineup[id]}(${level})`;
+  // 同じ卓に easy と normal を2人ずつ座らせる。並びを1周するごとに入れ替え、同じキャラが両方の強さで打つようにする
+  // (全員が同じ強さだと、あがり率や放銃率は取り合いで均されて、強さの差が見えない)
+  const levelOf = (id: number): CpuLevel => ((id + Math.floor(stat.games / LINEUPS.length)) % 2 ? 'normal' : 'easy');
+  const players = lineup.map((w, id) => new WatchedCpu(w, levelOf(id), `${w}(${levelOf(id)}) id${id}`));
+  const label = (id: number): string => `${lineup[id]}(${levelOf(id)})`;
   for (const id of [0, 1, 2, 3]) {
     if (!stat.byWho.has(label(id))) stat.byWho.set(label(id), { games: 0, hands: 0, win: 0, dealIn: 0, riichi: 0, calls: 0, score: 0 });
     stat.byWho.get(label(id))!.games++;
@@ -289,6 +290,14 @@ console.log(`リーチ ${stat.riichi}、鳴き ${stat.calls}、カン ${stat.kan
 console.log(`相手の返事 ${intentStat.asked}: そのとおり使われた ${intentStat.used}、鳴きをほかの人に譲った ${intentStat.yielded}、使われなかった ${intentStat.rejected}`);
 if (intentStat.rejected) fail(`相手の返事が使われなかった: ${intentStat.rejected} 回。例: ${rejectedSamples.join(' / ')}`);
 if (intentStat.asked !== intentStat.used + intentStat.yielded + intentStat.rejected) fail('返事の数え漏れがある');
+{
+  const lv = { easy: { hands: 0, win: 0, dealIn: 0, score: 0, games: 0 }, normal: { hands: 0, win: 0, dealIn: 0, score: 0, games: 0 } };
+  for (const [k, v] of stat.byWho) {
+    const t = lv[k.includes('(normal)') ? 'normal' : 'easy'];
+    t.hands += v.hands; t.win += v.win; t.dealIn += v.dealIn; t.score += v.score; t.games += v.games;
+  }
+  for (const [k, t] of Object.entries(lv)) console.log(`強さ ${k}: あがり率 ${pct(t.win, t.hands)}、放銃率 ${pct(t.dealIn, t.hands)}、平均の持ち点 ${Math.round(t.score / Math.max(1, t.games))}`);
+}
 console.log('キャラ(強さ)       局数   あがり率  放銃率  リーチ率  鳴き/局  平均の持ち点');
 for (const [k, v] of [...stat.byWho].sort()) {
   console.log(`${k.padEnd(18)} ${String(v.hands).padStart(5)}  ${pct(v.win, v.hands).padStart(7)}  ${pct(v.dealIn, v.hands).padStart(6)}  ${pct(v.riichi, v.hands).padStart(7)}  ${(v.calls / Math.max(1, v.hands)).toFixed(2).padStart(7)}  ${Math.round(v.score / Math.max(1, v.games)).toString().padStart(10)}`);
