@@ -13,10 +13,19 @@
 ```
 npm install          # 初回のみ
 npm run verify       # 型チェック → シナリオの行長チェック → ビルド。変更のたびに通す
-npm run build        # dist/ を作る。dist/index.html をダブルクリックすると遊べる
+npm run build        # dist/ と dist-web/ を作る。dist/index.html をダブルクリックすると遊べる
 npm run play:full    # ブラウザを自動操作して最後まで通す(要 playwright と Chrome。下の「動作確認」参照)
 npm run play:panels  # 設定やメニューなど、重ねて出る画面を一通り撮る
 ```
+
+## 作者に見せる(確認版)
+
+作者は、作業途中の版を zip ではなくブラウザで遊ぶ。
+
+- `npm run build` でできる `dist-web/` を、claude.ai の作者専用ページ(アーティファクト、slug `ee65dee3-f2cb-439c-b56f-6851775414e5`)に載せる。
+- 載せ直すときは `publish_files` で、変わったファイルだけ送る(ふつうは `index.html`、`game.js`、`game.css`)。作者の画像は差し替えがあったときだけ、中身を見てから送る。
+- ページは作者専用のまま。共有や公開はしない(配布しないため)。
+- 確認版だけ、フォントを CDN(cdn.jsdelivr.net)から読む。フォントの分割ファイルが数百あり、1回に送れるファイル数を超えるため。本番の `dist/` はフォントを同梱する。
 
 ## 守ること
 
