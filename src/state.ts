@@ -11,8 +11,6 @@ export interface Settings {
   scoreFacing: 'me' | 'seat';
   /** 対局の卓の見え方。near:寄せて大きく whole:卓の全体 */
   tableView: 'near' | 'whole';
-  /** 文字のかざり(お試し)。fonts.ts の FONT_SETS の id */
-  fontSet: string;
 }
 
 export interface SaveData {
@@ -29,7 +27,7 @@ const KEY = 'cocoa-mahjong-save-v1';
 function defaults(): SaveData {
   return {
     name: '',
-    settings: { textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', fontSet: 'base' },
+    settings: { textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near' },
     progress: null,
     cleared: [],
     read: {},

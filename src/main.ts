@@ -1,14 +1,14 @@
 import './style.css';
 import { sfx } from './audio';
-import { bgImage } from './chars';
+import { CHARS, bgImage } from './chars';
 import { TERMS } from './glossary';
 import { Novel } from './novel';
 import { CHAPTERS, COMING } from './scenario';
 import { persist, save } from './state';
 import { MatchProto } from './match/proto';
 import { Table } from './table';
-import { FONT_SETS, applyFontSet, isWebBuild, preloadLabels } from './fonts';
-import { clearTileTextures, drawTileFace, preloadTileFont } from './tiles';
+import { warmGlyphs, waitGlyphs } from './fonts';
+import { clearTileTextures, drawTileFace, preloadTileFont, tileFontReady } from './tiles';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -95,16 +95,6 @@ function seg(id: string, options: [string, string][], current: string): string {
   return `<div class="seg" data-seg="${id}">${options.map(([v, l]) => `<button data-v="${v}" class="${v === current ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
 }
 
-const FONT_NOTE = '見出し・名前・ボタン・宣言の字と、点数の数字が変わります(お試しは確認版だけ)';
-function fontRow(current: string): string {
-  preloadLabels();
-  const btns = FONT_SETS.map((f) => {
-    const style = f.deco ? ` style="font-family:'${f.deco.family}','M PLUS 1p',sans-serif;font-weight:${f.deco.weight};font-synthesis:none"` : '';
-    return `<button data-v="${f.id}" class="${f.id === current ? 'sel' : ''}"${style}>${f.label}</button>`;
-  });
-  return `<div class="row wide"><div><div class="label">文字のかざり（お試し）</div><div class="note" id="fontNote">${FONT_NOTE}</div></div><div class="seg" data-seg="font">${btns.join('')}</div></div>`;
-}
-
 let settingsTab: 'basic' | 'match' = 'basic';
 function openSettings(): void {
   const s = save.settings;
@@ -122,7 +112,6 @@ function openSettings(): void {
       <div class="tabpage" data-page="match">
         <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
         <div class="row"><div><div class="label">真ん中の点数の向き</div><div class="note">「各席向き」は本物の卓と同じく、それぞれの席の方を向きます</div></div>${seg('facing', [['me', '自分向き'], ['seat', '各席向き']], s.scoreFacing)}</div>
-        ${isWebBuild() ? fontRow(s.fontSet) : ''}
       </div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
@@ -149,19 +138,6 @@ function openSettings(): void {
         case 'sound': s.sound = v === '1'; break;
         case 'view': s.tableView = v as typeof s.tableView; match.applyPrefs(); break;
         case 'facing': s.scoreFacing = v as typeof s.scoreFacing; match.applyPrefs(); break;
-        case 'font': {
-          s.fontSet = v;
-          const note = p.querySelector<HTMLElement>('#fontNote')!;
-          note.textContent = '読み込んでいます…';
-          note.classList.remove('warn');
-          void applyFontSet(v).then((ok) => {
-            if (s.fontSet !== v) return;
-            note.textContent = ok ? FONT_NOTE : '字を読み込めませんでした。ネットにつながっているか確かめてください';
-            note.classList.toggle('warn', !ok);
-            match.redrawPanel();
-          });
-          break;
-        }
       }
       persist();
       sfx('select');
@@ -273,7 +249,7 @@ function showTitle(): void {
   }).join('');
   const letters = Array.from('まーじゃん教室').map((c) => `<span>${c}</span>`).join('');
   const ic = (d: string): string => `<svg viewBox="0 0 32 32">${d}</svg>`;
-  t.innerHTML = `
+  const html = `
     <div class="rays"></div>
     <div class="float-tiles">${floats}</div>
     <div class="logo"><div class="small">ココア先生の</div><div class="big">${letters}</div><div class="tag">はじめての麻雀レッスン</div></div>
@@ -286,6 +262,15 @@ function showTitle(): void {
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
     <div class="foot">確認版　オープニングと第1章、フリー対局の試作を遊べます</div>`;
+  // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
+  const probe = document.createElement('div');
+  probe.innerHTML = html;
+  const deco = (probe.querySelector('.logo')?.textContent ?? '') + (probe.querySelector('.menu')?.textContent ?? '');
+  void waitGlyphs(probe.querySelector('.foot')?.textContent ?? '', deco).then(() => showTitleNow(t, html));
+}
+
+function showTitleNow(t: HTMLElement, html: string): void {
+  t.innerHTML = html;
   void bgImage('title').then((url) => {
     t.style.backgroundImage = url ? `url("${url}")` : '';
     t.classList.toggle('has-image', !!url);
@@ -377,18 +362,28 @@ void preloadTileFont().then(() => {
   clearTileTextures();
   table.setAssist(save.settings.tileAssist);
   showTitle();
-  // 確認版はフォントをネットから読むので、待ち時間を過ぎてから届くことがある。届いたら牌の図柄を描き直す
-  document.fonts.addEventListener('loadingdone', (e) => {
-    const faces = (e as FontFaceSetLoadEvent).fontfaces ?? [];
-    if (!faces.length || faces.some((f) => f.family.replace(/["']/g, '') === 'M PLUS 1p')) {
+  // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
+  warmGlyphs(
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください試作版では、点数の計算と表示はまだありません。山の牌がなくなりました。',
+    'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
+      'ドラ表示リーチロンツモポンチーカンパスあがり流局東南西北局本場' + Object.values(CHARS).map((c) => c.name).join(''),
+  );
+  // 確認版はフォントをネットから読むので、待ち時間を過ぎてから届くことがある。届いたら一度だけ牌の図柄を描き直す
+  if (!tileFontReady()) {
+    const redo = (): void => {
+      if (!tileFontReady()) return;
+      document.fonts.removeEventListener('loadingdone', redo);
       clearTileTextures();
       table.refreshFaces();
-    }
-    match.redrawPanel();
+    };
+    document.fonts.addEventListener('loadingdone', redo);
+  }
+  // 対局の真ん中の板(canvas)は、かざりと数字の字が届いたら描き直す
+  document.fonts.addEventListener('loadingdone', (e) => {
+    const faces = (e as FontFaceSetLoadEvent).fontfaces ?? [];
+    if (!faces.length || faces.some((f) => /Mochiy|Fredoka|M PLUS/.test(f.family))) match.redrawPanel();
   });
 });
-// 文字のかざり(お試し)。確認版でなければ何もしない
-if (save.settings.fontSet !== 'base') void applyFontSet(save.settings.fontSet).then(() => match.redrawPanel());
 
 // 動作確認用
 (window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch };

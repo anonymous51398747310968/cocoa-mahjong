@@ -281,13 +281,22 @@ export function clearTileTextures(): void {
   texCache.clear();
 }
 
+const TILE_FONT = '800 64px "M PLUS 1p"';
+const TILE_GLYPHS = KANJI_NUM.join('') + '萬' + HONOR.join('') + HONOR_READ.join('') + '0123456789';
+
+/** 図柄に使う字が、もう読み込めているか */
+export function tileFontReady(): boolean {
+  try {
+    return document.fonts.check(TILE_FONT, TILE_GLYPHS);
+  } catch {
+    return true;
+  }
+}
+
 /** 図柄を描く前にフォントを読み込んでおく */
 export async function preloadTileFont(): Promise<void> {
   try {
-    await Promise.race([
-      document.fonts.load('800 64px "M PLUS 1p"', KANJI_NUM.join('') + '萬' + HONOR.join('') + HONOR_READ.join('') + '0123456789'),
-      new Promise((r) => setTimeout(r, 2500)),
-    ]);
+    await Promise.race([document.fonts.load(TILE_FONT, TILE_GLYPHS), new Promise((r) => setTimeout(r, 2500))]);
   } catch {
     /* 読み込めなくても代わりの書体で描く */
   }

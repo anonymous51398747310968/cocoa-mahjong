@@ -372,11 +372,6 @@ export class MatchView {
     c.fillStyle = '#fff3dc';
     c.font = `${canvasFont.decoW} ${150 * k}px ${canvasFont.deco}`;
     c.fillText(p.round, W / 2, W / 2 - 92 * k);
-    if (canvasFont.decoStroke) {
-      c.strokeStyle = '#fff3dc';
-      c.lineWidth = 150 * k * canvasFont.decoStroke;
-      c.strokeText(p.round, W / 2, W / 2 - 92 * k);
-    }
     c.font = `800 ${96 * k}px ${font}`;
     c.fillStyle = '#ffd99a';
     c.fillText(`残り ${p.remaining}`, W / 2, W / 2 + 40 * k);

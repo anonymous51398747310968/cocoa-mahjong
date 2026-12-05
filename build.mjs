@@ -23,26 +23,38 @@ await build({
 });
 
 // フォント: woff2 だけを同梱する
-const fontPkg = path.join(root, 'node_modules/@fontsource/m-plus-1p');
-const fontVer = JSON.parse(fs.readFileSync(path.join(fontPkg, 'package.json'), 'utf8')).version;
+//   本文 M PLUS 1p(500/800)、文字のかざり Mochiy Pop One(400)、点数の数字 Fredoka(600)
+const FONTS = [
+  { pkg: 'm-plus-1p', name: 'M PLUS 1p', weights: ['500', '800'] },
+  { pkg: 'mochiy-pop-one', name: 'Mochiy Pop One', weights: ['400'] },
+  { pkg: 'fredoka', name: 'Fredoka', weights: ['600'] },
+].map((f) => {
+  const dir = path.join(root, 'node_modules/@fontsource', f.pkg);
+  return { ...f, dir, ver: JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version };
+});
 let css = '';
-for (const w of ['500', '800']) {
-  let c = fs.readFileSync(path.join(fontPkg, `${w}.css`), 'utf8');
-  c = c.replace(/,\s*url\([^)]*\.woff\)\s*format\('woff'\)/g, '');
-  c = c.replace(/url\(\.\/files\/([^)]+)\)/g, (_, f) => {
-    fs.copyFileSync(path.join(fontPkg, 'files', f), path.join(dist, 'fonts', f));
-    return `url(fonts/${f})`;
-  });
-  css += c + '\n';
+for (const f of FONTS) {
+  for (const w of f.weights) {
+    let c = fs.readFileSync(path.join(f.dir, `${w}.css`), 'utf8');
+    c = c.replace(/,\s*url\([^)]*\.woff\)\s*format\('woff'\)/g, '');
+    c = c.replace(/url\(\.\/files\/([^)]+)\)/g, (_, file) => {
+      fs.copyFileSync(path.join(f.dir, 'files', file), path.join(dist, 'fonts', file));
+      return `url(fonts/${file})`;
+    });
+    css += c + '\n';
+  }
 }
 fs.writeFileSync(path.join(dist, 'fonts.css'), css);
-fs.copyFileSync(path.join(fontPkg, 'LICENSE'), path.join(dist, 'fonts', 'LICENSE.txt'));
+fs.writeFileSync(
+  path.join(dist, 'fonts', 'LICENSE.txt'),
+  FONTS.map((f) => `■ ${f.name}\n\n${fs.readFileSync(path.join(f.dir, 'LICENSE'), 'utf8').trim()}\n`).join('\n------------------------------------------------------------\n\n'),
+);
 
 // 使っている部品の使用許諾(minify で消えるため、別のファイルにまとめる)
 const licenses = [
   ['three.js', 'node_modules/three/LICENSE'],
   ['@kobalab/majiang-core', 'node_modules/@kobalab/majiang-core/LICENSE'],
-  ['M PLUS 1p (@fontsource/m-plus-1p)', 'node_modules/@fontsource/m-plus-1p/LICENSE'],
+  ...FONTS.map((f) => [`${f.name} (@fontsource/${f.pkg})`, `node_modules/@fontsource/${f.pkg}/LICENSE`]),
 ]
   .filter(([, f]) => fs.existsSync(path.join(root, f)))
   .map(([name, f]) => `■ ${name}\n\n${fs.readFileSync(path.join(root, f), 'utf8').trim()}\n`)
@@ -56,12 +68,12 @@ fs.cpSync(path.join(root, 'static'), dist, { recursive: true });
 fs.mkdirSync(web, { recursive: true });
 for (const f of ['game.js', 'game.css', 'LICENSES.txt']) fs.copyFileSync(path.join(dist, f), path.join(web, f));
 fs.cpSync(path.join(root, 'static/assets'), path.join(web, 'assets'), { recursive: true });
-const cdn = `https://cdn.jsdelivr.net/npm/@fontsource/m-plus-1p@${fontVer}`;
+const links = FONTS.flatMap((f) => f.weights.map((w) => `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/${f.pkg}@${f.ver}/${w}.css">`));
 const html = fs
   .readFileSync(path.join(root, 'static/index.html'), 'utf8')
-  .replace('<link rel="stylesheet" href="fonts.css">', `<link rel="stylesheet" href="${cdn}/500.css">\n<link rel="stylesheet" href="${cdn}/800.css">`)
-  .replace('<html lang="ja">', '<html lang="ja" data-build="web">'); // 確認版だけのお試し(文字のかざり)を出す印
-if (!html.includes(cdn) || !html.includes('data-build="web"')) throw new Error('index.html のフォント指定か html タグが見つからない');
+  .replace('<link rel="stylesheet" href="fonts.css">', links.join('\n'))
+  .replace('<html lang="ja">', '<html lang="ja" data-build="web">'); // 確認版の印(フォントを CDN から読む)
+if (!html.includes(links[0]) || !html.includes('data-build="web"')) throw new Error('index.html のフォント指定か html タグが見つからない');
 fs.writeFileSync(path.join(web, 'index.html'), html);
 
 console.log('build ok');

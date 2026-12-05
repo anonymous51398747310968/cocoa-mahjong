@@ -2,12 +2,34 @@
 import { playBgm, sfx } from './audio';
 import { CAFE_BACK, CAFE_FRONT, svgUrl } from './art';
 import { CHARS, bgImage, callName, charIcon, charImage, placeholderSvg } from './chars';
+import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
 import { persist, save } from './state';
 import type { Table } from './table';
 
 class Abort extends Error {}
+
+/** 章で使う字を、本文の字(body)と、かざりの字(deco)に分けて集める。先読みに使う */
+function chapterGlyphs(script: Cmd[]): { body: string; deco: string } {
+  let body = '';
+  let deco = '用語集に「」を追加';
+  const walk = (list: Cmd[]): void => {
+    for (const c of list) {
+      switch (c.t) {
+        case 'say': body += c.text; if (c.who !== 'narr') deco += CHARS[c.who].name; break;
+        case 'choice': c.options.forEach((o) => { body += o.label; walk(o.then); }); break;
+        case 'quiz': c.options.forEach((o) => { body += o.label; }); walk(c.hint); break;
+        case 'pick': deco += c.prompt; walk(c.hint); break;
+        case 'card': deco += c.main + (c.sub ?? ''); break;
+        case 'term': deco += TERMS[c.id]?.word ?? ''; break;
+        case 'scene': if (c.setup) walk(c.setup); break;
+      }
+    }
+  };
+  walk(script);
+  return { body: body + Object.values(CHARS).map((ch) => ch.name).join(''), deco };
+}
 
 const SPEED = [58, 32, 15, 0];
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -213,6 +235,9 @@ export class Novel {
     this.chapterId = ch.id;
     $('world').classList.add('playing');
     void this.setBg('rabbithouse');
+    // 章で使う字を先に読ませておく(文を出すたびの待ちを減らす)
+    const g = chapterGlyphs(ch.script);
+    warmGlyphs(g.body, g.deco);
     let start = 0;
     let setup: Cmd[] = [];
     if (fromScene) {
@@ -331,6 +356,8 @@ export class Novel {
         persist();
         return;
       case 'card': {
+        await waitGlyphs('', c.main + (c.sub ?? ''));
+        this.check(id);
         const el = $('card');
         el.innerHTML = `<div class="card-sub">${c.sub ?? ''}</div><div class="card-main">${c.main}</div>`;
         el.classList.add('on');
@@ -350,11 +377,13 @@ export class Novel {
   }
 
   private toast(text: string): void {
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = text;
-    $('toasts').appendChild(el);
-    setTimeout(() => el.remove(), 2600);
+    void waitGlyphs('', text).then(() => {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = text;
+      $('toasts').appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    });
   }
 
   /** 画面上の位置(ブラウザの座標)から、きらきらを散らす */
@@ -475,6 +504,10 @@ export class Novel {
     if (c.shake) this.shake();
     if (c.face) await this.setFace(who, c.face);
     this.check(id);
+    // 字を読み終えてから出す(読み終わる前に出すと、細い代わりの字から太い字に入れ替わって見える)
+    const { html, plain } = formatText(c.text, who);
+    await waitGlyphs(plain + c.text, who === 'narr' ? '' : CHARS[who].name);
+    this.check(id);
 
     const msg = $('msg');
     const name = $('msgName');
@@ -505,7 +538,6 @@ export class Novel {
     }
     if (c.emote) this.emote(who, c.emote);
 
-    const { html, plain } = formatText(c.text, who);
     const box = $('msgText');
     box.innerHTML = html;
     $('msgNext').classList.remove('on');
@@ -556,8 +588,10 @@ export class Novel {
     if (!read) save.read[key] = 1;
   }
 
-  private choose(options: { label: string; glow?: boolean }[], id: number): Promise<number> {
+  private async choose(options: { label: string; glow?: boolean }[], id: number): Promise<number> {
     if (this.skip) this.setSkip(false);
+    await waitGlyphs(options.map((o) => o.label).join(''));
+    this.check(id);
     const host = $('choices');
     host.innerHTML = '';
     return new Promise((resolve, reject) => {
@@ -599,6 +633,8 @@ export class Novel {
 
   private async pick(c: Extract<Cmd, { t: 'pick' }>, key: string, id: number): Promise<void> {
     if (this.skip) this.setSkip(false);
+    await waitGlyphs('', c.prompt);
+    this.check(id);
     const banner = $('pickBanner');
     banner.textContent = c.prompt;
     let wrong = 0;

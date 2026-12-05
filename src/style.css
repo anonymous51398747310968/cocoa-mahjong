@@ -9,13 +9,12 @@
   --pink2: #e2668a;
   --mint: #9fdcb4;
   --ink: #4e3526;
-  /* 字。本文は M PLUS 1p。見出し・名札・ボタン・宣言(deco)と点数の数字(num)は、文字のかざりの設定で替わる(fonts.ts) */
+  /* 字。本文は M PLUS 1p。見出し・名札・ボタン・宣言は Mochiy Pop One(deco)、点数の数字は Fredoka(num)。fonts.ts と合わせる */
   --f-main: "M PLUS 1p", "Yu Gothic", "Meiryo", sans-serif;
-  --f-deco: var(--f-main);
-  --f-deco-w: 800;
-  --f-num: var(--f-main);
-  --f-num-w: 800;
-  --f-deco-stroke: 0em;
+  --f-deco: "Mochiy Pop One", var(--f-main);
+  --f-deco-w: 400;
+  --f-num: "Fredoka", var(--f-main);
+  --f-num-w: 600;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -413,12 +412,7 @@ ruby rt.v { opacity: 1; }
 
 /* ---- 文字のかざり ---- */
 .logo .small, .logo .big, .logo .tag, .panel h2, .msg .name, .card-sub, .card-main, .pick-banner, .menu button, .toast, .btn,
-.mt-flash span, .mt-end h3, .mt-act, .mt-seat .nm, .mt-dora .lbl, .font-sample {
+.mt-flash span, .mt-end h3, .mt-act, .mt-seat .nm, .mt-dora .lbl {
   font-family: var(--f-deco); font-weight: var(--f-deco-w); font-synthesis: none;
 }
-.logo .small, .logo .big, .logo .tag, .panel h2, .msg .name, .card-sub, .card-main, .pick-banner, .menu button, .toast, .btn,
-.mt-end h3, .mt-act, .mt-seat .nm, .mt-dora .lbl, .font-sample { -webkit-text-stroke: var(--f-deco-stroke) currentColor; }
 .mt-keys span { font-family: var(--f-num); font-weight: var(--f-num-w); font-synthesis: none; }
-.row.wide { flex-direction: column; align-items: stretch; gap: 14px; }
-.row.wide .seg { flex-wrap: wrap; }
-.row .note.warn { color: #d9534f; }
