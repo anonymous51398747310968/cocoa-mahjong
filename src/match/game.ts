@@ -1,0 +1,650 @@
+// フリー対局。進行役(@kobalab/majiang-core の Game)、主人公の席(seat.ts)、相手キャラ(cpu.ts)を、
+// 対局画面(view.ts の3Dと hud.ts の重ねる表示)につなぐ。
+//
+// 進め方: 進行役は4人全員の返事がそろうまで次へ進まない。主人公の席は、知らせごとに画面の動きを見せ、
+// 入力が要るときは押されるまで待ってから返事をする。なので画面より先に進行役が進むことはない。
+// 相手キャラは、自分の番だけ「考える時間」(設定の打牌の速さ)を置いてから返事をする。
+//
+// 席の番号: 画面の席 v は 0:自分 1:右(下家) 2:向かい(対面) 3:左(上家)。プレイヤーの番号(id)も
+// 自分を 0 にして左回りに 1,2,3 と振るので、画面の席 v と id はいつも同じ。進行役の席 l(0 が東=親)は局ごとに回る。
+import { Game, type HuleMsg, type Msg, type Paipu, type Reply } from '@kobalab/majiang-core';
+import { sfx } from '../audio';
+import { CHARS } from '../chars';
+import { persist, save } from '../state';
+import type { Face } from '../script';
+import type { Table } from '../table';
+import { tileNum } from '../tiles';
+import { CpuPlayer, type CpuLevel, type CpuStyle } from './cpu';
+import { MatchHud, tileImg, type ActButton, type SeatInfo } from './hud';
+import { matchRule, type MatchLength } from './rules';
+import { HumanSeat, type CallOptions, type SeatEvent, type TurnOptions } from './seat';
+import { MatchView, type HandSlot, type Meld, type SeatState } from './view';
+import { scoreLabel, yakuFan, yakuName } from './yaku';
+
+export interface MatchSetup {
+  /** 相手3人 */
+  opponents: CpuStyle[];
+  length: MatchLength;
+  level: CpuLevel;
+}
+
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
+const WIND = ['東', '南', '西', '北'];
+
+/** 打牌に使うキー(キーボードの最上段の左から13個)。e.code で見るので、日本語入力中でも効く */
+const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'IntlYen'];
+
+/** 牌の文字列('m123p406z11' など)を、牌の並びにする */
+function tilesOf(str: string): string[] {
+  const out: string[] = [];
+  let suit = '';
+  for (const ch of str) {
+    if ('mpsz'.includes(ch)) suit = ch;
+    else if (suit && ch >= '0' && ch <= '9') out.push(suit + ch);
+  }
+  return out;
+}
+
+/** 赤い5も普通の5として見た牌 */
+const norm = (code: string): string => code[0] + tileNum(code);
+
+/**
+ * 面子の文字列(ライブラリの書き方)を、並べ方にする。
+ * チー 'm12-3'(- の前の牌を上家から)、ポン 'z555='、大明槓 'm5555+'、暗槓 'm5550'、加槓 'm555=5'。
+ * 鳴いた牌は、出した人の向きに横にする: 上家(-)は左端、対面(=)は左から2枚目、下家(+)は右端。
+ */
+export function toMeld(m: string): Meld {
+  const s = m[0];
+  const items = m.slice(1).match(/\d[+=-]?/g) ?? [];
+  const called = items.findIndex((i) => i.length === 2);
+  if (called < 0) {
+    // 暗槓。両端を裏にする
+    return { codes: items.map((i) => s + i), sideways: -1, down: [0, items.length - 1] };
+  }
+  const dir = items[called][1];
+  const kakan = items.length === 4 && !m.endsWith(dir);
+  const rest = items.filter((_, i) => i !== called && !(kakan && i === 3)).map((i) => s + i[0]);
+  const at = dir === '-' ? 0 : dir === '=' ? 1 : rest.length;
+  const codes = [...rest];
+  codes.splice(at, 0, s + items[called][0]);
+  return { codes, sideways: at, added: kakan ? s + items[3] : undefined };
+}
+
+/** 面子のうち、自分の手から出す牌(チーの選び分けのボタンに出す) */
+function handTilesOf(m: string): string[] {
+  const s = m[0];
+  return (m.slice(1).match(/\d[+=-]?/g) ?? []).filter((i) => i.length === 1).map((i) => s + i);
+}
+
+/** 自分の番だけ、考える時間を置いてから返事をする相手キャラ */
+class PacedCpu extends CpuPlayer {
+  constructor(who: CpuStyle, level: CpuLevel, private think: () => number) {
+    super(who, level);
+  }
+
+  action(msg: Msg, callback?: (reply?: Reply) => void): void {
+    if (!callback) return super.action(msg);
+    super.action(msg, (r) => {
+      const own = !!r && !!(r.dapai || r.gang || (r.hule && (msg.zimo || msg.gangzimo)));
+      if (own) void wait(this.think()).then(() => callback(r));
+      else callback(r);
+    });
+  }
+}
+
+export class MatchGame {
+  active = false;
+  onMenu: (() => void) | null = null;
+  /** 終局の「タイトルへ」 */
+  onExit: (() => void) | null = null;
+  /** 演出の待ち時間の倍率。動作確認で小さくして、早く進める(画面の動きそのものは変わらない) */
+  pace = 1;
+  private view: MatchView;
+  private hud: MatchHud;
+  private run = 0;
+  private human: HumanSeat | null = null;
+  private setup: MatchSetup | null = null;
+  private whoById: (CpuStyle | null)[] = [];
+  private names: string[] = [];
+  private seats: SeatState[] = [];
+  private dora: string[] = [];
+  /** 最後に牌を捨てた人(画面の席)。鳴かれたら、その人の河から牌を取る */
+  private lastDiscard = -1;
+  private turn = -1;
+  /** 局の終わりに見せる点数(進行役の盤面には、まだ足されていないため) */
+  private endScores: number[] | null = null;
+  /** 自分の番の入力待ち */
+  private turnWait: { opts: TurnOptions; riichi: boolean; resolve: (r: Reply) => void } | null = null;
+
+  constructor(private table: Table, private root: HTMLElement) {
+    this.view = new MatchView(table);
+    this.hud = new MatchHud(root);
+    this.view.onAssistChanged = () => {
+      this.hud.assist = this.table.assistOn;
+      this.hud.setDora(this.dora, this.table.assistOn);
+    };
+    root.addEventListener('pointermove', (e) => {
+      if (!this.active) return;
+      const p = this.stagePoint(e);
+      this.view.hover(this.view.handAt(p.x, p.y));
+      root.style.cursor = this.view.hoveredSlot ? 'pointer' : '';
+    });
+    root.addEventListener('pointerdown', (e) => {
+      if (!this.active || e.button !== 0) return;
+      const p = this.stagePoint(e);
+      const s = this.view.handAt(p.x, p.y);
+      if (s) this.clickSlot(s);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (!this.active || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (document.querySelector('.overlay.on') || !this.turnWait) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        const d = this.view.drawnSlot;
+        if (d) this.clickSlot(d);
+        return;
+      }
+      const i = KEY_CODES.indexOf(e.code);
+      if (i < 0) return;
+      e.preventDefault();
+      const slots = this.view.handSlots().filter((s) => s !== this.view.drawnSlot);
+      if (slots[i]) this.clickSlot(slots[i]);
+    });
+  }
+
+  private pause(ms: number): Promise<void> {
+    return wait(ms * this.pace);
+  }
+
+  /** 画面の座標(1920×1080)に直す */
+  private stagePoint(e: PointerEvent): { x: number; y: number } {
+    const r = document.getElementById('stage')!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * 1920, y: ((e.clientY - r.top) / r.height) * 1080 };
+  }
+
+  // ---- 始める・やめる ----
+
+  async start(setup: MatchSetup): Promise<void> {
+    this.teardown();
+    this.active = true;
+    const run = ++this.run;
+    this.setup = setup;
+    // 相手3人の席はくじで決める。id 1 が右、2 が向かい、3 が左
+    const opp = [...setup.opponents];
+    for (let i = opp.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [opp[i], opp[j]] = [opp[j], opp[i]];
+    }
+    this.whoById = [null, ...opp];
+    this.names = [save.name || 'あなた', ...opp.map((w) => CHARS[w].name)];
+    const infos: SeatInfo[] = this.names.map((name, v) => ({ who: this.whoById[v], name, wind: v }));
+    await this.hud.build(infos, '');
+    if (run !== this.run) return;
+    this.hud.assist = this.table.assistOn;
+    this.hud.on('mtMenu', () => this.onMenu?.());
+    this.hud.on('mtAssist', () => {
+      save.settings.tileAssist = !save.settings.tileAssist;
+      persist();
+      this.table.setAssist(save.settings.tileAssist);
+      sfx('select');
+    });
+    this.root.dataset.view = save.settings.tableView;
+    this.view.open();
+
+    const human = new HumanSeat((ev) => this.handle(ev, run));
+    this.human = human;
+    const cpus = opp.map((w) => new PacedCpu(w, setup.level, () => (save.settings.cpuSpeed === 'fast' ? 300 : 800) * this.pace));
+    const game = new Game([human, ...cpus], () => undefined, matchRule(setup.length), 'フリー対局');
+    game.kaiju();
+  }
+
+  /** 対局をやめる(メニューの「タイトルへ」など) */
+  stop(): void {
+    this.teardown();
+    this.active = false;
+  }
+
+  private teardown(): void {
+    this.run++;
+    this.human?.stop();
+    this.human = null;
+    this.turnWait = null;
+    this.endScores = null;
+    this.view.handEnabled = false;
+    this.view.close();
+    this.root.innerHTML = '';
+  }
+
+  /** 設定(点数の向き、卓の見え方)が変わったとき */
+  applyPrefs(): void {
+    this.root.dataset.view = save.settings.tableView;
+    if (this.active) this.view.applyPrefs();
+  }
+
+  /** 真ん中の表示を描き直す(字が届いたとき) */
+  redrawPanel(): void {
+    if (this.active) this.view.redrawPanel();
+  }
+
+  // ---- 知らせを受けて、画面を動かす ----
+
+  private async handle(ev: SeatEvent, run: number): Promise<Reply | undefined> {
+    if (run !== this.run) return never();
+    const m = ev.msg;
+    let r: Reply | undefined;
+    if (m.qipai) await this.onQipai();
+    else if (m.zimo || m.gangzimo) r = await this.onZimo((m.zimo ?? m.gangzimo)!, !!m.gangzimo, ev.turn);
+    else if (m.dapai) r = await this.onDapai(m.dapai, ev.call);
+    else if (m.fulou) r = await this.onFulou(m.fulou, ev.turn);
+    else if (m.gang) r = await this.onGang(m.gang, !!ev.chankan);
+    else if (m.kaigang) this.onKaigang(m.kaigang.baopai);
+    else if (m.hule) await this.onHule(m.hule);
+    else if (m.pingju) await this.onPingju(m.pingju);
+    else if (m.jieju) await this.onJieju(m.jieju);
+    // メニューなどを開いているあいだは、先へ進めない
+    while (document.querySelector('.overlay.on') && run === this.run) await wait(150);
+    if (run !== this.run) return never();
+    return r;
+  }
+
+  private get board() {
+    return this.human!.model;
+  }
+
+  /** 進行役の席 l を、画面の席にする */
+  private vs(l: number): number {
+    return (l - this.human!.seat + 4) % 4;
+  }
+
+  /** 画面の席を、進行役の席 l にする */
+  private lOf(v: number): number {
+    return (this.human!.seat + v) % 4;
+  }
+
+  private roundName(): string {
+    const b = this.board;
+    return `${WIND[b.zhuangfeng]}${b.jushu + 1}局`;
+  }
+
+  private refreshPanel(turn = this.turn): void {
+    this.turn = turn;
+    const b = this.board;
+    this.seats.forEach((s, v) => { s.score = this.endScores?.[v] ?? b.defen[v]; });
+    this.view.updatePanel({ round: this.roundName(), honba: b.changbang, kyotaku: this.endScores ? 0 : b.lizhibang, remaining: b.shan.paishu, turn });
+    this.hud.setTurn(turn);
+  }
+
+  /** 自分の手牌(鳴いた牌と、引いた牌 drawn を除く) */
+  private concealed(drawn: string | null): string[] {
+    const out = tilesOf(this.human!.shoupai.toString().split(',')[0]);
+    if (drawn) {
+      const i = out.lastIndexOf(drawn);
+      if (i >= 0) out.splice(i, 1);
+    }
+    return out;
+  }
+
+  private face(v: number, face: Face, holdMs = 0): void {
+    if (v !== 0) this.hud.setFace(v, face, holdMs);
+  }
+
+  private async onQipai(): Promise<void> {
+    const h = this.human!;
+    const b = this.board;
+    this.endScores = null;
+    this.dora = [b.shan.baopai[0]];
+    this.lastDiscard = -1;
+    this.seats = [0, 1, 2, 3].map((v) => ({
+      name: this.names[v], wind: this.lOf(v), score: b.defen[v], riichi: false, discards: [], melds: [], handCount: 13, drawn: false,
+    }));
+    this.view.resetHand();
+    this.view.setSeats(this.seats);
+    const dice = 2 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6);
+    this.view.buildWall(this.vs(0), dice);
+    this.view.takeWall(52);
+    this.view.flipDora(0, this.dora[0]);
+    this.view.buildPanel();
+    this.view.setPonds();
+    this.view.layoutHands();
+    this.view.setSelfMelds([]);
+    this.hud.setWinds(this.seats.map((s) => s.wind));
+    this.hud.hidePanel();
+    for (let v = 0; v < 4; v++) {
+      this.hud.setRiichi(v, false);
+      this.face(v, 'normal');
+    }
+    this.hud.setDora(this.dora, this.table.assistOn);
+    this.hud.setActs([], () => undefined);
+    this.hud.setKeys([], null);
+    this.view.setHand(this.concealed(null), null, false);
+    this.refreshPanel(-1);
+    const honba = b.changbang ? ` ${b.changbang}本場` : '';
+    this.hud.flash(this.roundName() + honba, h.seat === 0 ? '#e2668a' : '#ee9d4c');
+    sfx('pop');
+    await this.pause(1300);
+  }
+
+  private async onZimo(z: { l: number; p: string }, rinshan: boolean, turn?: TurnOptions): Promise<Reply | undefined> {
+    const v = this.vs(z.l);
+    if (rinshan) this.view.drawRinshan();
+    else this.view.drawFromWall();
+    this.refreshPanel(v);
+    if (v === 0) {
+      this.view.setHand(this.concealed(z.p), z.p);
+      sfx('tile');
+      return turn ? this.myTurn(turn) : undefined;
+    }
+    this.seats[v].drawn = true;
+    this.view.setOppDrawn(v, true);
+    await this.pause(260);
+    return undefined;
+  }
+
+  private async onDapai(d: { l: number; p: string }, call?: CallOptions): Promise<Reply | undefined> {
+    const v = this.vs(d.l);
+    const code = d.p.slice(0, 2);
+    const riichi = d.p.endsWith('*');
+    this.lastDiscard = v;
+    const disc = { code, sideways: riichi };
+    this.seats[v].discards.push(disc);
+    if (v === 0) {
+      this.view.setHand(this.concealed(null), null);
+      this.hud.setKeys([], null);
+    } else {
+      this.seats[v].drawn = false;
+      this.view.setOppDrawn(v, false);
+    }
+    await this.view.addDiscard(v, disc);
+    if (riichi) {
+      this.seats[v].riichi = true;
+      this.view.setStick(v, true);
+      this.hud.setRiichi(v, true);
+      this.hud.flash('リーチ', '#e2668a');
+      sfx('pop');
+      // 自分のリーチには相手3人が驚く。相手のリーチは、その人が得意げ
+      if (v === 0) for (const o of [1, 2, 3]) this.face(o, 'surprise', 1600);
+      else this.face(v, 'proud', 2400);
+      await this.pause(900);
+    }
+    this.refreshPanel(v);
+    return call ? this.offerCall(call) : undefined;
+  }
+
+  private async onFulou(f: { l: number; m: string }, turn?: TurnOptions): Promise<Reply | undefined> {
+    const v = this.vs(f.l);
+    const src = this.lastDiscard;
+    if (src >= 0) {
+      this.seats[src].discards.pop();
+      this.view.popDiscard(src);
+      this.face(src, 'surprise', 1800);
+    }
+    this.seats[v].melds.push(toMeld(f.m));
+    const name = /^[mpsz]\d{4}/.test(f.m) ? 'カン' : /^[mpsz](\d)\1\1/.test(f.m.replace(/0/g, '5')) ? 'ポン' : 'チー';
+    sfx('select');
+    if (v === 0) {
+      this.view.setSelfMelds(this.seats[0].melds);
+      this.view.setHand(this.concealed(null), null);
+      this.hud.flash(name, '#3f9a62');
+    } else {
+      // ポン・チーのあとは1枚捨てるので、引いた牌のぶんも立てておく(大明槓は、このあと嶺上牌を引く)
+      this.seats[v].handCount = 13 - 3 * this.seats[v].melds.length;
+      this.seats[v].drawn = name !== 'カン';
+      this.view.layoutHands();
+      this.hud.callout(v, name);
+    }
+    this.refreshPanel(v);
+    await this.pause(600);
+    return v === 0 && turn ? this.myTurn(turn) : undefined;
+  }
+
+  private async onGang(g: { l: number; m: string }, chankan: boolean): Promise<Reply | undefined> {
+    const v = this.vs(g.l);
+    const s = this.seats[v];
+    const meld = toMeld(g.m);
+    if (meld.added) {
+      // 加槓: ポンしていた面子に1枚足す
+      const key = norm(meld.added);
+      const i = s.melds.findIndex((x) => x.codes.length === 3 && x.codes.every((c) => norm(c) === key));
+      if (i >= 0) s.melds[i] = meld;
+      else s.melds.push(meld);
+    } else s.melds.push(meld);
+    sfx('select');
+    if (v === 0) {
+      this.view.setSelfMelds(s.melds);
+      this.view.setHand(this.concealed(null), null);
+      this.hud.flash('カン', '#3f9a62');
+    } else {
+      s.handCount = 13 - 3 * s.melds.length;
+      s.drawn = false;
+      this.view.layoutHands();
+      this.hud.callout(v, 'カン');
+    }
+    await this.pause(600);
+    if (!chankan) return undefined;
+    return this.offerCall({ ron: true, chi: [], pon: [], kan: [] });
+  }
+
+  private onKaigang(baopai: string): void {
+    this.dora.push(baopai);
+    this.view.flipDora(this.dora.length - 1, baopai);
+    this.hud.setDora(this.dora, this.table.assistOn);
+    sfx('pop');
+  }
+
+  // ---- 自分の番 ----
+
+  /** 牌を捨てたときの返事の文字列。引いた牌は '_' を付ける */
+  private dapaiOf(slot: HandSlot): string {
+    return slot === this.view.drawnSlot ? slot.code + '_' : slot.code;
+  }
+
+  private applyLocks(): void {
+    const w = this.turnWait;
+    for (const s of this.view.handSlots()) {
+      s.locked = !w || !(w.riichi ? w.opts.riichi : w.opts.dapai).includes(this.dapaiOf(s));
+    }
+  }
+
+  private updateKeys(): void {
+    if (!this.turnWait) return this.hud.setKeys([], null);
+    const slots = this.view.handSlots();
+    const d = this.view.drawnSlot;
+    this.hud.setKeys(slots.filter((s) => s !== d).map((s) => s.x), d ? d.x : null);
+  }
+
+  private myTurn(opts: TurnOptions): Promise<Reply> {
+    return new Promise((resolve) => {
+      this.turnWait = { opts, riichi: false, resolve };
+      this.applyLocks();
+      this.view.handEnabled = true;
+      this.updateKeys();
+      this.turnButtons();
+    });
+  }
+
+  private turnButtons(): void {
+    const w = this.turnWait;
+    if (!w) return this.hud.setActs([], () => undefined);
+    const list: ActButton[] = [];
+    if (w.riichi) list.push({ id: 'cancel', label: 'やめる', kind: 'pass' });
+    else {
+      if (w.opts.tsumo) list.push({ id: 'tsumo', label: 'ツモ', kind: 'win' });
+      if (w.opts.riichi.length) list.push({ id: 'riichi', label: 'リーチ', kind: 'riichi' });
+      if (w.opts.gang.length) list.push({ id: 'gang', label: 'カン', kind: 'call' });
+    }
+    this.hud.setActs(list, (id) => this.pressTurn(id));
+  }
+
+  private endTurn(r: Reply): void {
+    const w = this.turnWait;
+    if (!w) return;
+    this.turnWait = null;
+    this.view.handEnabled = false;
+    for (const s of this.view.handSlots()) s.locked = false;
+    this.hud.setActs([], () => undefined);
+    this.hud.setKeys([], null);
+    w.resolve(r);
+  }
+
+  private pressTurn(id: string): void {
+    const w = this.turnWait;
+    if (!w) return;
+    sfx('select');
+    if (id === 'tsumo') return this.endTurn({ hule: '-' });
+    if (id === 'riichi' || id === 'cancel') {
+      // リーチは、テンパイのまま捨てられる牌を選んでもらう(ほかの牌は暗くする)
+      w.riichi = id === 'riichi';
+      this.applyLocks();
+      return this.turnButtons();
+    }
+    if (id === 'gang') {
+      if (w.opts.gang.length === 1) return this.endTurn({ gang: w.opts.gang[0] });
+      const list: ActButton[] = w.opts.gang.map((m) => ({ id: 'g:' + m, label: '', kind: 'call', tiles: toMeld(m).codes }));
+      list.push({ id: 'back', label: 'もどる', kind: 'pass' });
+      return this.hud.setActs(list, (x) => this.pressTurn(x));
+    }
+    if (id === 'back') return this.turnButtons();
+    if (id.startsWith('g:')) return this.endTurn({ gang: id.slice(2) });
+  }
+
+  private clickSlot(slot: HandSlot): void {
+    const w = this.turnWait;
+    if (!w || slot.locked) return;
+    const p = this.dapaiOf(slot);
+    const list = w.riichi ? w.opts.riichi : w.opts.dapai;
+    if (!list.includes(p)) return;
+    void this.view.removeFromHand(slot);
+    this.endTurn({ dapai: w.riichi ? p + '*' : p });
+  }
+
+  /** ほかの人の捨て牌(や加槓)に対して、ロン・ポン・チー・カンのボタンを出して待つ */
+  private offerCall(c: CallOptions): Promise<Reply | undefined> {
+    return new Promise((resolve) => {
+      const done = (r?: Reply): void => {
+        this.hud.setActs([], () => undefined);
+        resolve(r);
+      };
+      const main = (): void => {
+        const list: ActButton[] = [];
+        if (c.ron) list.push({ id: 'ron', label: 'ロン', kind: 'win' });
+        if (c.kan.length) list.push({ id: 'kan', label: 'カン', kind: 'call' });
+        if (c.pon.length) list.push({ id: 'pon', label: 'ポン', kind: 'call' });
+        if (c.chi.length) list.push({ id: 'chi', label: 'チー', kind: 'call' });
+        list.push({ id: 'pass', label: 'パス', kind: 'pass' });
+        this.hud.setActs(list, press);
+      };
+      // 組み合わせが複数あれば、手から出す牌を見せて選んでもらう
+      const choose = (opts: string[]): void => {
+        if (opts.length === 1) return done({ fulou: opts[0] });
+        const list: ActButton[] = opts.map((m) => ({ id: 'm:' + m, label: '', kind: 'call', tiles: handTilesOf(m) }));
+        list.push({ id: 'back', label: 'もどる', kind: 'pass' });
+        this.hud.setActs(list, press);
+      };
+      const press = (id: string): void => {
+        sfx('select');
+        if (id === 'ron') done({ hule: '-' });
+        else if (id === 'pass') done(undefined);
+        else if (id === 'pon') choose(c.pon);
+        else if (id === 'chi') choose(c.chi);
+        else if (id === 'kan') choose(c.kan);
+        else if (id === 'back') main();
+        else if (id.startsWith('m:')) done({ fulou: id.slice(2) });
+      };
+      main();
+      sfx('pop');
+    });
+  }
+
+  // ---- 局の終わり ----
+
+  private tiles(codes: (string | null)[], cls = ''): string {
+    return codes.map((c) => tileImg(c, this.table.assistOn, cls)).join('');
+  }
+
+  /** 手牌の文字列を、並べた絵にする。last はあがり牌として少し離す */
+  private handHtml(paistr: string, winTile: boolean): string {
+    const [concealed, ...melds] = paistr.split(',');
+    const t = tilesOf(concealed);
+    const last = winTile ? t.pop() : undefined;
+    const meldHtml = melds.filter(Boolean).map((m) => {
+      const md = toMeld(m);
+      return `<span class="meld">${md.codes.map((c, i) => tileImg(md.down?.includes(i) ? null : c, this.table.assistOn, i === md.sideways ? 'side' : '')).join('')}</span>`;
+    });
+    return `<div class="hand">${this.tiles(t)}${last ? `<span class="win">${this.tiles([last])}</span>` : ''}${meldHtml.join('')}</div>`;
+  }
+
+  private scoreRows(before: number[], delta: number[], extra: (v: number) => string = () => ''): string {
+    return `<div class="rows">${[0, 1, 2, 3].map((v) => {
+      const d = delta[v];
+      const sign = d > 0 ? 'plus' : d < 0 ? 'minus' : '';
+      return `<div class="row"><span class="nm">${this.names[v]}</span>${extra(v)}<span class="sc">${before[v]}</span><span class="d ${sign}">${d > 0 ? '+' : ''}${d || '±0'}</span><span class="sc after">${before[v] + d}</span></div>`;
+    }).join('')}</div>`;
+  }
+
+  private async onHule(h: HuleMsg): Promise<void> {
+    const v = this.vs(h.l);
+    const from = h.baojia == null ? null : this.vs(h.baojia);
+    this.turnWait = null;
+    this.view.handEnabled = false;
+    this.hud.setActs([], () => undefined);
+    this.hud.setKeys([], null);
+    sfx('ok');
+    this.hud.flash(from === null ? 'ツモ' : 'ロン', '#ee9d4c');
+    // あがった人は笑顔、振り込んだ人は困り顔、ほかは驚く。自分があがったら、先生のココアは(振り込んでいなければ)笑顔でほめる
+    for (let o = 1; o < 4; o++) {
+      const who = this.whoById[o];
+      const f: Face = o === v ? 'smile' : o === from ? 'trouble' : who === 'cocoa' && v === 0 ? 'smile' : 'surprise';
+      this.face(o, f);
+    }
+    await this.pause(1500);
+    const before = [0, 1, 2, 3].map((o) => this.board.defen[o]);
+    const delta = [0, 1, 2, 3].map((o) => h.fenpei[this.lOf(o)]);
+    const head = `<div class="res-head"><b>${this.names[v]}</b>の${from === null ? 'ツモ' : `ロン<small>(${this.names[from]}から)</small>`}</div>`;
+    const yaku = `<ul class="yaku${h.hupai.length > 4 ? ' many' : ''}">${h.hupai.map((y) => `<li><span>${yakuName(y.name)}</span><b>${yakuFan(y.fanshu)}</b></li>`).join('')}</ul>`;
+    const dora = `<div class="dora"><span>ドラ表示</span>${this.tiles(this.dora)}${h.fubaopai ? `<span>裏ドラ表示</span>${this.tiles(h.fubaopai)}` : ''}</div>`;
+    const pts = `<div class="pts"><span>${scoreLabel(h.fu, h.fanshu, h.damanguan)}</span><b>${h.defen}点</b></div>`;
+    const body = `<div class="mt-res">${head}${this.handHtml(h.shoupai, true)}${dora}<div class="mid">${yaku}${pts}</div>${this.scoreRows(before, delta)}</div>`;
+    await this.hud.showPanel('あがり', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
+    this.endScores = before.map((b, o) => b + delta[o]);
+    this.refreshPanel(-1);
+  }
+
+  private async onPingju(p: { name: string; shoupai: string[]; fenpei: number[] }): Promise<void> {
+    this.turnWait = null;
+    this.view.handEnabled = false;
+    this.hud.setActs([], () => undefined);
+    this.hud.setKeys([], null);
+    this.hud.flash('流局', '#4f8fc4');
+    await this.pause(1400);
+    const before = [0, 1, 2, 3].map((o) => this.board.defen[o]);
+    const delta = [0, 1, 2, 3].map((o) => p.fenpei[this.lOf(o)]);
+    const tenpai = (o: number): boolean => !!p.shoupai[this.lOf(o)];
+    const n = [0, 1, 2, 3].filter(tenpai).length;
+    const note = p.name === '流し満貫'
+      ? '流し満貫です(捨てた牌がすべて1・9・字牌で、鳴かれなかった)'
+      : '山の牌がなくなりました。' + (n === 0 ? '全員ノーテンなので、点数は動きません' : n === 4 ? '全員テンパイなので、点数は動きません' : 'テンパイしていない人が、テンパイの人に点数を払います');
+    const hands = [0, 1, 2, 3].filter(tenpai).map((o) => `<div class="tp"><span class="nm">${this.names[o]}</span>${this.handHtml(p.shoupai[this.lOf(o)], false)}</div>`).join('');
+    const body = `<div class="mt-res"><p class="note">${note}</p>${hands}${this.scoreRows(before, delta, (o) => `<span class="tag ${tenpai(o) ? 'on' : ''}">${tenpai(o) ? 'テンパイ' : 'ノーテン'}</span>`)}</div>`;
+    await this.hud.showPanel('流局', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
+    this.endScores = before.map((b, o) => b + delta[o]);
+    this.refreshPanel(-1);
+  }
+
+  private async onJieju(paipu: Paipu): Promise<void> {
+    await this.pause(300);
+    const order = [0, 1, 2, 3].sort((a, b) => paipu.rank[a] - paipu.rank[b]);
+    // 順位に合わせた顔: 1位は笑顔、4位は困り顔
+    for (let o = 1; o < 4; o++) this.face(o, paipu.rank[o] === 1 ? 'smile' : paipu.rank[o] === 4 ? 'trouble' : 'normal');
+    const rows = order.map((o) => `<div class="row rank${paipu.rank[o]}"><span class="rk">${paipu.rank[o]}位</span><span class="nm">${this.names[o]}</span><span class="sc after">${paipu.defen[o]}</span></div>`).join('');
+    const mine = paipu.rank[0];
+    const msg = mine === 1 ? 'トップ！　おめでとう！' : `${mine}位でした。おつかれさま！`;
+    sfx(mine === 1 ? 'ok' : 'pop');
+    const id = await this.hud.showPanel('終局', `<div class="mt-res final"><p class="note">${msg}</p><div class="rows">${rows}</div></div>`, [
+      { id: 'title', label: 'タイトルへ' },
+      { id: 'again', label: 'もう一度', primary: true },
+    ]);
+    if (id === 'again' && this.setup) void this.start(this.setup);
+    else this.onExit?.();
+  }
+}

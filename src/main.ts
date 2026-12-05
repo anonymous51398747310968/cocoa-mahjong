@@ -1,11 +1,12 @@
 import './style.css';
 import { sfx } from './audio';
-import { CHARS, bgImage } from './chars';
+import { CHARS, bgImage, iconHtml } from './chars';
 import { TERMS } from './glossary';
 import { Novel } from './novel';
 import { CHAPTERS, COMING } from './scenario';
 import { persist, save } from './state';
-import { MatchProto } from './match/proto';
+import type { CpuStyle } from './match/cpu';
+import { MatchGame, type MatchSetup } from './match/game';
 import { Table } from './table';
 import { openCropTool } from './croptool';
 import { warmGlyphs, waitGlyphs } from './fonts';
@@ -64,7 +65,7 @@ function makeTable(): Table {
 }
 const table = makeTable();
 const novel = new Novel(table);
-const match = new MatchProto(table, $('match'));
+const match = new MatchGame(table, $('match'));
 
 function fit(): void {
   const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
@@ -113,6 +114,7 @@ function openSettings(): void {
       <div class="tabpage" data-page="match">
         <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
         <div class="row"><div><div class="label">真ん中の点数の向き</div><div class="note">「各席向き」は本物の卓と同じく、それぞれの席の方を向きます</div></div>${seg('facing', [['me', '自分向き'], ['seat', '各席向き']], s.scoreFacing)}</div>
+        <div class="row"><div><div class="label">相手の打牌の速さ</div><div class="note">「ふつう」は1手0.8秒ほど、「はやい」は0.3秒ほどです</div></div>${seg('cpu', [['normal', 'ふつう'], ['fast', 'はやい']], s.cpuSpeed)}</div>
       </div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
@@ -139,6 +141,7 @@ function openSettings(): void {
         case 'sound': s.sound = v === '1'; break;
         case 'view': s.tableView = v as typeof s.tableView; match.applyPrefs(); break;
         case 'facing': s.scoreFacing = v as typeof s.scoreFacing; match.applyPrefs(); break;
+        case 'cpu': s.cpuSpeed = v as typeof s.cpuSpeed; break;
       }
       persist();
       sfx('select');
@@ -261,11 +264,11 @@ function showTitle(): void {
       <button class="main" id="tNew">${ic('<path d="M10 6l16 10-16 10z"/>')}はじめから</button>
       <button id="tCont" ${save.progress ? '' : 'disabled'}>${ic('<path d="M9 4h14v24l-7-6-7 6z"/>')}つづきから</button>
       <button id="tChap">${ic('<path d="M5 7h9a3 3 0 013 3v16a3 3 0 00-3-3H5zM27 7h-7a3 3 0 00-3 3v16a3 3 0 013-3h7z"/>')}章セレクト</button>
-      <button id="tFree">${ic('<rect x="8" y="4" width="16" height="24" rx="4"/><circle cx="16" cy="16" r="4"/>')}フリー対局<span class="badge">試作</span></button>
+      <button id="tFree">${ic('<rect x="8" y="4" width="16" height="24" rx="4"/><circle cx="16" cy="16" r="4"/>')}フリー対局</button>
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">確認版　オープニングと第1章、フリー対局の試作を遊べます</div>
+    <div class="foot">確認版　オープニングと第1章、フリー対局(東風戦・半荘戦)を遊べます</div>
     ${document.documentElement.dataset.build === 'web' ? '<button class="tool-btn" id="tCrop">顔枠の調整</button>' : ''}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
@@ -295,7 +298,7 @@ function showTitleNow(t: HTMLElement, html: string): void {
     void startChapter(save.progress.chapter, save.progress.scene);
   });
   t.querySelector('#tChap')!.addEventListener('click', () => { sfx('select'); openChapters(); });
-  t.querySelector('#tFree')!.addEventListener('click', () => { sfx('select'); startMatch(); });
+  t.querySelector('#tFree')!.addEventListener('click', () => { sfx('select'); void openFreeSetup(); });
   t.querySelector('#tGloss')!.addEventListener('click', () => { sfx('select'); openGlossary(); });
   t.querySelector('#tSet')!.addEventListener('click', () => { sfx('select'); openSettings(); });
   t.querySelector('#tCrop')?.addEventListener('click', () => { sfx('select'); openCrop(); });
@@ -307,14 +310,64 @@ function openCrop(): void {
   void openCropTool(p, closePanel);
 }
 
-// ---- 対局(試作) ----
+// ---- フリー対局 ----
 
-function startMatch(): void {
+const FREE_CHARS: CpuStyle[] = ['cocoa', 'chino', 'rize', 'chiya', 'sharo'];
+
+/** 対局の前に、相手3人・長さ・強さを選ぶ。前回選んだものが初期値 */
+async function openFreeSetup(): Promise<void> {
+  const f = save.free;
+  let picked = f.opponents.filter((w) => FREE_CHARS.includes(w)).slice(0, 3);
+  const cards = await Promise.all(FREE_CHARS.map(async (w) => `<button class="fs-char" data-who="${w}" style="--c:${CHARS[w].dark}">${await iconHtml(w)}<span class="nm">${CHARS[w].name}</span><span class="ck">✓</span></button>`));
+  const p = openPanel(`
+    <h2>フリー対局</h2>
+    <div class="body">
+      <div class="fs-head">いっしょに打つ人を3人えらんでね<span class="fs-count" id="fsCount"></span></div>
+      <div class="fs-chars">${cards.join('')}</div>
+      <div class="row"><div class="label">対局の長さ</div>${seg('len', [['tonpu', '東風戦'], ['hanchan', '半荘戦']], f.length)}</div>
+      <div class="row"><div><div class="label">相手の強さ</div><div class="note">「やさしい」は鳴きやリーチへの用心が少なめです</div></div>${seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level)}</div>
+    </div>
+    <div class="foot"><button class="btn" id="pClose">もどる</button><button class="btn primary" id="fsStart">はじめる</button></div>`);
+  const sync = (): void => {
+    p.querySelectorAll<HTMLElement>('.fs-char').forEach((b) => b.classList.toggle('sel', picked.includes(b.dataset.who as CpuStyle)));
+    const left = 3 - picked.length;
+    $('fsCount').textContent = left > 0 ? `あと${left}人` : '';
+    (p.querySelector('#fsStart') as HTMLButtonElement).disabled = left > 0;
+  };
+  sync();
+  p.querySelectorAll<HTMLElement>('.fs-char').forEach((b) => b.addEventListener('click', () => {
+    const w = b.dataset.who as CpuStyle;
+    // 4人目を選んだら、いちばん前に選んだ人と入れ替える
+    if (picked.includes(w)) picked = picked.filter((x) => x !== w);
+    else picked = [...picked, w].slice(-3);
+    sfx('select');
+    sync();
+  }));
+  p.querySelectorAll<HTMLElement>('[data-seg]').forEach((g) => g.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    g.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+    if (g.dataset.seg === 'len') f.length = b.dataset.v as typeof f.length;
+    else f.level = b.dataset.v as typeof f.level;
+    sfx('select');
+  }));
+  p.querySelector('#pClose')!.addEventListener('click', closePanel);
+  p.querySelector('#fsStart')!.addEventListener('click', () => {
+    if (picked.length !== 3) return;
+    f.opponents = picked;
+    persist();
+    sfx('ok');
+    closePanel();
+    startMatch({ opponents: picked, length: f.length, level: f.level });
+  });
+}
+
+function startMatch(setup: MatchSetup = { opponents: save.free.opponents, length: save.free.length, level: save.free.level }): void {
   $('title').classList.remove('on');
   const w = $('world');
   w.classList.add('mode3d', 'matching');
   table.active = true;
-  void match.start();
+  void match.start(setup);
 }
 
 function endMatch(): void {
@@ -324,6 +377,7 @@ function endMatch(): void {
   table.active = false;
 }
 match.onMenu = openMenu;
+match.onExit = () => { endMatch(); showTitle(); };
 
 async function startChapter(id: string, sceneId?: string): Promise<void> {
   let idx = CHAPTERS.findIndex((c) => c.id === id);
@@ -376,9 +430,9 @@ void preloadTileFont().then(() => {
   showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください試作版では、点数の計算と表示はまだありません。山の牌がなくなりました。',
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！から',
     'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
-      'ドラ表示リーチロンツモポンチーカンパスあがり流局東南西北局本場' + Object.values(CHARS).map((c) => c.name).join(''),
+      'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );
   // 確認版はフォントをネットから読むので、待ち時間を過ぎてから届くことがある。届いたら一度だけ牌の図柄を描き直す
   if (!tileFontReady()) {

@@ -15,13 +15,22 @@ export interface ActButton {
   id: string;
   label: string;
   kind: 'riichi' | 'win' | 'call' | 'pass';
+  /** ボタンの中に小さく並べる牌(チーの組み合わせを選ぶときなど) */
+  tiles?: string[];
+}
+
+export interface PanelButton {
+  id: string;
+  label: string;
+  primary?: boolean;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T => root.querySelector(sel) as T;
 
-function tileImg(code: string | null, assist: boolean): string {
-  if (!code) return '<div class="mt-tile back"></div>';
-  return `<div class="mt-tile"><img src="${drawTileFace(code, assist).toDataURL()}" alt=""></div>`;
+/** 牌の絵(画面の上に重ねる小さな牌)。code が null なら裏向き。cls で横向き(side)などを足す */
+export function tileImg(code: string | null, assist: boolean, cls = ''): string {
+  if (!code) return `<div class="mt-tile back ${cls}"></div>`;
+  return `<div class="mt-tile ${cls}"><img src="${drawTileFace(code, assist).toDataURL()}" alt=""></div>`;
 }
 
 export class MatchHud {
@@ -47,7 +56,7 @@ export class MatchHud {
       </div>
       <div class="mt-keys" id="mtKeys"></div>
       <div class="mt-acts" id="mtActs"></div>
-      <div class="mt-note">${note}</div>
+      ${note ? `<div class="mt-note">${note}</div>` : ''}
       <div class="mt-flash" id="mtFlash"></div>
       <div class="mt-end" id="mtEnd"></div>`;
   }
@@ -64,6 +73,28 @@ export class MatchHud {
   setDora(indicators: string[], assist: boolean): void {
     const slots = [0, 1, 2, 3, 4].map((i) => tileImg(indicators[i] ?? null, assist));
     $(this.root, '#mtDora').innerHTML = slots.join('');
+  }
+
+  /** 局ごとに、各席の風(0:東 1:南 2:西 3:北)を書き替える。東が親 */
+  setWinds(winds: number[]): void {
+    winds.forEach((w, i) => {
+      const el = this.root.querySelector<HTMLElement>(`#mtSeat${i} .wind`);
+      if (!el) return;
+      el.textContent = WIND[w];
+      el.classList.toggle('oya', w === 0);
+    });
+  }
+
+  /** 顔枠の横に、短い吹き出し(ポン、チー、カンなど) */
+  callout(seat: number, text: string): void {
+    const seatEl = this.root.querySelector(`#mtSeat${seat}`);
+    if (!seatEl) return;
+    seatEl.querySelector('.mt-call')?.remove();
+    const b = document.createElement('div');
+    b.className = 'mt-call';
+    b.textContent = text;
+    seatEl.appendChild(b);
+    window.setTimeout(() => b.remove(), 1500);
   }
 
   setTurn(seat: number): void {
@@ -104,7 +135,12 @@ export class MatchHud {
 
   setActs(list: ActButton[], onPress: (id: string) => void): void {
     const el = $(this.root, '#mtActs');
-    el.innerHTML = list.map((b) => `<button class="mt-act ${b.kind}" data-id="${b.id}">${b.label}</button>`).join('');
+    el.innerHTML = list
+      .map((b) => {
+        const tiles = b.tiles ? `<span class="tiles">${b.tiles.map((c) => tileImg(c, this.assist)).join('')}</span>` : '';
+        return `<button class="mt-act ${b.kind}${b.tiles ? ' with-tiles' : ''}" data-id="${b.id}">${b.label}${tiles}</button>`;
+      })
+      .join('');
     el.querySelectorAll<HTMLElement>('button').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       onPress(b.dataset.id!);
@@ -125,15 +161,27 @@ export class MatchHud {
     el.classList.add('on');
   }
 
-  showEnd(title: string, body: string, button: string, onPress: () => void): void {
+  /** 牌の補助表示がオンか(ボタンや結果の牌の絵に使う) */
+  assist = true;
+
+  /** 局の結果などを、画面の真ん中の箱に出す。押されたボタンの id を返す */
+  showPanel(title: string, body: string, buttons: PanelButton[], cls = ''): Promise<string> {
     const el = $(this.root, '#mtEnd');
-    el.innerHTML = `<div class="box"><h3>${title}</h3><p>${body}</p><button class="btn primary">${button}</button></div>`;
+    el.innerHTML = `<div class="box ${cls}"><h3>${title}</h3>${body}<div class="btns">${buttons
+      .map((b) => `<button class="btn ${b.primary ? 'primary' : ''}" data-id="${b.id}">${b.label}</button>`)
+      .join('')}</div></div>`;
     el.classList.add('on');
-    $(this.root, '#mtEnd button').addEventListener('click', (e) => {
-      e.stopPropagation();
-      el.classList.remove('on');
-      onPress();
+    return new Promise((resolve) => {
+      el.querySelectorAll<HTMLElement>('.btns button').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        el.classList.remove('on');
+        resolve(b.dataset.id!);
+      }));
     });
+  }
+
+  hidePanel(): void {
+    $(this.root, '#mtEnd').classList.remove('on');
   }
 
   on(id: string, fn: () => void): void {

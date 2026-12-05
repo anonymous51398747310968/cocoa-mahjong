@@ -14,9 +14,13 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 const UP = V(0, 1, 0);
 
 export interface Meld {
-  /** 左から順に。横にする牌(鳴いた牌)は sideways に番号を入れる */
+  /** 左から順に。横にする牌(鳴いた牌)は sideways に番号を入れる。横にしない(暗槓)なら -1 */
   codes: string[];
   sideways: number;
+  /** 裏向きに置く牌の番号(暗槓の両端) */
+  down?: number[];
+  /** 加槓で足した牌。横にした牌の奥に重ねて置く */
+  added?: string;
 }
 
 export interface Discard {
@@ -265,6 +269,27 @@ export class MatchView {
 
   /** 王牌の列。最後の列が切った場所の隣 */
   private deadStacks: number[] = [];
+  /** 嶺上牌を引いた回数。山の最後から取る(王牌を14枚に保つため、山の最後の牌が王牌に回る形) */
+  private endTaken = 0;
+
+  /** 局が替わるとき、卓の上の物と手牌を片づける */
+  resetHand(): void {
+    this.root.clear();
+    this.wall = [];
+    this.ponds = [];
+    this.pondCount = [[], [], [], []];
+    this.hands = [];
+    this.meldGroups = [];
+    this.sticks = [];
+    this.oppDrawn = [];
+    this.handScene.remove(...this.handSlots().map((h) => h.obj.group));
+    this.hand = [];
+    this.drawn = null;
+    this.hovered = null;
+    this.handEnabled = false;
+    this.selfMelds.clear();
+    this.endTaken = 0;
+  }
 
   /** ドラ表示をめくる。n 番目(0から)は、切った場所から3列目の上の段、その次は4列目… */
   flipDora(n: number, code: string): void {
@@ -289,8 +314,13 @@ export class MatchView {
     this.removeLive(true);
   }
 
-  private removeLive(anim: boolean): void {
-    const idx = this.liveOrder[this.nextLive++];
+  /** カンのあとの嶺上牌。見た目は山の最後の牌を取る */
+  drawRinshan(): void {
+    this.removeLive(true, true);
+  }
+
+  private removeLive(anim: boolean, fromEnd = false): void {
+    const idx = fromEnd ? this.liveOrder[this.liveOrder.length - 1 - this.endTaken++] : this.liveOrder[this.nextLive++];
     const slot = this.wall[idx];
     if (!slot?.tile) return;
     const t = slot.tile;
@@ -448,11 +478,21 @@ export class MatchView {
           const side = i === m.sideways;
           const w = side ? TH : TW;
           x -= w / 2;
-          const t = makeTile(m.codes[i], this.table.assistOn);
+          const down = !!m.down?.includes(i);
+          const t = makeTile(down ? 'z5' : m.codes[i], this.table.assistOn);
+          if (down) t.face.visible = false;
           const z = side ? HAND_D + 0.05 + (TH - TW) / 2 : HAND_D - 0.05;
+          const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(down ? Math.PI / 2 : -Math.PI / 2, yawOf(seat) + (side ? Math.PI / 2 : 0), 0, 'YXZ'));
           t.group.position.copy(local(seat, x, TD / 2, z));
-          t.group.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, yawOf(seat) + (side ? Math.PI / 2 : 0), 0, 'YXZ'));
+          t.group.quaternion.copy(quat);
           mg.add(t.group);
+          if (side && m.added) {
+            // 加槓: 横にした牌の奥(卓の中央寄り)に、もう1枚横にして置く
+            const a = makeTile(m.added, this.table.assistOn);
+            a.group.position.copy(local(seat, x, TD / 2, z - TW - 0.04));
+            a.group.quaternion.copy(quat);
+            mg.add(a.group);
+          }
           x -= w / 2 + 0.03;
         }
         x -= 0.3;
@@ -655,12 +695,23 @@ export class MatchView {
         const side = i === m.sideways;
         const w = (side ? TH : TW) * px;
         x -= w / 2;
-        const t = makeTile(m.codes[i], this.table.assistOn);
+        const down = !!m.down?.includes(i);
+        const t = makeTile(down ? 'z5' : m.codes[i], this.table.assistOn);
+        if (down) t.face.visible = false;
         t.group.scale.setScalar(px);
         const h = (side ? TW : TH) * px;
         t.group.position.set(x - 960, 540 - (bottom - h / 2), 0);
-        t.group.rotation.set(HAND_TILT, 0, side ? Math.PI / 2 : 0);
+        // 裏向きは、牌を縦に半回転させて背を見せる
+        t.group.rotation.set(HAND_TILT, down ? Math.PI : 0, side ? Math.PI / 2 : 0);
         this.selfMelds.add(t.group);
+        if (side && m.added) {
+          // 加槓: 横にした牌の上に重ねる
+          const a = makeTile(m.added, this.table.assistOn);
+          a.group.scale.setScalar(px);
+          a.group.position.set(x - 960, 540 - (bottom - h / 2) + h + 3, 0);
+          a.group.rotation.set(HAND_TILT, 0, Math.PI / 2);
+          this.selfMelds.add(a.group);
+        }
         x -= w / 2 + 3;
       }
       x -= 18;

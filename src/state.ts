@@ -11,6 +11,15 @@ export interface Settings {
   scoreFacing: 'me' | 'seat';
   /** 対局の卓の見え方。near:寄せて大きく whole:卓の全体 */
   tableView: 'near' | 'whole';
+  /** 相手の打牌の速さ。normal:1手0.8秒ほど fast:0.3秒ほど */
+  cpuSpeed: 'normal' | 'fast';
+}
+
+/** フリー対局で、前回選んだもの(次に開いたときの初期値) */
+export interface FreeSetup {
+  opponents: ('cocoa' | 'chino' | 'rize' | 'chiya' | 'sharo')[];
+  length: 'tonpu' | 'hanchan';
+  level: 'easy' | 'normal';
 }
 
 export interface SaveData {
@@ -20,6 +29,7 @@ export interface SaveData {
   cleared: string[];
   read: Record<string, 1>;
   terms: string[];
+  free: FreeSetup;
 }
 
 const KEY = 'cocoa-mahjong-save-v1';
@@ -27,11 +37,12 @@ const KEY = 'cocoa-mahjong-save-v1';
 function defaults(): SaveData {
   return {
     name: '',
-    settings: { textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near' },
+    settings: { textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', cpuSpeed: 'normal' },
     progress: null,
     cleared: [],
     read: {},
     terms: [],
+    free: { opponents: ['cocoa', 'chino', 'rize'], length: 'tonpu', level: 'easy' },
   };
 }
 
@@ -50,6 +61,7 @@ function load(): SaveData {
       read: p.read ?? {},
       cleared: p.cleared ?? [],
       terms: p.terms ?? [],
+      free: { ...d.free, ...(p.free ?? {}) },
     };
   } catch {
     return d;
