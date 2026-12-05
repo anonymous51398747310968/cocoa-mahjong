@@ -62,6 +62,8 @@ src/art.ts         画像が無いときに使う付属の背景(SVG)
 src/chars.ts       キャラの定義、呼び方、画像の探し方、画像が無いときの仮の人形
 src/audio.ts       効果音(WebAudioで合成)と、任意のBGM
 src/glossary.ts    用語集の中身
+src/match/         対局画面。view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン)、proto.ts(試作の進行)
+src/majiang.d.ts   計算用ライブラリ @kobalab/majiang-core の、使う部分だけの型
 src/state.ts       セーブデータと設定(localStorage)
 src/style.css      見た目すべて。舞台は 1920×1080 で作り、ウィンドウに合わせて拡縮する
 static/            そのまま dist/ にコピーされるもの(index.html、README、assets/)
