@@ -78,7 +78,14 @@ const SNAP = () => {
         }
       : null,
   };
-  if (!h || !h.shoupai || !m.seats.length) return { ...base, live: false };
+  // 最初の配牌までは盤面が無い(shoupai を読むと例外になる)
+  let ready = false;
+  try {
+    ready = !!h && !!h.shoupai && m.seats.length > 0;
+  } catch {
+    ready = false;
+  }
+  if (!ready) return { ...base, live: false };
   const b = h.model;
   const v = m.view;
   const seat = h.seat;
