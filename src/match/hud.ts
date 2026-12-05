@@ -144,6 +144,7 @@ export class MatchHud {
     }
     el.style.setProperty('--c', c.color);
     el.style.setProperty('--d', c.dark);
+    el.style.setProperty('--dur', `${o.ms}ms`);
     el.innerHTML = `<div class="band"><div class="in"><div class="art">${art}</div><div class="word">${o.word}</div><div class="text">${o.text}</div></div></div>`;
     el.classList.remove('on');
     void el.offsetWidth;

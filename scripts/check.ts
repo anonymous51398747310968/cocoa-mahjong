@@ -1,4 +1,5 @@
 // シナリオの行の長さを確かめる。1行は全角26文字以内、1メッセージは3行以内。
+import { TERMS } from '../src/glossary';
 import { CHAPTERS } from '../src/scenario';
 import type { Cmd } from '../src/script';
 
@@ -31,6 +32,8 @@ function walk(cmds: Cmd[], where: string): void {
       walk(c.hint, `${at}.hint`);
     } else if (c.t === 'pick') {
       walk(c.hint, `${at}.hint`);
+    } else if (c.t === 'term' && !TERMS[c.id]) {
+      bad++; console.log(`用語集に無い ${at}: ${c.id}`);
     } else if (c.t === 'scene' && c.setup) {
       walk(c.setup, `${at}.setup`);
     }

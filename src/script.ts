@@ -31,7 +31,8 @@ export type Cmd =
   | { t: 'mode3d'; on: boolean }
   | { t: 'seats'; on: boolean }
   | { t: 'assist'; mode: 'hide' | 'restore' }
-  | { t: 'pick'; prompt: string; target: string[]; hint: Cmd[] }
+  /** 卓の牌を選ばせる。target は牌の種類。at を書くと場所で決める(書き方は table.ts の TileSel) */
+  | { t: 'pick'; prompt: string; target: string[]; at?: string[]; hint: Cmd[] }
   | { t: 'term'; id: string }
   | { t: 'scene'; id: string; setup?: Cmd[] }
   | { t: 'card'; main: string; sub?: string }
@@ -71,3 +72,5 @@ export const quiz = (labels: string[], hint: Cmd[]): Cmd => ({
   hint,
 });
 export const pick = (prompt: string, target: string[], hint: Cmd[]): Cmd => ({ t: 'pick', prompt, target, hint });
+/** 場所で答えを決める牌えらび。'0/2'(1列目の3組目)のように書くと、その組のどの牌でも正解 */
+export const pickAt = (prompt: string, at: string[], hint: Cmd[]): Cmd => ({ t: 'pick', prompt, target: [], at, hint });

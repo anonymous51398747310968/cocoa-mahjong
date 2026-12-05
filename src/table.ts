@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sfx } from './audio';
+import { canvasFont, waitGlyphs } from './fonts';
 import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileTexture, type TileObj } from './tiles';
 
 export type Ease = (t: number) => number;
@@ -27,6 +28,45 @@ interface Tween {
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
+/**
+ * 並べた牌の場所。row: 何列目、col: その列の何枚目(すき間は数えない)、grp: その列の何組目(すき間で区切る)。どれも0から数える
+ */
+interface Spot {
+  row: number;
+  col: number;
+  grp: number;
+}
+
+/**
+ * 牌の選び方。codes は牌の種類(同じ牌が何枚あっても全部)。at は場所で、次の書き方を並べる:
+ * 'r:c'(r列のc枚目)、'r:c-d'(c〜d枚目)、'r/g'(r列のg組目)。並べるときの '_' がすき間で、組の区切りになる
+ */
+export interface TileSel {
+  codes?: string[];
+  at?: string[];
+}
+
+/** 並べるときの、すき間の幅(牌の幅に対する割合) */
+const GAP = 0.55;
+
+function spotOf(t: TileObj): Spot | undefined {
+  return t.group.userData.spot as Spot | undefined;
+}
+
+function matchAt(a: string, t: TileObj): boolean {
+  const s = spotOf(t);
+  if (!s) return false;
+  let m = a.match(/^(\d+)\/(\d+)$/);
+  if (m) return s.row === +m[1] && s.grp === +m[2];
+  m = a.match(/^(\d+):(\d+)(?:-(\d+))?$/);
+  if (m) {
+    const c0 = +m[2];
+    const c1 = m[3] ? +m[3] : c0;
+    return s.row === +m[1] && s.col >= c0 && s.col <= c1;
+  }
+  return false;
+}
+
 export class Table {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -48,7 +88,9 @@ export class Table {
   private hovered: TileObj | null = null;
   active = false;
   pickable = false;
-  onPick: ((code: string) => void) | null = null;
+  onPick: ((t: TileObj) => void) | null = null;
+  /** 牌の上に出す札(組の名前など) */
+  private labels = new THREE.Group();
   /** 卓の上に重ねて描く別の場面(対局画面の手牌)。奥行きは卓と別に扱う */
   overlay: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   /** 毎コマ、描く直前に呼ぶ(対局画面の動き) */
@@ -80,7 +122,7 @@ export class Table {
 
     this.buildMat();
     this.buildBox();
-    this.scene.add(this.matGroup, this.boxGroup, this.tileLayer, this.extra);
+    this.scene.add(this.matGroup, this.boxGroup, this.tileLayer, this.extra, this.labels);
     this.boxGroup.visible = false;
     this.camera.position.set(0, 12, 9);
     this.camera.lookAt(this.look);
@@ -90,7 +132,7 @@ export class Table {
       const t = this.hit(e);
       if (t) {
         e.stopPropagation();
-        this.onPick?.(t.code);
+        this.onPick?.(t);
       }
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -243,10 +285,19 @@ export class Table {
 
   /** 牌が画面のどこに見えているか(動作確認用) */
   screenOf(code: string): { x: number; y: number } | null {
+    const t = this.tiles.find((x) => x.code === code);
+    return t ? this.screenOfTile(t) : null;
+  }
+
+  /** 選び方に合う最初の牌が、画面のどこに見えているか(動作確認用) */
+  screenOfSel(sel: TileSel): { x: number; y: number } | null {
+    const t = this.select(sel)[0];
+    return t ? this.screenOfTile(t) : null;
+  }
+
+  screenOfTile(t: TileObj): { x: number; y: number } {
     this.camera.lookAt(this.look);
     this.camera.updateMatrixWorld();
-    const t = this.tiles.find((x) => x.code === code);
-    if (!t) return null;
     const v = t.home.clone().project(this.camera);
     const r = this.canvas.getBoundingClientRect();
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
@@ -388,6 +439,34 @@ export class Table {
     this.tiles = [];
     this.hovered = null;
     this.extra.clear();
+    this.clearLabels();
+  }
+
+  private clearLabels(): void {
+    for (const o of [...this.labels.children]) {
+      const sp = o as THREE.Sprite;
+      sp.material.map?.dispose();
+      sp.material.dispose();
+    }
+    this.labels.clear();
+  }
+
+  /** 選び方に合う牌 */
+  select(sel: TileSel): TileObj[] {
+    if (sel.at) return this.tiles.filter((t) => sel.at!.some((a) => matchAt(a, t)));
+    if (sel.codes) return this.tiles.filter((t) => sel.codes!.includes(t.code));
+    return [];
+  }
+
+  /** 牌が場所の指定(at)に合うか */
+  matches(t: TileObj, at: string[]): boolean {
+    return at.some((a) => matchAt(a, t));
+  }
+
+  /** 場所の指定のうち、その牌が入っている1つ(組なら組ごと)の牌 */
+  groupOf(t: TileObj, at: string[]): TileObj[] {
+    const a = at.find((x) => matchAt(x, t));
+    return a ? this.tiles.filter((x) => matchAt(a, x)) : [t];
   }
 
   // ---- 演出の入口 ----
@@ -399,8 +478,10 @@ export class Table {
       case 'boxPick': return this.actBoxPick();
       case 'mat': return this.actMat();
       case 'lay': return this.actLay(args.rows as string[][]);
+      case 'arrange': return this.actArrange(args.rows as string[][]);
+      case 'label': return this.actLabel((args.items as { at: string; text: string }[]) ?? []);
       case 'focus': return this.actFocus(args);
-      case 'hl': return this.actHl((args.codes as string[]) ?? []);
+      case 'hl': return this.glow(this.select(args));
       case 'clear': return this.actClear();
       case 'tableau': return this.actTableau();
       default:
@@ -490,34 +571,67 @@ export class Table {
     return this.moveCam(V(cx, Math.sin(elev) * dist, cz + Math.cos(elev) * dist), V(cx, 0, cz), dur);
   }
 
-  private async actLay(rows: string[][]): Promise<void> {
-    this.finishAll();
-    this.clearTiles();
+  /** 並べる場所を決める。'_' はすき間 */
+  private layout(rows: string[][]): { code: string; home: THREE.Vector3; spot: Spot }[] {
     const gx = TW + 0.1;
     const gz = TH + 0.3;
     const totalZ = (rows.length - 1) * gz;
-    let i = 0;
-    const waits: Promise<void>[] = [];
+    const out: { code: string; home: THREE.Vector3; spot: Spot }[] = [];
     rows.forEach((row, ri) => {
-      const totalX = (row.length - 1) * gx;
-      row.forEach((code, ci) => {
-        const t = makeTile(code, this.assist);
-        t.home.set(-totalX / 2 + ci * gx, TD / 2, -totalZ / 2 + ri * gz);
-        t.group.rotation.x = -Math.PI / 2;
-        t.group.userData.row = ri;
-        t.group.position.set(t.home.x, t.home.y + 5, t.home.z);
-        t.group.visible = false;
-        this.tileLayer.add(t.group);
-        this.tiles.push(t);
-        this.busy.add(t);
-        const delay = i * 0.03;
-        waits.push(this.tween(0.5, (e) => {
-          t.group.visible = true;
-          t.group.position.y = t.home.y + 5 * (1 - e);
-          if (e >= 1) this.busy.delete(t);
-        }, easeBounce, delay));
-        i++;
-      });
+      const items: { code: string; x: number; spot: Spot }[] = [];
+      let x = 0;
+      let col = 0;
+      let grp = 0;
+      let pend = false;
+      for (const code of row) {
+        if (code === '_') {
+          if (items.length) pend = true;
+          x += gx * GAP;
+          continue;
+        }
+        if (pend) {
+          grp++;
+          pend = false;
+        }
+        items.push({ code, x, spot: { row: ri, col: col++, grp } });
+        x += gx;
+      }
+      if (!items.length) return;
+      const mid = (items[0].x + items[items.length - 1].x) / 2;
+      for (const it of items) out.push({ code: it.code, home: V(it.x - mid, TD / 2, -totalZ / 2 + ri * gz), spot: it.spot });
+    });
+    return out;
+  }
+
+  private place(t: TileObj, spot: Spot): void {
+    t.group.userData.spot = spot;
+    t.group.userData.row = spot.row;
+  }
+
+  /** 上から落として置く */
+  private dropIn(t: TileObj, delay: number): Promise<void> {
+    t.group.rotation.x = -Math.PI / 2;
+    t.group.position.set(t.home.x, t.home.y + 5, t.home.z);
+    t.group.visible = false;
+    this.tileLayer.add(t.group);
+    this.busy.add(t);
+    return this.tween(0.5, (e) => {
+      t.group.visible = true;
+      t.group.position.y = t.home.y + 5 * (1 - e);
+      if (e >= 1) this.busy.delete(t);
+    }, easeBounce, delay);
+  }
+
+  private async actLay(rows: string[][]): Promise<void> {
+    this.finishAll();
+    this.clearTiles();
+    const waits: Promise<void>[] = [];
+    this.layout(rows).forEach((p, i) => {
+      const t = makeTile(p.code, this.assist);
+      t.home.copy(p.home);
+      this.place(t, p.spot);
+      this.tiles.push(t);
+      waits.push(this.dropIn(t, i * 0.03));
     });
     sfx('tiles');
     const cam = this.frame(this.tiles, 0.9);
@@ -525,9 +639,120 @@ export class Table {
     await cam;
   }
 
-  private actFocus(args: { row?: number; rows?: number[]; codes?: string[] }): Promise<void> {
+  /**
+   * 並んでいる牌を、新しい並びへ動かす(組に分けて見せるときなど)。同じ牌は、左にあるものから順に使う。
+   * 新しい並びに無い牌は消え、足りない牌は上から落ちてくる。明るさと光り方はそのまま
+   */
+  private async actArrange(rows: string[][]): Promise<void> {
+    this.finishAll();
+    this.clearLabels();
+    const plan = this.layout(rows);
+    const used = new Set<TileObj>();
+    const next: TileObj[] = [];
+    const waits: Promise<void>[] = [];
+    let k = 0;
+    for (const p of plan) {
+      let t = this.tiles.find((x) => !used.has(x) && x.code === p.code);
+      if (t) {
+        used.add(t);
+        const tile = t;
+        const from = tile.group.position.clone();
+        const to = p.home.clone();
+        tile.home.copy(to);
+        this.busy.add(tile);
+        const moved = from.distanceTo(to) > 0.01;
+        waits.push(this.tween(0.55, (e) => {
+          tile.group.position.lerpVectors(from, to, e);
+          if (moved) tile.group.position.y += Math.sin(e * Math.PI) * 0.9;
+          if (e >= 1) this.busy.delete(tile);
+        }, easeInOut, (k++) * 0.025));
+      } else {
+        t = makeTile(p.code, this.assist);
+        t.home.copy(p.home);
+        waits.push(this.dropIn(t, 0.3 + (k++) * 0.03));
+      }
+      this.place(t, p.spot);
+      next.push(t);
+    }
+    const gone = this.tiles.filter((t) => !used.has(t));
+    for (const t of gone) {
+      this.busy.add(t);
+      const s0 = t.group.scale.x;
+      waits.push(this.tween(0.3, (e) => {
+        t.group.scale.setScalar(s0 * (1 - e) + 0.001);
+        if (e >= 1) this.tileLayer.remove(t.group);
+      }));
+    }
+    this.tiles = next;
+    this.hovered = null;
+    sfx('whoosh');
+    const cam = this.frame(next, 0.8);
+    await Promise.all(waits);
+    await cam;
+  }
+
+  /**
+   * 牌の上(画面では牌の少し上)に札を出す。at は場所の指定1つ(組の名前を出すなら 'r/g')。空の配列で消す
+   */
+  private async actLabel(items: { at: string; text: string }[]): Promise<void> {
+    this.clearLabels();
+    if (!items.length) return;
+    await waitGlyphs('', items.map((i) => i.text).join(''));
+    for (const it of items) {
+      const list = this.select({ at: [it.at] });
+      if (!list.length) continue;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity;
+      for (const t of list) {
+        minX = Math.min(minX, t.home.x);
+        maxX = Math.max(maxX, t.home.x);
+        minZ = Math.min(minZ, t.home.z);
+      }
+      const sp = this.makeLabel(it.text);
+      sp.position.set((minX + maxX) / 2, TD + 0.25, minZ - TH / 2 - 0.42);
+      sp.scale.multiplyScalar(0.001);
+      this.labels.add(sp);
+      const sx = sp.userData.w as number;
+      void this.tween(0.35, (e) => { sp.scale.set(sx * e + 0.001, 0.62 * e + 0.001, 1); }, easeBounce);
+    }
+    sfx('pop');
+    await this.tween(0.35, () => undefined);
+  }
+
+  private makeLabel(text: string): THREE.Sprite {
+    const cv = document.createElement('canvas');
+    const H = 96;
+    const c = cv.getContext('2d')!;
+    const font = `${canvasFont.decoW} 58px ${canvasFont.deco}`;
+    c.font = font;
+    const tw = Math.ceil(c.measureText(text).width);
+    cv.width = tw + 64;
+    cv.height = H;
+    c.font = font;
+    const r = H / 2 - 6;
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = '#e2668a';
+    c.lineWidth = 7;
+    c.beginPath();
+    c.roundRect(4, 6, cv.width - 8, H - 12, r);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#c2456c';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, cv.width / 2, H / 2 + 3);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false });
+    const sp = new THREE.Sprite(mat);
+    sp.renderOrder = 10;
+    sp.userData.w = 0.62 * (cv.width / H);
+    return sp;
+  }
+
+  private actFocus(args: { row?: number; rows?: number[]; codes?: string[]; at?: string[] }): Promise<void> {
     let sel: TileObj[];
-    if (args.codes) sel = this.tiles.filter((t) => args.codes!.includes(t.code));
+    if (args.codes || args.at) sel = this.select(args);
     else if (args.rows) sel = this.tiles.filter((t) => args.rows!.includes(t.group.userData.row as number));
     else if (typeof args.row === 'number') sel = this.tiles.filter((t) => t.group.userData.row === args.row);
     else sel = this.tiles;
@@ -540,13 +765,15 @@ export class Table {
     return this.frame(sel, 0.8);
   }
 
-  private actHl(codes: string[]): Promise<void> {
+  /** この牌だけを光らせる(空なら全部消す) */
+  glow(list: TileObj[]): Promise<void> {
+    const on = new Set(list);
     for (const t of this.tiles) {
-      const to = codes.includes(t.code) ? 1 : 0;
+      const to = on.has(t) ? 1 : 0;
       const from = t.glow;
       if (to !== from) void this.tween(0.25, (e) => { t.glow = from + (to - from) * e; });
     }
-    if (codes.length) sfx('pop');
+    if (list.length) sfx('pop');
     return this.tween(0.3, () => undefined);
   }
 

@@ -586,14 +586,14 @@ ruby rt.v { opacity: 1; }
 .mt-cut .band { position: absolute; left: -60px; right: -60px; top: 50%; height: 400px; margin-top: -200px; overflow: hidden;
   background: repeating-linear-gradient(115deg, rgba(255,255,255,.16) 0 26px, transparent 26px 60px), linear-gradient(100deg, var(--d), var(--c) 55%, #fff6e6);
   border-top: 8px solid #fff; border-bottom: 8px solid #fff; box-shadow: 0 0 0 5px var(--d), 0 20px 40px rgba(0,0,0,.35);
-  transform: skewY(-4deg); animation: cutBand 1.4s cubic-bezier(.2,.8,.3,1) both; }
+  transform: skewY(-4deg); animation: cutBand var(--dur, 1.4s) cubic-bezier(.2,.8,.3,1) both; }
 .mt-cut .in { position: absolute; left: 60px; right: 60px; top: 0; bottom: 0; transform: skewY(4deg); }
-.mt-cut .art { position: absolute; inset: 0; animation: cutArt 1.4s ease-out both; }
+.mt-cut .art { position: absolute; inset: 0; animation: cutArt var(--dur, 1.4s) ease-out both; }
 .mt-cut .art img { position: absolute; filter: drop-shadow(0 6px 0 rgba(255,255,255,.9)) drop-shadow(0 10px 16px rgba(0,0,0,.25)); }
 .mt-cut .art img.wide { left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: left center; filter: none; }
 .mt-cut .art .ph { position: absolute; left: 260px; top: 20px; width: 260px; }
-.mt-cut .word { position: absolute; left: 820px; top: 40px; font-size: 170px; line-height: 1.1; color: #fff; letter-spacing: .08em; -webkit-text-stroke: 14px var(--d); paint-order: stroke fill; animation: cutWord 1.4s cubic-bezier(.3,1.6,.5,1) both; }
-.mt-cut .text { position: absolute; left: 860px; top: 270px; padding: 10px 30px; border-radius: 30px; background: #fff; font-size: 38px; font-weight: 800; color: var(--ink); box-shadow: 0 0 0 4px var(--d); animation: cutText 1.4s ease-out both; }
+.mt-cut .word { position: absolute; left: 820px; top: 40px; font-size: 170px; line-height: 1.1; color: #fff; letter-spacing: .08em; -webkit-text-stroke: 14px var(--d); paint-order: stroke fill; animation: cutWord var(--dur, 1.4s) cubic-bezier(.3,1.6,.5,1) both; }
+.mt-cut .text { position: absolute; left: 860px; top: 270px; padding: 10px 30px; border-radius: 30px; background: #fff; font-size: 38px; font-weight: 800; color: var(--ink); box-shadow: 0 0 0 4px var(--d); animation: cutText var(--dur, 1.4s) ease-out both; }
 @keyframes cutBand { 0% { transform: skewY(-4deg) translateX(-105%); } 16% { transform: skewY(-4deg) translateX(0); } 86% { transform: skewY(-4deg) translateX(0); opacity: 1; } 100% { transform: skewY(-4deg) translateX(40%); opacity: 0; } }
 @keyframes cutArt { 0% { transform: translateX(-120px); } 20% { transform: translateX(0); } 100% { transform: translateX(30px); } }
 @keyframes cutWord { 0%, 12% { opacity: 0; transform: scale(1.6); } 26% { opacity: 1; transform: scale(1); } 100% { opacity: 1; } }

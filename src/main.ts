@@ -277,7 +277,7 @@ function showTitle(): void {
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">確認版　オープニングと第1章、フリー対局(東風戦・半荘戦)を遊べます</div>
+    <div class="foot">確認版　オープニングと第1章・第2章、フリー対局(東風戦・半荘戦)を遊べます</div>
     ${document.documentElement.dataset.build === 'web' ? '<button class="tool-btn" id="tCrop">顔枠の調整</button>' : ''}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
@@ -434,7 +434,7 @@ async function startChapter(id: string, sceneId?: string): Promise<void> {
   showTitle();
   const p = openPanel(`
     <h2>ここまでが縦切り版です</h2>
-    <div class="body center">第1章までおつかれさまでした。<br>つづきの「${COMING[0] ?? '次の章'}」は制作中です。</div>
+    <div class="body center">${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0] ?? '次の章'}」は制作中です。</div>
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>`, true);
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
@@ -486,4 +486,4 @@ void preloadTileFont().then(() => {
 });
 
 // 動作確認用
-(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch, openCrop };
+(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch, openCrop, chapters: CHAPTERS };

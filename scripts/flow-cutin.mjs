@@ -28,10 +28,10 @@ export default async function (page, shot) {
       const m = window.__game.match;
       void m.hud.cutin({ who, face, word, text: word === 'リーチ' ? 'リーチ。何が来るかしら' : word === 'ロン' ? 'ごめんね、それロンだよ！' : 'ツモよ！ 見てた？', ms: 6000 });
     }, [who, word, face]);
-    // 出たらすぐ、動きを途中(0.75秒の所)で止めて撮る(ソフトウェア描画では、1コマが遅く、待つと終わってしまうため)
+    // 出たらすぐ、動きを半分の所で止めて撮る(ソフトウェア描画では、1コマが遅く、待つと終わってしまうため)
     await page.waitForSelector('#mtCut.on');
     await page.waitForFunction(() => [...document.querySelectorAll('#mtCut img')].every((i) => i.complete));
-    await page.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.('#mtCut')).forEach((a) => { a.pause(); a.currentTime = 750; }));
+    await page.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.('#mtCut')).forEach((a) => { a.pause(); a.currentTime = a.effect.getComputedTiming().duration * 0.5; }));
     await shot(`cut-${who}`);
     await page.evaluate(() => document.getAnimations().forEach((a) => a.play()));
     // 押すと飛ばせる。押しても手牌は捨てない

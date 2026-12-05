@@ -6,7 +6,8 @@ import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
 import { persist, save } from './state';
-import type { Table } from './table';
+import type { Table, TileSel } from './table';
+import type { TileObj } from './tiles';
 
 class Abort extends Error {}
 
@@ -28,6 +29,7 @@ function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: S
         case 'choice': c.options.forEach((o) => { body += o.label; walk(o.then); }); break;
         case 'quiz': c.options.forEach((o) => { body += o.label; }); walk(c.hint); break;
         case 'pick': deco += c.prompt; walk(c.hint); break;
+        case 'three': if (c.act === 'label') deco += ((c.args as { items?: { text: string }[] })?.items ?? []).map((i) => i.text).join(''); break;
         case 'card': deco += c.main + (c.sub ?? ''); break;
         case 'term': deco += TERMS[c.id]?.word ?? ''; break;
         case 'scene': if (c.setup) walk(c.setup); break;
@@ -124,6 +126,8 @@ export class Novel {
   private autoTimer = 0;
   auto = false;
   skip = false;
+  /** いま出している問題の答え(動作確認用。自動で遊ばせるときに使う) */
+  answer: { quiz: string } | { pick: TileSel } | null = null;
   hidden = false;
   log: LogEntry[] = [];
   chapterId = '';
@@ -671,10 +675,12 @@ export class Novel {
 
   private async quiz(c: Extract<Cmd, { t: 'quiz' }>, key: string, id: number): Promise<void> {
     let wrong = 0;
+    this.answer = { quiz: c.options.find((o) => o.ok)?.label ?? '' };
     for (;;) {
       const i = await this.choose(c.options.map((o) => ({ label: o.label, glow: wrong >= 2 && !!o.ok })), id);
       this.log.push({ who: '', color: '#b08968', text: '▶ ' + c.options[i].label });
       if (c.options[i].ok) {
+        this.answer = null;
         sfx('ok');
         const r = $('stage').getBoundingClientRect();
         this.burst(r.left + r.width / 2, r.top + r.height * 0.4);
@@ -692,15 +698,18 @@ export class Novel {
     this.check(id);
     const banner = $('pickBanner');
     banner.textContent = c.prompt;
+    // 場所(at)で書いた問題は、その場所の牌ならどれでも正解。組なら組ごと光る
+    const sel = c.at ? { at: c.at } : { codes: c.target };
+    this.answer = { pick: sel };
     let wrong = 0;
     for (;;) {
       banner.classList.add('on');
-      const code = await new Promise<string>((resolve, reject) => {
+      const hit = await new Promise<TileObj>((resolve, reject) => {
         this.table.pickable = true;
-        this.table.onPick = (cd) => {
+        this.table.onPick = (t) => {
           this.table.pickable = false;
           this.table.onPick = null;
-          resolve(cd);
+          resolve(t);
         };
         const watch = window.setInterval(() => {
           if (id !== this.runId) { clearInterval(watch); reject(new Abort()); }
@@ -708,21 +717,22 @@ export class Novel {
         }, 200);
       });
       this.check(id);
-      if (c.target.includes(code)) {
+      if (c.at ? this.table.matches(hit, c.at) : c.target.includes(hit.code)) {
         sfx('ok');
-        const at = this.table.screenOf(code);
-        if (at) this.burst(at.x, at.y);
+        const p = this.table.screenOfTile(hit);
+        this.burst(p.x, p.y);
         banner.classList.remove('on');
-        await this.table.act('hl', { codes: [code] });
+        this.answer = null;
+        await this.table.glow(c.at ? this.table.groupOf(hit, c.at) : [hit]);
         await this.pause(650, id);
-        await this.table.act('hl', { codes: [] });
+        await this.table.glow([]);
         return;
       }
       wrong++;
       sfx('ng');
       banner.classList.remove('on');
       if (wrong === 1) await this.runBlock(c.hint, `${key}.h.`, id);
-      if (wrong >= 2) await this.table.act('hl', { codes: c.target });
+      if (wrong >= 2) await this.table.glow(this.table.select(sel));
     }
   }
 }

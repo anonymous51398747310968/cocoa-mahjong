@@ -224,6 +224,30 @@ export default async function (page, shot) {
     console.log('途中でやめてタイトルへ戻った');
   }
 
+  // カットインと吹き出しを記録する。最初のカットインは、出たらすぐ押して飛ばす(飛ばしても対局が進むか)
+  await page.evaluate(() => {
+    const w = (window.__watch = { cut: {}, says: [], skipped: 0 });
+    const seen = new WeakSet();
+    new MutationObserver(() => {
+      const cut = document.querySelector('#mtCut.on');
+      if (cut && !seen.has(cut.firstElementChild ?? cut)) {
+        seen.add(cut.firstElementChild ?? cut);
+        const word = cut.querySelector('.word')?.textContent ?? '?';
+        w.cut[word] = (w.cut[word] ?? 0) + 1;
+        if (!w.skipped) {
+          w.skipped = 1;
+          cut.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        }
+      }
+      for (const b of document.querySelectorAll('.mt-say')) {
+        if (seen.has(b)) continue;
+        seen.add(b);
+        const seat = b.closest('[id^="mtSeat"]')?.id.slice(6);
+        w.says.push(`${seat}:${b.textContent}`);
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+
   // タイトル → 準備の画面 → はじめる
   await page.click('#tFree');
   await page.waitForSelector('.fs-char');
@@ -437,4 +461,7 @@ export default async function (page, shot) {
   }
   if (RIG) stats.rigUsed = await page.evaluate(() => window.__rigUsed);
   console.log('結果:', JSON.stringify(stats));
+  const watch = await page.evaluate(() => window.__watch);
+  console.log('カットイン:', JSON.stringify(watch.cut), '飛ばした:', watch.skipped, '吹き出し:', watch.says.length);
+  console.log('吹き出しの例:', watch.says.slice(0, 40).join(' / '));
 }

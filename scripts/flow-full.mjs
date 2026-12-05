@@ -4,26 +4,35 @@ const KEYS = [
   ['まずは一番上', 'i-man'], ['次は2列目', 'j-pin'], ['……鳥ですね', 'k-bird'], ['ここまでの3つ', 'l-suhai'],
   ['左の4つは', 'm-kaze'], ['不良品', 'n-haku'], ['抜き打ち', 'n2-recall'], ['4枚ずつ', 'o-four'], ['準備はいい', 'p2-test'], ['1から順に', 'p-yomi'], ['全問正解', 'q-clear'],
   ['壁みたいに', 'r-tableau'], ['ある形にそろえた', 's-tableau2'], ['はーい', 't-end'],
+  // 第2章
+  ['四角い跡', 'u01-face'], ['ばらばらに見えます', 'u02-hand'], ['5つに分かれた', 'u03-arrange'], ['数字が順番に並んで', 'u04-shuntsu'],
+  ['種類が混ざって', 'u05-mixed'], ['9の次は', 'u06-wrap'], ['上の2枚と順子になる牌は', 'u07-practice'], ['同じ牌が、3枚', 'u08-koutsu'],
+  ['この3枚は、面子に', 'u09-tonnan'], ['雀頭はどこか', 'u10-hand2'], ['ぴったりですね', 'u11-labels'], ['腹話術です', 'u12-break'],
+  ['「順子」はどれ', 'u13-recall'], ['右の2枚が', 'u14-split'], ['あがりの形になったよ', 'u15-fixed'], ['同じ順子が、2つ', 'u16-puzzle'],
+  ['第1問！', 'u17-test1'], ['刻子をえらんで', 'u18-test3'], ['最後の問題', 'u19-test5'], ['開店の時間', 'u20-end'],
 ];
-const CORRECT = ['7のピンズ', '36枚', '136枚'];
-function codeOf(prompt) {
-  const m = prompt.match(/「(\d)の(マンズ|ピンズ|ソーズ)」/);
-  if (m) return ({ マンズ: 'm', ピンズ: 'p', ソーズ: 's' })[m[2]] + m[1];
-  if (prompt.includes('三元牌')) return 'z6';
-  if (prompt.includes('白')) return 'z5';
-  if (prompt.includes('東')) return 'z1';
-  if (prompt.includes('中')) return 'z7';
-  throw new Error('unknown prompt ' + prompt);
-}
+// 第1章の問題(この3つは、わざとまちがえてヒントと光り方を確かめる)
+// 答えは進行役が出している window.__game.novel.answer を使う。
+// 環境変数 FULL_START=ch2 か ch2:scene で、その章(場面)から始める
 export default async function (page, shot) {
-  await page.click('#tNew');
-  await page.fill('#nameInput', 'ゆうき');
-  await page.click('#nOk');
-  await page.evaluate(() => { window.__game.save.settings.textSpeed = 3; });
+  const start = process.env.FULL_START;
+  if (start) {
+    await page.evaluate(([ch, sc]) => {
+      const g = window.__game;
+      g.save.name = 'ゆうき';
+      g.save.settings.textSpeed = 3;
+      void g.startChapter(ch, sc || undefined);
+    }, start.split(':'));
+  } else {
+    await page.click('#tNew');
+    await page.fill('#nameInput', 'ゆうき');
+    await page.click('#nOk');
+    await page.evaluate(() => { window.__game.save.settings.textSpeed = 3; });
+  }
   const seen = new Set();
   let picks = 0, quizzes = 0, msgs = 0, last = '';
-  let wrongPickDone = false, wrongQuizDone = false;
-  for (let i = 0; i < 4000; i++) {
+  let wrongPickDone = false, wrongQuizDone = false, wrongAtDone = false;
+  for (let i = 0; i < 9000; i++) {
     const st = await page.evaluate(() => ({
       title: document.getElementById('title').classList.contains('on'),
       overlay: document.getElementById('overlay').classList.contains('on'),
@@ -39,7 +48,9 @@ export default async function (page, shot) {
       if (!seen.has(name) && st.text.includes(k) && st.next) { seen.add(name); await page.waitForTimeout(700); await shot(name); }
     }
     if (st.choices.length) {
-      const ci = st.choices.findIndex((c) => CORRECT.includes(c));
+      const ans = await page.evaluate(() => window.__game.novel.answer);
+      const ci = ans && 'quiz' in ans ? st.choices.indexOf(ans.quiz) : -1;
+      if (ans && 'quiz' in ans && ci < 0) throw new Error('答えが選択肢に無い: ' + ans.quiz);
       if (ci >= 0) {
         quizzes++;
         if (!wrongQuizDone) {
@@ -63,21 +74,34 @@ export default async function (page, shot) {
     }
     if (st.pick) {
       picks++;
-      const code = codeOf(st.pick);
       await page.waitForTimeout(900);
-      if (!wrongPickDone) {
-        wrongPickDone = true;
-        await shot('x-pick-banner');
-        const w = await page.evaluate(() => window.__game.table.screenOf('m1'));
+      // 最初の牌えらびと、最初の「組で答える」牌えらびでは、わざと2回まちがえてヒントと光り方を確かめる
+      const byAt = await page.evaluate(() => !!window.__game.novel.answer?.pick?.at);
+      if (!wrongPickDone || (byAt && !wrongAtDone)) {
+        const tag = byAt ? 'x-at' : 'x-pick';
+        if (byAt) wrongAtDone = true; else wrongPickDone = true;
+        await shot(`${tag}-banner`);
+        const wrongTile = () => page.evaluate(() => {
+          const g = window.__game;
+          const right = g.table.select(g.novel.answer.pick);
+          const bad = g.table.tiles.find((t) => !right.includes(t));
+          return g.table.screenOfTile(bad);
+        });
+        let w = await wrongTile();
         await page.mouse.click(w.x, w.y);
-        await page.waitForTimeout(400); await shot('x-pick-hint');
+        await page.waitForTimeout(400); await shot(`${tag}-hint`);
         await page.keyboard.press('Enter'); await page.waitForTimeout(500);
-        const w2 = await page.evaluate(() => window.__game.table.screenOf('m2'));
-        await page.mouse.click(w2.x, w2.y);
-        await page.waitForTimeout(700); await shot('x-pick-glow');
+        w = await wrongTile();
+        await page.mouse.click(w.x, w.y);
+        await page.waitForTimeout(700); await shot(`${tag}-glow`);
+        const lit = await page.evaluate(() => window.__game.table.tiles.filter((t) => t.glow > 0.5).length);
+        console.log(`${tag}: 2回まちがえたあとに光っている牌`, lit);
       }
-      const p = await page.evaluate((c) => window.__game.table.screenOf(c), code);
-      if (!p) throw new Error('no tile ' + code);
+      const p = await page.evaluate(() => {
+        const a = window.__game.novel.answer;
+        return a && a.pick ? window.__game.table.screenOfSel(a.pick) : null;
+      });
+      if (!p) throw new Error('答えの牌が見つからない: ' + st.pick);
       await page.mouse.click(p.x, p.y);
       await page.waitForTimeout(300);
       continue;
