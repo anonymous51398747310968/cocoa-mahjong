@@ -13,6 +13,8 @@
 //                 kan にすると、1局目に主人公が暗槓できる山(最初のツモで4枚目。もう1組の4枚目は相手の手に)
 //   MATCH_SHOT_TURN  自分の何手目で手番の画面を撮るか(既定 2)
 //   MATCH_AGAIN   1 にすると、終局の箱で「もう一度」を押し、2回目の対局を1局打ってから止める
+//   MATCH_RAUTO   0 にすると、設定の「リーチ後の打牌」を「自分で」にする
+//   MATCH_CUTIN   設定のカットインの頻度(always / win / off)
 import Majiang from '@kobalab/majiang-core';
 
 const POLICY = process.env.MATCH_POLICY ?? 'accept';
@@ -187,7 +189,7 @@ export default async function (page, shot) {
     if (snap) console.log(JSON.stringify(snap).slice(0, 3000));
     throw new Error(msg);
   };
-  await page.evaluate(([seed, length]) => {
+  await page.evaluate(([seed, length, rauto, cutin]) => {
     // 進行役の山の並びも Math.random で決まるので、種を固定すると同じ対局になる
     let a = seed >>> 0;
     Math.random = () => {
@@ -201,7 +203,9 @@ export default async function (page, shot) {
     g.save.name = 'ゆうき';
     g.save.free.length = length;
     g.match.pace = 0.15;
-  }, [SEED, LENGTH]);
+    if (rauto === '0') g.save.settings.riichiAuto = false;
+    if (cutin) g.save.settings.cutin = cutin;
+  }, [SEED, LENGTH, process.env.MATCH_RAUTO ?? '', process.env.MATCH_CUTIN ?? '']);
 
   if (RIG) {
     // 1回目は、始めてすぐメニューからやめる。そのあいだに山を仕込む
