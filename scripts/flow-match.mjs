@@ -261,7 +261,7 @@ export default async function (page, shot) {
   await shot('match-setup');
   await page.click('#fsStart');
 
-  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, reclicks: 0, hands: 0, scoreChecks: 0, pauseCheck: false, wins: [], again: false };
+  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, reclicks: 0, afterRiichi: 0, hands: 0, scoreChecks: 0, pauseCheck: false, wins: [], again: false };
   const shotsTaken = new Set();
   let lastAfter = null;
   let lastRound = null;
@@ -385,6 +385,16 @@ export default async function (page, shot) {
     if (s.turn) {
       stats.turns++;
       if (stats.turns === Number(process.env.MATCH_SHOT_TURN ?? 2)) await shot('match-turn');
+      // リーチのあと(盤面の手に * が付く)は、引いた牌だけが選べる
+      if (s.model.hand.includes('*') && !s.turn.riichi) {
+        const open = s.slots.filter((x) => !x.locked);
+        if (open.length !== 1 || !open[0].drawn) fail('リーチのあとに、引いた牌のほかも選べる', s);
+        if (!s.acts.includes('tsumo')) stats.afterRiichi++;
+        if (!shotsTaken.has('after-riichi')) {
+          shotsTaken.add('after-riichi');
+          await shot('match-after-riichi');
+        }
+      }
       const o = s.turn.opts;
       const accept = POLICY !== 'pass';
       if (s.acts.includes('tsumo')) {
