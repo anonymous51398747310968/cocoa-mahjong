@@ -30,6 +30,14 @@ const errors = [];
 const expected = (t) => t.includes('ERR_FILE_NOT_FOUND') || t.includes('ReadPixels');
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !expected(m.text())) errors.push(m.type() + ': ' + m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+// 確認版(dist-web)はフォントを CDN から読む。こちらの環境からは届かないので、手元の @fontsource から返す
+await page.route('https://cdn.jsdelivr.net/npm/@fontsource/**', async (route) => {
+  const m = new URL(route.request().url()).pathname.match(/^\/npm\/@fontsource\/([^@/]+)@[^/]+\/(.+)$/);
+  const file = m && path.join('node_modules/@fontsource', m[1], m[2]);
+  if (!file || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+  const type = file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
+  await route.fulfill({ status: 200, body: fs.readFileSync(file), headers: { 'content-type': type, 'access-control-allow-origin': '*' } });
+});
 await page.goto(url);
 await page.waitForSelector('#title.on', { timeout: 15000 });
 await page.waitForTimeout(800);

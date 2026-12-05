@@ -484,6 +484,7 @@ ruby rt.v { opacity: 1; }
 .mt-res .row .tag { font-size: 22px; padding: 0 14px; border-radius: 16px; background: #eadbc6; color: #8c7058; }
 .mt-res .row .tag.on { background: #ffd98a; color: #8a5414; }
 .mt-res p.note { text-align: center; margin: 0 0 18px; font-size: 28px; }
+.mt-res p.note.why { margin-bottom: 6px; color: var(--brown2); }
 .mt-res .tp { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 10px; }
 .mt-res .tp .nm { font-size: 26px; font-weight: 800; min-width: 160px; text-align: right; }
 .mt-res .tp .hand { margin: 0; }

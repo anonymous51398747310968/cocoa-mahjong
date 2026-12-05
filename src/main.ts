@@ -186,7 +186,7 @@ function openMenu(): void {
       <button class="chap mid" id="mSettings">設定</button>
       <button class="chap mid" id="mGloss">役一覧・用語集</button>
       <button class="chap mid" id="mTitle">タイトルへもどる</button>
-      <div class="hint">ここまでの進行は自動で保存されています</div>
+      <div class="hint">${match.active ? 'この対局は保存されません' : 'ここまでの進行は自動で保存されています'}</div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
   p.querySelector('#mSettings')!.addEventListener('click', openSettings);
@@ -430,7 +430,7 @@ void preloadTileFont().then(() => {
   showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！から',
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！からこの対局は保存されません0点を下回ったので、ここで終わりです',
     'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
       'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );

@@ -8,12 +8,67 @@
 //   MATCH_HANDS   この局数で止める(既定は終局まで)
 //   MATCH_SEED    乱数の種(既定 1)。同じ種なら同じ配牌になる
 //   MATCH_LENGTH  tonpu(既定) / hanchan
+//   MATCH_RIG     1 にすると、先に1回始めてメニューからやめ(途中でやめて始め直す確認)、
+//                 次の対局の最初の2局に山を仕込む。1局目は主人公がリーチしてツモ、2局目はリーチしてロンになりやすい山
+//   MATCH_AGAIN   1 にすると、終局の箱で「もう一度」を押し、2回目の対局を1局打ってから止める
 import Majiang from '@kobalab/majiang-core';
 
 const POLICY = process.env.MATCH_POLICY ?? 'accept';
 const HANDS = Number(process.env.MATCH_HANDS ?? 0);
 const SEED = Number(process.env.MATCH_SEED ?? 1);
 const LENGTH = process.env.MATCH_LENGTH ?? 'tonpu';
+const RIG = process.env.MATCH_RIG === '1';
+const AGAIN = process.env.MATCH_AGAIN === '1';
+
+/** 進行役に、仕込んだ山を使わせる(ページの中で動かす)。主人公の配牌とツモ、相手の配牌、王牌を決め、残りはでたらめ */
+const INSTALL_RIG = () => {
+  const g = window.__game.match.game;
+  const proto = Object.getPrototypeOf(g);
+  const Shan = g._model.shan.constructor;
+  const orig = proto.qipai;
+  // m23456 p234 s234 p88: 1・4・7萬待ち
+  const hand = ['m2', 'm3', 'm4', 'm5', 'm6', 'p2', 'p3', 'p4', 's2', 's3', 's4', 'p8', 'p8'];
+  window.__rig = [
+    // 1回目のツモは中(リーチで捨てる)、2回目のツモであがる。残りのあがり牌と中は王牌へ
+    { hand, draws: ['z7', 'm4', 'm1', 'm7'], dead: ['z7', 'z7', 'z7', 'm1', 'm1', 'm1', 'm4', 'm4', 'm7', 'm7', 'm7'] },
+    // あがり牌はすべて相手の配牌へ(主人公はツモであがれない)
+    { hand, opp: ['m1', 'm1', 'm1', 'm1', 'm4', 'm4', 'm4', 'm7', 'm7', 'm7', 'm7'] },
+  ];
+  window.__rigUsed = 0;
+  proto.qipai = function (shan) {
+    const spec = !shan && window.__rig.shift();
+    if (spec) {
+      const model = this._model;
+      // player_id[l] = (qijia + jushu + l) % 4。主人公はプレイヤー 0
+      const hl = (4 - ((model.qijia + model.jushu) % 4)) % 4;
+      const s = new Shan(this._rule);
+      const pool = s._pai.slice();
+      const take = (p) => {
+        const i = pool.indexOf(p);
+        if (i < 0) throw new Error('山に ' + p + ' が無い');
+        pool.splice(i, 1);
+        return p;
+      };
+      // P は取る順(配牌 13枚×4人、そのあとツモ)。D は王牌(4 がドラ表示、9 が裏ドラ表示)
+      const P = new Array(122).fill(null);
+      const D = new Array(14).fill(null);
+      spec.hand.forEach((p, i) => { P[13 * hl + i] = take(p); });
+      (spec.draws ?? []).forEach((p, j) => { P[52 + hl + 4 * j] = take(p); });
+      const oppSlots = [];
+      for (let i = 0; i < 13; i++) for (let l = 0; l < 4; l++) if (l !== hl) oppSlots.push(13 * l + i);
+      (spec.opp ?? []).forEach((p, i) => { P[oppSlots[i]] = take(p); });
+      const deadSlots = [0, 1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 13];
+      (spec.dead ?? []).forEach((p, i) => { D[deadSlots[i]] = take(p); });
+      for (const a of [P, D]) for (let i = 0; i < a.length; i++) if (a[i] === null) a[i] = pool.shift();
+      s._pai = D.concat(P.slice().reverse());
+      s._baopai = [s._pai[4]];
+      if (s._fubaopai) s._fubaopai = [s._pai[9]];
+      shan = s;
+      window.__rigUsed++;
+    }
+    return orig.call(this, shan);
+  };
+};
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -71,6 +126,7 @@ const SNAP = () => {
     panel: panel
       ? {
           title: panel.querySelector('h3')?.textContent,
+          head: panel.querySelector('.res-head')?.textContent ?? '',
           ids: [...panel.querySelectorAll('.btns button')].map((x) => x.dataset.id),
           after: [...panel.querySelectorAll('.rows .sc.after')].map((x) => Number(x.textContent)),
           html: panel.innerHTML.length,
@@ -143,6 +199,27 @@ export default async function (page, shot) {
     g.match.pace = 0.15;
   }, [SEED, LENGTH]);
 
+  if (RIG) {
+    // 1回目は、始めてすぐメニューからやめる。そのあいだに山を仕込む
+    await page.click('#tFree');
+    await page.waitForSelector('.fs-char');
+    await page.click('#fsStart');
+    await page.waitForFunction(() => !!window.__game.match.game?._model?.shan, null, { timeout: 120000 });
+    await page.evaluate(INSTALL_RIG);
+    await page.waitForTimeout(2500);
+    await page.click('#mtMenu');
+    await page.waitForSelector('.overlay.on #mTitle');
+    const hint = await page.evaluate(() => document.querySelector('.overlay.on .hint')?.textContent);
+    if (hint !== 'この対局は保存されません') fail('対局中のメニューの説明が違う: ' + hint, null);
+    await page.click('#mTitle');
+    await page.waitForSelector('#title.on');
+    await page.waitForTimeout(3000);
+    const after = await page.evaluate(() => ({ active: window.__game.match.active, errors: window.__game.match.errors.slice() }));
+    if (after.active) fail('メニューからやめても対局が終わらない', null);
+    if (after.errors.length) fail('やめたあとにエラー: ' + after.errors[0], null);
+    console.log('途中でやめてタイトルへ戻った');
+  }
+
   // タイトル → 準備の画面 → はじめる
   await page.click('#tFree');
   await page.waitForSelector('.fs-char');
@@ -150,7 +227,7 @@ export default async function (page, shot) {
   await shot('match-setup');
   await page.click('#fsStart');
 
-  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, hands: 0, scoreChecks: 0, pauseCheck: false };
+  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, hands: 0, scoreChecks: 0, pauseCheck: false, wins: [], again: false };
   const shotsTaken = new Set();
   let lastAfter = null;
   let lastRound = null;
@@ -185,15 +262,30 @@ export default async function (page, shot) {
       const t = s.panel.title;
       stats.panels[t] = (stats.panels[t] ?? 0) + 1;
       if (s.panel.height > 1060) fail(`結果の箱が画面からはみ出す(高さ ${s.panel.height})`, s);
-      if (!shotsTaken.has(t)) {
+      if (t === 'あがり') {
+        stats.wins.push(s.panel.head);
+        console.log('あがり:', s.panel.head);
+      }
+      const many = RIG && t === 'あがり';
+      if (!shotsTaken.has(t) || many) {
         shotsTaken.add(t);
         await page.waitForTimeout(500);
-        await shot('match-panel-' + (t === 'あがり' ? 'hule' : t === '流局' ? 'pingju' : 'jieju'));
+        await shot('match-panel-' + (t === 'あがり' ? 'hule' : t === '流局' ? 'pingju' : 'jieju') + (many ? '-' + stats.panels[t] : ''));
       }
       if (t === '終局') {
         const sum = s.panel.after.reduce((a, b) => a + b, 0);
         if (sum !== 100000) fail('終局の点数の合計が 100000 でない: ' + sum, s);
         console.log('終局', s.panel.after.join(' '));
+        if (AGAIN && !stats.again) {
+          // 「もう一度」: 2回目の対局を1局だけ打つ
+          stats.again = true;
+          await page.click('.mt-end .btns button[data-id="again"]');
+          lastAfter = null;
+          lastRound = null;
+          stats.hands = 0;
+          await page.waitForTimeout(1500);
+          continue;
+        }
         await page.click('.mt-end .btns button[data-id="title"]');
         await page.waitForTimeout(1500);
         continue;
@@ -217,8 +309,9 @@ export default async function (page, shot) {
           if (got !== lastAfter.join(' ')) fail(`前の局の結果の点数 ${lastAfter.join(' ')} と、進行役の点数 ${got} が合わない`, s);
           stats.scoreChecks++;
         }
-        if (HANDS && stats.hands >= HANDS) {
-          console.log(`${HANDS} 局で止める`);
+        const limit = stats.again ? 1 : HANDS;
+        if (limit && stats.hands >= limit) {
+          console.log(`${limit} 局で止める`);
           break;
         }
       }
@@ -337,5 +430,6 @@ export default async function (page, shot) {
     else if (acts.includes('back')) await press('back');
     await page.waitForTimeout(250);
   }
+  if (RIG) stats.rigUsed = await page.evaluate(() => window.__rigUsed);
   console.log('結果:', JSON.stringify(stats));
 }

@@ -97,7 +97,8 @@ export default async function (page, shot) {
   await page.evaluate(() => {
     const m = window.__game.match;
     m.onExit = () => {};
-    void m.onJieju({ rank: [2, 1, 4, 3], defen: [27300, 41200, 8900, 22600], point: [] });
+    // 1人が0点を下回って途中で終わった形(そのわけが出る)
+    void m.onJieju({ rank: [2, 1, 4, 3], defen: [27300, 51200, -1100, 22600], point: [] });
   });
   await page.waitForSelector('#mtEnd.on');
   await page.waitForTimeout(600);

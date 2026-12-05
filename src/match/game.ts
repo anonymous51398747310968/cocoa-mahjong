@@ -102,6 +102,8 @@ export class MatchGame {
   pace = 1;
   /** 画面の側で起きたエラー(動作確認で見る)。起きても、その知らせには「何もしない」と返して先へ進める */
   errors: string[] = [];
+  /** 動いている進行役(動作確認用。山を仕込むのに使う) */
+  game: Game | null = null;
   private view: MatchView;
   private hud: MatchHud;
   private run = 0;
@@ -199,6 +201,7 @@ export class MatchGame {
     this.human = human;
     const cpus = opp.map((w) => new PacedCpu(w, setup.level, () => (save.settings.cpuSpeed === 'fast' ? 100 : 500) * this.pace));
     const game = new Game([human, ...cpus], () => undefined, matchRule(setup.length), 'フリー対局');
+    this.game = game;
     game.kaiju();
   }
 
@@ -212,6 +215,7 @@ export class MatchGame {
     this.run++;
     this.human?.stop();
     this.human = null;
+    this.game = null;
     this.turnWait = null;
     this.endScores = null;
     this.view.handEnabled = false;
@@ -658,8 +662,11 @@ export class MatchGame {
     const rows = order.map((o) => `<div class="row rank${paipu.rank[o]}"><span class="rk">${paipu.rank[o]}位</span><span class="nm">${this.names[o]}</span><span class="sc after">${paipu.defen[o]}</span></div>`).join('');
     const mine = paipu.rank[0];
     const msg = mine === 1 ? 'トップ！　おめでとう！' : `${mine}位でした。おつかれさま！`;
+    // 持ち点が0点未満になって途中で終わったときは、そのわけを書く(早く終わって戸惑わないように)
+    const bust = order.filter((o) => paipu.defen[o] < 0).map((o) => this.names[o]);
+    const why = bust.length ? `<p class="note why">${bust.join('と')}が0点を下回ったので、ここで終わりです</p>` : '';
     sfx(mine === 1 ? 'ok' : 'pop');
-    const id = await this.hud.showPanel('終局', `<div class="mt-res final"><p class="note">${msg}</p><div class="rows">${rows}</div></div>`, [
+    const id = await this.hud.showPanel('終局', `<div class="mt-res final">${why}<p class="note">${msg}</p><div class="rows">${rows}</div></div>`, [
       { id: 'title', label: 'タイトルへ' },
       { id: 'again', label: 'もう一度', primary: true },
     ]);
