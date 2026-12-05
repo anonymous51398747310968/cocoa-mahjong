@@ -65,6 +65,9 @@ const EMOTE_HTML: Record<Emote, string> = {
   dots: '<span style="color:#8a6a55">…</span>',
 };
 
+/** 立ち位置ごとの横の位置(style.css の .chr.pos-* と同じ) */
+const POS_X: Record<Pos, string> = { left: '24%', center: '50%', right: '76%' };
+
 const PROP_HTML: Record<string, string> = {
   box: `<svg viewBox="0 0 420 300" width="520"><ellipse cx="210" cy="270" rx="190" ry="20" fill="rgba(90,60,40,.2)"/>
     <rect x="40" y="110" width="340" height="150" rx="22" fill="#b98258" stroke="#7a5136" stroke-width="8"/>
@@ -326,10 +329,20 @@ export class Novel {
       case 'sfx': sfx(c.name); return;
       case 'shake': this.shake(); return;
       case 'prop': {
+        // 顔に重ならないように置く。持っている人がいればその人の胸の前、いなければ目の前(下の中央)
         const p = $('prop');
-        p.innerHTML = c.kind ? PROP_HTML[c.kind] ?? '' : '';
-        p.classList.toggle('on', !!c.kind);
-        if (c.kind) sfx('pop');
+        if (!c.kind) {
+          p.classList.remove('on');
+          return;
+        }
+        const holder = c.held ? this.slots.get(c.held) : undefined;
+        p.innerHTML = PROP_HTML[c.kind] ?? '';
+        // 'front' は手前の景色の層(#front)の名前なので使わない
+        p.classList.toggle('at-held', !!holder);
+        p.classList.toggle('at-front', !holder);
+        p.style.left = holder ? POS_X[holder.pos] : '50%';
+        p.classList.add('on');
+        sfx('pop');
         return;
       }
       case 'fade':

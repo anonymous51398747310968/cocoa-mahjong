@@ -80,9 +80,16 @@ button { font-family: inherit; cursor: pointer; }
 }
 @keyframes pop { 0% { transform: scale(0) rotate(-20deg); } 14% { transform: scale(1.2) rotate(6deg); } 24%,80% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8) translateY(-20px); opacity: 0; } }
 
-.prop { position: absolute; left: 0; right: 0; top: 200px; display: flex; justify-content: center; pointer-events: none; opacity: 0; transform: scale(.6); transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1); }
-.prop.on { opacity: 1; transform: none; }
-.prop svg { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 14px 14px rgba(80,50,30,.3)); }
+/* 小物。顔(立ち絵の上のほう)に重ならない高さに置く。
+   at-front: 主人公の目の前。メッセージ枠の上の縁に乗せて、カウンターに置かれたように見せる
+   at-held:  キャラが胸の前で持つ。横の位置は novel.ts がそのキャラの立ち位置に合わせる */
+.prop { position: absolute; left: 50%; pointer-events: none; opacity: 0; transform: translateX(-50%) scale(.6); transform-origin: 50% 100%; transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1); }
+.prop.on { opacity: 1; transform: translateX(-50%); }
+.prop svg { display: block; height: auto; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 14px 14px rgba(80,50,30,.3)); }
+.prop.at-front { bottom: 316px; }
+.prop.at-front svg { width: 290px; }
+.prop.at-held { bottom: 332px; }
+.prop.at-held svg { width: 380px; }
 
 .shake { animation: shake .45s; }
 @keyframes shake { 0%,100% { transform: none; } 15% { transform: translate(-14px, 8px); } 30% { transform: translate(12px, -8px); } 45% { transform: translate(-10px, -5px); } 60% { transform: translate(8px, 6px); } 80% { transform: translate(-4px, 2px); } }

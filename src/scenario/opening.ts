@@ -1,6 +1,6 @@
 // オープニング。物置から麻雀牌が見つかり、ココアが先生役を買って出るまで。
 // 執筆ルール: 1メッセージに動作は1つ。1行は全角26文字以内、最大3行。
-import { type Chapter, type Cmd, chino, choice, cocoa, hide, n, rize, scene, se, show, three, tippy, wait } from '../script';
+import { type Chapter, type Cmd, chino, choice, cocoa, hide, n, prop, rize, scene, se, show, three, tippy, wait } from '../script';
 
 const cafe: Cmd[] = [show('cocoa', 'center'), show('chino', 'left'), show('rize', 'right')];
 
@@ -27,10 +27,10 @@ export const opening: Chapter = {
       ]],
     ),
     se('koton'),
-    { t: 'prop', kind: 'coffee' },
+    prop('coffee'),
     n('湯気の立つコーヒーが、目の前に置かれた。'),
     n('ひとくち飲んで、ほっと息をつく。'),
-    { t: 'prop', kind: null },
+    prop(null),
     wait(500),
 
     scene('noise', [show('cocoa', 'center'), show('chino', 'left')]),
@@ -42,11 +42,11 @@ export const opening: Chapter = {
     wait(700),
     show('rize', 'right', 'normal', 'right'),
     rize('すまない、驚かせたな。'),
-    { t: 'prop', kind: 'box' },
+    prop('box', 'rize'),
     n('リゼは、両手で木の箱を抱えていた。'),
     cocoa('わあ、重そうな箱！　なにが入ってるの？', { face: 'normal', emote: 'question' }),
     rize('棚の奥にあったんだ。私もまだ見ていない。'),
-    { t: 'prop', kind: null },
+    prop(null),
     se('koton'),
     n('リゼが、箱をカウンターにそっと置く。'),
     chino('開けてみましょう。'),

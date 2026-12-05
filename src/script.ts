@@ -23,7 +23,8 @@ export type Cmd =
   | { t: 'clearChars' }
   | { t: 'sfx'; name: Sfx }
   | { t: 'shake' }
-  | { t: 'prop'; kind: string | null }
+  /** 小物を見せる。held を書くと、そのキャラが胸の前で持つ。書かなければ、主人公の目の前(画面の下の中央)に置く */
+  | { t: 'prop'; kind: string | null; held?: Who }
   | { t: 'fade'; dir: 'out' | 'in' }
   | { t: 'wait'; ms: number }
   | { t: 'three'; act: string; args?: unknown; nowait?: boolean }
@@ -53,6 +54,8 @@ export const show = (who: Who, pos: Pos, face?: Face, from?: 'left' | 'right'): 
 export const hide = (who: Who): Cmd => ({ t: 'hide', who });
 export const se = (name: Sfx): Cmd => ({ t: 'sfx', name });
 export const wait = (ms: number): Cmd => ({ t: 'wait', ms });
+/** 小物を出す(held: 持っているキャラ)。消すときは prop(null) */
+export const prop = (kind: string | null, held?: Who): Cmd => ({ t: 'prop', kind, held });
 export const three = (act: string, args?: unknown, nowait = false): Cmd => ({ t: 'three', act, args, nowait });
 /** 自動セーブの区切り。setup は「つづきから」でここから再開するときだけ実行する */
 export const scene = (id: string, setup: Cmd[] = []): Cmd => ({ t: 'scene', id, setup });
