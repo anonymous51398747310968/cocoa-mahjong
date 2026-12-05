@@ -1,0 +1,637 @@
+// ノベルパートの進行役。シナリオの命令を順に実行し、画面に反映する。
+import { playBgm, sfx } from './audio';
+import { CAFE_BACK, CAFE_FRONT, svgUrl } from './art';
+import { CHARS, bgImage, callName, charIcon, charImage, placeholderSvg } from './chars';
+import { TERMS } from './glossary';
+import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
+import { persist, save } from './state';
+import type { Table } from './table';
+
+class Abort extends Error {}
+
+const SPEED = [58, 32, 15, 0];
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+interface Slot {
+  el: HTMLElement;
+  body: HTMLElement;
+  face: Face;
+  pos: Pos;
+}
+
+export interface LogEntry {
+  who: string;
+  color: string;
+  text: string;
+}
+
+const EMOTE_HTML: Record<Emote, string> = {
+  sweat: '<svg viewBox="0 0 40 56" width="46" height="64"><path d="M20 4C10 22 5 30 5 39a15 15 0 0030 0c0-9-5-17-15-35z" fill="#8ec9f2" stroke="#4f8fc4" stroke-width="4"/></svg>',
+  bang: '<span style="color:#e2574c">！</span>',
+  question: '<span style="color:#4f8fc4">？</span>',
+  note: '<span style="color:#e58aa6">♪</span>',
+  heart: '<svg viewBox="0 0 48 44" width="60" height="56"><path d="M24 41C6 28 2 20 2 13A11 11 0 0124 8a11 11 0 0122 5c0 7-4 15-22 28z" fill="#f48aa8" stroke="#d9607f" stroke-width="3"/></svg>',
+  sparkle: '<span style="color:#f0b429">✦</span>',
+  dots: '<span style="color:#8a6a55">…</span>',
+};
+
+const PROP_HTML: Record<string, string> = {
+  box: `<svg viewBox="0 0 420 300" width="520"><ellipse cx="210" cy="270" rx="190" ry="20" fill="rgba(90,60,40,.2)"/>
+    <rect x="40" y="110" width="340" height="150" rx="22" fill="#b98258" stroke="#7a5136" stroke-width="8"/>
+    <rect x="28" y="70" width="364" height="64" rx="22" fill="#cf9a6c" stroke="#7a5136" stroke-width="8"/>
+    <rect x="186" y="120" width="48" height="40" rx="10" fill="#f1cfa6" stroke="#7a5136" stroke-width="6"/>
+    <path d="M70 170h280M70 215h280" stroke="#a06f49" stroke-width="5" stroke-linecap="round" opacity=".6"/></svg>`,
+  coffee: `<svg viewBox="0 0 300 260" width="340"><ellipse cx="140" cy="236" rx="120" ry="14" fill="rgba(90,60,40,.2)"/>
+    <path d="M120 40q-14-18 0-34M160 40q-14-18 0-34" fill="none" stroke="#c9b29c" stroke-width="7" stroke-linecap="round"/>
+    <path d="M230 100h20a36 36 0 010 72h-24" fill="none" stroke="#7a5136" stroke-width="12"/>
+    <path d="M40 70h200v70a100 86 0 01-200 0z" fill="#fffaf0" stroke="#7a5136" stroke-width="8" stroke-linejoin="round"/>
+    <ellipse cx="140" cy="72" rx="96" ry="18" fill="#8a5a3c" stroke="#7a5136" stroke-width="6"/>
+    <rect x="20" y="214" width="240" height="18" rx="9" fill="#fffaf0" stroke="#7a5136" stroke-width="7"/></svg>`,
+};
+
+export function formatText(raw: string, who: Who): { html: string; plain: string } {
+  const src = raw.replace(/\{n\}/g, callName(who)).replace(/\{name\}/g, save.name || 'あなた');
+  let html = '';
+  let plain = '';
+  const re = /\[([^|\]]+)\|([^\]]+)\]|\*([^*]+)\*|\n|[\s\S]/g;
+  let m: RegExpExecArray | null;
+  const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const chars = (s: string, cls = ''): string => Array.from(s).map((c) => `<span class="ch ${cls}">${esc(c)}</span>`).join('');
+  while ((m = re.exec(src))) {
+    if (m[1] !== undefined) {
+      const base = Array.from(m[1]);
+      const spans = base.map((c, i) => `<span class="ch${i === base.length - 1 ? ' rb-last' : ''}">${esc(c)}</span>`).join('');
+      html += `<ruby>${spans}<rt>${esc(m[2])}</rt></ruby>`;
+      plain += m[1];
+    } else if (m[3] !== undefined) {
+      html += chars(m[3], 'em');
+      plain += m[3];
+    } else if (m[0] === '\n') {
+      html += '<br>';
+      plain += '\n';
+    } else {
+      html += chars(m[0]);
+      plain += m[0];
+    }
+  }
+  return { html, plain };
+}
+
+export class Novel {
+  private runId = 0;
+  private slots = new Map<Who, Slot>();
+  private advance: (() => void) | null = null;
+  private finishTyping: (() => void) | null = null;
+  private curRead = false;
+  private curLen = 0;
+  private autoTimer = 0;
+  auto = false;
+  skip = false;
+  hidden = false;
+  log: LogEntry[] = [];
+  chapterId = '';
+  /** 他の画面(設定など)が開いている間は送りを止める */
+  blocked: () => boolean = () => false;
+
+  constructor(private table: Table) {
+    const world = $('world');
+    world.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('button, .overlay, .title, .choices, .topbar')) return;
+      this.userAdvance();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (this.blocked()) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        const el = document.activeElement;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'BUTTON')) return;
+        e.preventDefault();
+        this.userAdvance();
+      }
+    });
+    world.addEventListener('wheel', (e) => {
+      if (e.deltaY < 0 && this.running() && !this.blocked()) this.onOpenLog?.();
+    });
+  }
+
+  onOpenLog: (() => void) | null = null;
+  onStateChange: (() => void) | null = null;
+
+  running(): boolean {
+    return this.chapterId !== '';
+  }
+
+  private userAdvance(): void {
+    if (!this.running() || this.blocked()) return;
+    if (this.hidden) {
+      this.setHidden(false);
+      return;
+    }
+    if (this.skip) {
+      this.setSkip(false);
+      return;
+    }
+    if (this.finishTyping) this.finishTyping();
+    else if (this.advance) this.advance();
+  }
+
+  setAuto(on: boolean): void {
+    this.auto = on;
+    if (on) this.skip = false;
+    this.kick();
+    this.onStateChange?.();
+  }
+
+  setSkip(on: boolean): void {
+    this.skip = on;
+    if (on) this.auto = false;
+    this.kick();
+    this.onStateChange?.();
+  }
+
+  setHidden(on: boolean): void {
+    this.hidden = on;
+    $('world').classList.toggle('ui-hidden', on);
+  }
+
+  /** オートやスキップの切り替えを、待機中のメッセージに反映する */
+  private kick(): void {
+    clearTimeout(this.autoTimer);
+    if (!this.advance || this.finishTyping) return;
+    if (this.skip && !this.curRead) {
+      // スキップは既読のみ。未読のメッセージでは止めて、スキップを切る
+      this.skip = false;
+      this.onStateChange?.();
+    }
+    if (this.skip && this.curRead) {
+      const a = this.advance;
+      this.autoTimer = window.setTimeout(() => a(), 40);
+    } else if (this.auto) {
+      const a = this.advance;
+      this.autoTimer = window.setTimeout(() => a(), 900 + this.curLen * 75);
+    }
+  }
+
+  abort(): void {
+    this.runId++;
+    clearTimeout(this.autoTimer);
+    this.advance = null;
+    this.finishTyping = null;
+    this.chapterId = '';
+    this.auto = false;
+    this.skip = false;
+    this.table.finishAll();
+    this.table.pickable = false;
+    this.resetStage();
+  }
+
+  private resetStage(): void {
+    this.slots.forEach((s) => s.el.remove());
+    this.slots.clear();
+    $('prop').innerHTML = '';
+    $('choices').innerHTML = '';
+    $('pickBanner').classList.remove('on');
+    $('seats').classList.remove('on');
+    $('msg').classList.remove('on');
+    $('fade').classList.remove('on');
+    $('card').classList.remove('on');
+    this.setMode3d(false);
+    this.setHidden(false);
+    this.table.setAssist(save.settings.tileAssist);
+    this.log = [];
+  }
+
+  private check(id: number): void {
+    if (id !== this.runId) throw new Abort();
+  }
+
+  /** 章を再生する。最後まで進んだら true、途中でやめたら false */
+  async play(ch: Chapter, fromScene?: string): Promise<boolean> {
+    this.abort();
+    const id = ++this.runId;
+    this.chapterId = ch.id;
+    $('world').classList.add('playing');
+    void this.setBg('rabbithouse');
+    let start = 0;
+    let setup: Cmd[] = [];
+    if (fromScene) {
+      const i = ch.script.findIndex((c) => c.t === 'scene' && c.id === fromScene);
+      const sc = ch.script[i];
+      if (i >= 0 && sc.t === 'scene') {
+        start = i;
+        setup = sc.setup ?? [];
+      }
+    }
+    try {
+      if (setup.length) {
+        const was = this.skip;
+        this.skip = true; // 再開時の舞台づくりは一瞬で済ませる
+        await this.runBlock(setup, `${ch.id}:setup.`, id);
+        this.skip = was;
+      }
+      await this.runBlock(ch.script, `${ch.id}:`, id, start);
+      this.check(id);
+      this.chapterId = '';
+      this.resetStage();
+      $('world').classList.remove('playing');
+      return true;
+    } catch (e) {
+      if (e instanceof Abort) return false;
+      throw e;
+    }
+  }
+
+  private async setBg(name: string): Promise<void> {
+    const url = await bgImage(name);
+    const front = url ? await bgImage(`${name}_front`) : null;
+    const table = await bgImage('table');
+    $('bg').style.backgroundImage = `url("${url ?? svgUrl(CAFE_BACK)}")`;
+    // 手前の層は、付属の絵を使うときか、専用の画像があるときだけ重ねる
+    $('front').style.backgroundImage = url ? (front ? `url("${front}")` : 'none') : `url("${svgUrl(CAFE_FRONT)}")`;
+    $('bg3d').style.backgroundImage = table ? `url("${table}")` : '';
+    $('bg3d').classList.toggle('has-image', !!table);
+  }
+
+  private async runBlock(cmds: Cmd[], path: string, id: number, start = 0): Promise<void> {
+    for (let i = start; i < cmds.length; i++) {
+      this.check(id);
+      await this.exec(cmds[i], `${path}${i}`, id);
+    }
+  }
+
+  private async exec(c: Cmd, key: string, id: number): Promise<void> {
+    switch (c.t) {
+      case 'say': return this.say(c, key, id);
+      case 'choice': {
+        const i = await this.choose(c.options.map((o) => ({ label: o.label })), id);
+        this.log.push({ who: '', color: '#b08968', text: '▶ ' + c.options[i].label });
+        return this.runBlock(c.options[i].then, `${key}.${i}.`, id);
+      }
+      case 'quiz': return this.quiz(c, key, id);
+      case 'show': return this.showChar(c.who, c.pos, c.face ?? 'normal', c.from);
+      case 'hide': {
+        const s = this.slots.get(c.who);
+        if (s) {
+          s.el.classList.add('leave');
+          this.slots.delete(c.who);
+          setTimeout(() => s.el.remove(), 350);
+        }
+        return;
+      }
+      case 'clearChars':
+        this.slots.forEach((s) => s.el.remove());
+        this.slots.clear();
+        return;
+      case 'sfx': sfx(c.name); return;
+      case 'shake': this.shake(); return;
+      case 'prop': {
+        const p = $('prop');
+        p.innerHTML = c.kind ? PROP_HTML[c.kind] ?? '' : '';
+        p.classList.toggle('on', !!c.kind);
+        if (c.kind) sfx('pop');
+        return;
+      }
+      case 'fade':
+        $('fade').classList.toggle('on', c.dir === 'out');
+        await this.pause(this.skip ? 60 : 550, id);
+        return;
+      case 'wait':
+        await this.pause(this.skip ? 30 : c.ms, id);
+        return;
+      case 'mode3d': this.setMode3d(c.on); return;
+      case 'seats': await this.setSeats(c.on); return;
+      case 'assist':
+        this.table.setAssist(c.mode === 'hide' ? false : save.settings.tileAssist);
+        return;
+      case 'three': {
+        const p = this.table.act(c.act, c.args);
+        if (c.nowait) return;
+        let done = false;
+        void p.then(() => { done = true; });
+        while (!done) {
+          if (this.skip) this.table.finishAll();
+          await sleep(30);
+          this.check(id);
+        }
+        return;
+      }
+      case 'pick': return this.pick(c, key, id);
+      case 'term': {
+        if (!save.terms.includes(c.id)) {
+          save.terms.push(c.id);
+          persist();
+        }
+        const t = TERMS[c.id];
+        if (t && !this.skip) this.toast(`用語集に「${t.word}」を追加`);
+        return;
+      }
+      case 'scene':
+        save.progress = { chapter: this.chapterId, scene: c.id };
+        persist();
+        return;
+      case 'card': {
+        const el = $('card');
+        el.innerHTML = `<div class="card-sub">${c.sub ?? ''}</div><div class="card-main">${c.main}</div>`;
+        el.classList.add('on');
+        sfx('sparkle');
+        await this.pause(this.skip ? 300 : 2400, id);
+        el.classList.remove('on');
+        await this.pause(this.skip ? 60 : 400, id);
+        return;
+      }
+      case 'bgm': playBgm(c.name); return;
+    }
+  }
+
+  private async pause(ms: number, id: number): Promise<void> {
+    await sleep(ms);
+    this.check(id);
+  }
+
+  private toast(text: string): void {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = text;
+    $('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  /** 画面上の位置(ブラウザの座標)から、きらきらを散らす */
+  burst(clientX: number, clientY: number): void {
+    const stage = $('stage').getBoundingClientRect();
+    const k = 1920 / stage.width;
+    const x = (clientX - stage.left) * k;
+    const y = (clientY - stage.top) * k;
+    const host = $('fx');
+    const colors = ['#f48aa8', '#f0b429', '#8ec9f2', '#9fdcb4', '#ffffff'];
+    for (let i = 0; i < 14; i++) {
+      const el = document.createElement('span');
+      el.className = 'spark';
+      el.textContent = i % 3 === 0 ? '●' : '✦';
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const d = 110 + Math.random() * 120;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = colors[i % colors.length];
+      el.style.fontSize = `${24 + Math.random() * 30}px`;
+      el.style.setProperty('--dx', `${Math.cos(a) * d}px`);
+      el.style.setProperty('--dy', `${Math.sin(a) * d}px`);
+      host.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+  }
+
+  private shake(): void {
+    const w = $('shaker');
+    w.classList.remove('shake');
+    void w.offsetWidth;
+    w.classList.add('shake');
+  }
+
+  setMode3d(on: boolean): void {
+    $('world').classList.toggle('mode3d', on);
+    this.table.active = on;
+  }
+
+  private async setSeats(on: boolean): Promise<void> {
+    const el = $('seats');
+    if (!on) {
+      el.classList.remove('on');
+      return;
+    }
+    const seat = async (cls: string, who: Who | null, name: string): Promise<string> => {
+      const icon = who ? await this.iconHtml(who) : `<div class="icon you">${Array.from(name)[0] ?? '★'}</div>`;
+      return `<div class="seat ${cls}">${icon}<div class="seat-name">${name}</div></div>`;
+    };
+    el.innerHTML =
+      (await seat('top', 'cocoa', CHARS.cocoa.name)) +
+      (await seat('left', 'chino', CHARS.chino.name)) +
+      (await seat('right', 'rize', CHARS.rize.name)) +
+      (await seat('self', null, save.name || 'あなた'));
+    el.classList.add('on');
+  }
+
+  private async iconHtml(who: Who): Promise<string> {
+    if (who === 'narr') return '';
+    const c = CHARS[who];
+    const ic = await charIcon(who);
+    if (ic) {
+      return `<div class="icon ${ic.crop ? 'crop' : ''}" style="background-color:${c.color};border-color:${c.dark}"><img src="${ic.url}" alt=""></div>`;
+    }
+    return `<div class="icon" style="background-color:${c.color};border-color:${c.dark};color:#fff">${Array.from(c.name)[0]}</div>`;
+  }
+
+  // ---- キャラクター ----
+
+  private async showChar(who: Who, pos: Pos, face: Face, from?: 'left' | 'right'): Promise<void> {
+    let s = this.slots.get(who);
+    if (!s) {
+      const el = document.createElement('div');
+      el.className = `chr pos-${pos} enter-${from ?? (pos === 'left' ? 'left' : 'right')}`;
+      el.innerHTML = '<div class="chr-body"></div><div class="emote"></div>';
+      $('chars').appendChild(el);
+      s = { el, body: el.querySelector('.chr-body') as HTMLElement, face, pos };
+      this.slots.set(who, s);
+      await this.setFace(who, face, true);
+      void el.offsetWidth;
+      el.classList.add('in');
+    } else {
+      s.el.classList.remove('pos-left', 'pos-center', 'pos-right');
+      s.el.classList.add(`pos-${pos}`);
+      s.pos = pos;
+      await this.setFace(who, face);
+    }
+  }
+
+  private async setFace(who: Who, face: Face, force = false): Promise<void> {
+    const s = this.slots.get(who);
+    if (!s || (!force && s.face === face)) return;
+    s.face = face;
+    const url = await charImage(who, face);
+    if (this.slots.get(who) !== s) return;
+    s.body.innerHTML = url ? `<img src="${url}" alt="">` : placeholderSvg(who, face);
+  }
+
+  private emote(who: Who, kind: Emote): void {
+    const s = this.slots.get(who);
+    const host = s && !$('world').classList.contains('mode3d') ? (s.el.querySelector('.emote') as HTMLElement) : $('msgEmote');
+    host.innerHTML = `<div class="emote-pop">${EMOTE_HTML[kind]}</div>`;
+    sfx('pop');
+    const node = host.firstElementChild;
+    setTimeout(() => { if (host.firstElementChild === node) host.innerHTML = ''; }, 1500);
+  }
+
+  // ---- メッセージ ----
+
+  private async say(c: Extract<Cmd, { t: 'say' }>, key: string, id: number): Promise<void> {
+    const read = !!save.read[key];
+    if (this.skip && !read) this.setSkip(false);
+    const who = c.who;
+    // 前のメッセージの漫符が残らないよう、ここで消す
+    $('msgEmote').innerHTML = '';
+    this.slots.forEach((s) => { (s.el.querySelector('.emote') as HTMLElement).innerHTML = ''; });
+    if (c.sfx) sfx(c.sfx);
+    if (c.shake) this.shake();
+    if (c.face) await this.setFace(who, c.face);
+    this.check(id);
+
+    const msg = $('msg');
+    const name = $('msgName');
+    msg.classList.add('on');
+    msg.classList.toggle('narr', who === 'narr');
+    if (who === 'narr') {
+      name.style.display = 'none';
+      $('msgIcon').innerHTML = '';
+    } else {
+      name.style.display = '';
+      name.textContent = CHARS[who].name;
+      name.style.setProperty('--c1', CHARS[who].color);
+      name.style.setProperty('--c2', CHARS[who].dark);
+      $('msgIcon').innerHTML = await this.iconHtml(who);
+      this.check(id);
+    }
+    this.slots.forEach((s, w) => {
+      s.el.classList.toggle('speaking', w === who);
+      s.el.classList.toggle('dim', who !== 'narr' && w !== who);
+    });
+    if (c.jump) {
+      const s = this.slots.get(who);
+      if (s) {
+        s.el.classList.remove('jump');
+        void s.el.offsetWidth;
+        s.el.classList.add('jump');
+      }
+    }
+    if (c.emote) this.emote(who, c.emote);
+
+    const { html, plain } = formatText(c.text, who);
+    const box = $('msgText');
+    box.innerHTML = html;
+    $('msgNext').classList.remove('on');
+    this.curRead = read;
+    this.curLen = plain.length;
+
+    const units = Array.from(box.querySelectorAll<HTMLElement>('.ch'));
+    const reveal = (u: HTMLElement): void => {
+      u.classList.add('v');
+      if (u.classList.contains('rb-last')) u.parentElement?.querySelector('rt')?.classList.add('v');
+    };
+    const speed = this.skip ? 0 : SPEED[save.settings.textSpeed] ?? 32;
+    if (speed > 0) {
+      await new Promise<void>((resolve) => {
+        let i = 0;
+        let timer = 0;
+        const done = (): void => {
+          clearInterval(timer);
+          units.forEach(reveal);
+          this.finishTyping = null;
+          resolve();
+        };
+        this.finishTyping = done;
+        timer = window.setInterval(() => {
+          if (id !== this.runId) { clearInterval(timer); this.finishTyping = null; resolve(); return; }
+          if (i >= units.length) { done(); return; }
+          reveal(units[i++]);
+        }, speed);
+      });
+    } else {
+      units.forEach(reveal);
+    }
+    this.check(id);
+
+    this.log.push({ who: who === 'narr' ? '' : CHARS[who].name, color: who === 'narr' ? '#8a6a55' : CHARS[who].dark, text: plain });
+    if (this.log.length > 300) this.log.shift();
+    $('msgNext').classList.add('on');
+    await new Promise<void>((resolve) => {
+      this.advance = () => {
+        clearTimeout(this.autoTimer);
+        this.advance = null;
+        resolve();
+      };
+      this.kick();
+    });
+    this.check(id);
+    $('msgNext').classList.remove('on');
+    if (!read) save.read[key] = 1;
+  }
+
+  private choose(options: { label: string; glow?: boolean }[], id: number): Promise<number> {
+    if (this.skip) this.setSkip(false);
+    const host = $('choices');
+    host.innerHTML = '';
+    return new Promise((resolve, reject) => {
+      options.forEach((o, i) => {
+        const b = document.createElement('button');
+        b.className = 'choice' + (o.glow ? ' glow' : '');
+        b.textContent = o.label;
+        b.addEventListener('click', () => {
+          if (id !== this.runId) { reject(new Abort()); return; }
+          sfx('select');
+          host.innerHTML = '';
+          resolve(i);
+        });
+        host.appendChild(b);
+      });
+      const watch = window.setInterval(() => {
+        if (id !== this.runId) { clearInterval(watch); host.innerHTML = ''; reject(new Abort()); }
+        else if (!host.firstChild) clearInterval(watch);
+      }, 200);
+    });
+  }
+
+  private async quiz(c: Extract<Cmd, { t: 'quiz' }>, key: string, id: number): Promise<void> {
+    let wrong = 0;
+    for (;;) {
+      const i = await this.choose(c.options.map((o) => ({ label: o.label, glow: wrong >= 2 && !!o.ok })), id);
+      this.log.push({ who: '', color: '#b08968', text: '▶ ' + c.options[i].label });
+      if (c.options[i].ok) {
+        sfx('ok');
+        const r = $('stage').getBoundingClientRect();
+        this.burst(r.left + r.width / 2, r.top + r.height * 0.4);
+        return;
+      }
+      wrong++;
+      sfx('ng');
+      if (wrong === 1) await this.runBlock(c.hint, `${key}.h.`, id);
+    }
+  }
+
+  private async pick(c: Extract<Cmd, { t: 'pick' }>, key: string, id: number): Promise<void> {
+    if (this.skip) this.setSkip(false);
+    const banner = $('pickBanner');
+    banner.textContent = c.prompt;
+    let wrong = 0;
+    for (;;) {
+      banner.classList.add('on');
+      const code = await new Promise<string>((resolve, reject) => {
+        this.table.pickable = true;
+        this.table.onPick = (cd) => {
+          this.table.pickable = false;
+          this.table.onPick = null;
+          resolve(cd);
+        };
+        const watch = window.setInterval(() => {
+          if (id !== this.runId) { clearInterval(watch); reject(new Abort()); }
+          else if (!this.table.pickable) clearInterval(watch);
+        }, 200);
+      });
+      this.check(id);
+      if (c.target.includes(code)) {
+        sfx('ok');
+        const at = this.table.screenOf(code);
+        if (at) this.burst(at.x, at.y);
+        banner.classList.remove('on');
+        await this.table.act('hl', { codes: [code] });
+        await this.pause(650, id);
+        await this.table.act('hl', { codes: [] });
+        return;
+      }
+      wrong++;
+      sfx('ng');
+      banner.classList.remove('on');
+      if (wrong === 1) await this.runBlock(c.hint, `${key}.h.`, id);
+      if (wrong >= 2) await this.table.act('hl', { codes: c.target });
+    }
+  }
+}

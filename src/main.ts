@@ -1,0 +1,306 @@
+import './style.css';
+import { sfx } from './audio';
+import { bgImage } from './chars';
+import { TERMS } from './glossary';
+import { Novel } from './novel';
+import { CHAPTERS, COMING } from './scenario';
+import { persist, save } from './state';
+import { Table } from './table';
+import { clearTileTextures, drawTileFace, preloadTileFont } from './tiles';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+$('app').innerHTML = `
+<div id="stage">
+  <div id="world">
+    <div id="shaker">
+      <div id="bg" class="bg"></div>
+      <div id="bg3d" class="bg3d"></div>
+      <canvas id="three"></canvas>
+      <div id="vignette" class="vignette"></div>
+      <div id="chars" class="chars"></div>
+      <div id="front" class="front"></div>
+      <div id="prop" class="prop"></div>
+    </div>
+    <div id="seats" class="seats"></div>
+    <div id="pickBanner" class="pick-banner"></div>
+    <div id="msg" class="msg">
+      <div class="msg-icon"><div id="msgIcon"></div><div id="msgEmote" class="emote"></div></div>
+      <div id="msgName" class="name"></div>
+      <div id="msgText" class="text"></div>
+      <div id="msgNext" class="next">▼</div>
+    </div>
+    <div id="choices" class="choices"></div>
+    <div id="topbar" class="topbar">
+      <button id="btnLog"><svg viewBox="0 0 32 32"><path d="M6 8h20M6 16h20M6 24h13"/></svg>ログ</button>
+      <button id="btnAuto"><svg viewBox="0 0 32 32"><path d="M10 6l16 10-16 10z"/></svg>オート</button>
+      <button id="btnSkip"><svg viewBox="0 0 32 32"><path d="M5 7l11 9-11 9zM17 7l11 9-11 9z"/></svg>スキップ</button>
+      <button id="btnHide"><svg viewBox="0 0 32 32"><path d="M3 16q13-16 26 0q-13 16-26 0z"/><circle cx="16" cy="16" r="4"/></svg>非表示</button>
+      <button id="btnMenu"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/></svg>メニュー</button>
+    </div>
+    <div id="fx" class="fx"></div>
+    <div id="toasts" class="toasts"></div>
+    <div id="card" class="card"></div>
+    <div id="fade" class="fade"></div>
+  </div>
+  <div id="title" class="title"></div>
+  <div id="overlay" class="overlay"></div>
+</div>`;
+
+const stage = $('stage');
+const table = new Table($<HTMLCanvasElement>('three'));
+const novel = new Novel(table);
+
+function fit(): void {
+  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  table.resize(1920 * s * dpr, 1080 * s * dpr);
+}
+window.addEventListener('resize', fit);
+fit();
+
+// ---- 重ねる画面 ----
+
+const overlay = $('overlay');
+function openPanel(html: string, small = false): HTMLElement {
+  overlay.innerHTML = `<div class="panel ${small ? 'small' : ''}">${html}</div>`;
+  overlay.classList.add('on');
+  return overlay.firstElementChild as HTMLElement;
+}
+function closePanel(): void {
+  overlay.classList.remove('on');
+  overlay.innerHTML = '';
+}
+novel.blocked = () => overlay.classList.contains('on') || $('title').classList.contains('on');
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && overlay.classList.contains('on') && !overlay.querySelector('[data-modal]')) closePanel();
+});
+
+function seg(id: string, options: [string, string][], current: string): string {
+  return `<div class="seg" data-seg="${id}">${options.map(([v, l]) => `<button data-v="${v}" class="${v === current ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
+}
+
+function openSettings(): void {
+  const s = save.settings;
+  const p = openPanel(`
+    <h2>設定</h2>
+    <div class="body">
+      <div class="row"><div class="label">文字の速さ</div>${seg('speed', [['0', 'おそい'], ['1', 'ふつう'], ['2', 'はやい'], ['3', '一瞬']], String(s.textSpeed))}</div>
+      <div class="row"><div><div class="label">牌の補助表示</div><div class="note">牌に数字や読み方を小さく表示します</div></div>${seg('assist', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
+      <div class="row"><div class="label">ココアからの呼び方</div>${seg('call', [['ちゃん', 'ちゃん'], ['くん', 'くん'], ['さん', 'さん']], s.cocoaCall)}</div>
+      <div class="row"><div class="label">音</div>${seg('sound', [['1', 'オン'], ['0', 'オフ']], s.sound ? '1' : '0')}</div>
+      <div class="row"><div><div class="label">全画面表示</div><div class="note">キーボードの F11 で切り替えできます</div></div></div>
+    </div>
+    <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  p.querySelectorAll<HTMLElement>('[data-seg]').forEach((g) => {
+    g.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      const v = b.dataset.v!;
+      g.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+      switch (g.dataset.seg) {
+        case 'speed': s.textSpeed = Number(v); break;
+        case 'assist': s.tileAssist = v === '1'; table.setAssist(s.tileAssist); break;
+        case 'call': s.cocoaCall = v as typeof s.cocoaCall; break;
+        case 'sound': s.sound = v === '1'; break;
+      }
+      persist();
+      sfx('select');
+    });
+  });
+  p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
+  const ids = Object.keys(TERMS);
+  const terms = ids
+    .map((id) => {
+      const t = TERMS[id];
+      return save.terms.includes(id)
+        ? `<div class="term"><span class="w">${t.word}</span><span class="r">${t.read}</span><div class="d">${t.desc}</div></div>`
+        : '<div class="term locked">？？？　(まだ習っていません)</div>';
+    })
+    .join('');
+  const yaku = '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
+  const p = openPanel(`
+    <h2>役一覧・用語集</h2>
+    <div class="tabs seg"><button data-tab="terms" class="${tab === 'terms' ? 'sel' : ''}">用語集</button><button data-tab="yaku" class="${tab === 'yaku' ? 'sel' : ''}">役一覧</button></div>
+    <div class="body">${tab === 'terms' ? terms : yaku}</div>
+    <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => openGlossary(b.dataset.tab as 'terms' | 'yaku')));
+  p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+function openLog(): void {
+  const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const items = novel.log.map((l) => `<div class="log-item"><span class="who" style="color:${l.color}">${esc(l.who)}</span>${esc(l.text).replace(/\n/g, '\n' + '　'.repeat(0))}</div>`).join('');
+  const p = openPanel(`<h2>ログ</h2><div class="body" id="logBody">${items || '<div class="center">まだ何もありません</div>'}</div><div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  const body = p.querySelector('#logBody') as HTMLElement;
+  body.scrollTop = body.scrollHeight;
+  p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+function openMenu(): void {
+  const p = openPanel(`
+    <h2>メニュー</h2>
+    <div class="body center">
+      <button class="chap mid" id="mSettings">設定</button>
+      <button class="chap mid" id="mGloss">役一覧・用語集</button>
+      <button class="chap mid" id="mTitle">タイトルへもどる</button>
+      <div class="hint">ここまでの進行は自動で保存されています</div>
+    </div>
+    <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
+  p.querySelector('#mSettings')!.addEventListener('click', openSettings);
+  p.querySelector('#mGloss')!.addEventListener('click', () => openGlossary());
+  p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); showTitle(); });
+  p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+function askName(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const p = openPanel(`
+      <h2>あなたの名前を教えてください</h2>
+      <div class="body center" data-modal>
+        <input class="name-input" id="nameInput" maxlength="6" placeholder="6文字まで" value="${save.name.replace(/"/g, '')}">
+        <div class="note" style="margin-top:18px;font-size:26px;color:#8a6a55">みんながこの名前で呼んでくれます</div>
+      </div>
+      <div class="foot"><button class="btn" id="nCancel">もどる</button><button class="btn primary" id="nOk">けってい</button></div>`, true);
+    const input = p.querySelector('#nameInput') as HTMLInputElement;
+    const ok = p.querySelector('#nOk') as HTMLButtonElement;
+    const upd = (): void => { ok.disabled = input.value.trim().length === 0; };
+    input.addEventListener('input', upd);
+    upd();
+    input.focus();
+    ok.addEventListener('click', () => {
+      save.name = Array.from(input.value.trim()).slice(0, 6).join('');
+      persist();
+      sfx('select');
+      closePanel();
+      resolve(true);
+    });
+    p.querySelector('#nCancel')!.addEventListener('click', () => { closePanel(); resolve(false); });
+  });
+}
+
+function openChapters(): void {
+  const rows = CHAPTERS.map((c, i) => {
+    const open = i === 0 || save.cleared.includes(CHAPTERS[i - 1].id) || save.cleared.includes(c.id) || save.progress?.chapter === c.id;
+    const st = save.cleared.includes(c.id) ? 'クリア' : open ? 'あそべます' : 'まだ進めません';
+    return `<button class="chap" data-ch="${c.id}" ${open ? '' : 'disabled'}>${c.title}<span class="st">${st}</span></button>`;
+  }).join('');
+  const coming = COMING.map((t) => `<button class="chap" disabled>${t}<span class="st">準備中</span></button>`).join('');
+  const p = openPanel(`<h2>章セレクト</h2><div class="body">${rows}${coming}</div><div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  p.querySelectorAll<HTMLElement>('[data-ch]').forEach((b) => b.addEventListener('click', async () => {
+    closePanel();
+    if (!save.name && !(await askName())) return;
+    void startChapter(b.dataset.ch!);
+  }));
+  p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+// ---- タイトル ----
+
+function showTitle(): void {
+  const t = $('title');
+  const face = (c: string): string => drawTileFace(c, false).toDataURL();
+  const codes = ['m1', 'p1', 's1', 'z1', 'z5', 'z6', 'z7', 'p5', 's3', 'm9', 'z2', 'p8', 's7', 'z4'];
+  const floats = codes.map((c, i) => {
+    const w = 70 + ((i * 37) % 60);
+    const left = (i * 7.1 + 3) % 100;
+    const d = 16 + ((i * 5) % 14);
+    const dl = -((i * 3.7) % 24);
+    const r0 = -20 + ((i * 23) % 40);
+    return `<div class="ft" style="left:${left}%;--w:${w}px;--d:${d}s;--dl:${dl}s;--r0:${r0}deg;--r1:${r0 + (i % 2 ? 50 : -50)}deg"><img src="${face(c)}" alt=""></div>`;
+  }).join('');
+  const letters = Array.from('まーじゃん教室').map((c) => `<span>${c}</span>`).join('');
+  const ic = (d: string): string => `<svg viewBox="0 0 32 32">${d}</svg>`;
+  t.innerHTML = `
+    <div class="rays"></div>
+    <div class="float-tiles">${floats}</div>
+    <div class="logo"><div class="small">ココア先生の</div><div class="big">${letters}</div><div class="tag">はじめての麻雀レッスン</div></div>
+    <div class="menu">
+      <button class="main" id="tNew">${ic('<path d="M10 6l16 10-16 10z"/>')}はじめから</button>
+      <button id="tCont" ${save.progress ? '' : 'disabled'}>${ic('<path d="M9 4h14v24l-7-6-7 6z"/>')}つづきから</button>
+      <button id="tChap">${ic('<path d="M5 7h9a3 3 0 013 3v16a3 3 0 00-3-3H5zM27 7h-7a3 3 0 00-3 3v16a3 3 0 013-3h7z"/>')}章セレクト</button>
+      <button id="tFree" disabled>${ic('<rect x="8" y="4" width="16" height="24" rx="4"/><circle cx="16" cy="16" r="4"/>')}フリー対局<span class="badge">準備中</span></button>
+      <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
+      <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
+    </div>
+    <div class="foot">縦切り版 0.3　オープニングと第1章を遊べます</div>`;
+  void bgImage('title').then((url) => {
+    t.style.backgroundImage = url ? `url("${url}")` : '';
+    t.classList.toggle('has-image', !!url);
+  });
+  t.classList.add('on');
+  $('world').classList.remove('playing');
+  t.querySelector('#tNew')!.addEventListener('click', async () => {
+    sfx('select');
+    if (!(await askName())) return;
+    save.progress = null;
+    persist();
+    void startChapter(CHAPTERS[0].id);
+  });
+  t.querySelector('#tCont')!.addEventListener('click', () => {
+    if (!save.progress) return;
+    sfx('select');
+    void startChapter(save.progress.chapter, save.progress.scene);
+  });
+  t.querySelector('#tChap')!.addEventListener('click', () => { sfx('select'); openChapters(); });
+  t.querySelector('#tGloss')!.addEventListener('click', () => { sfx('select'); openGlossary(); });
+  t.querySelector('#tSet')!.addEventListener('click', () => { sfx('select'); openSettings(); });
+}
+
+async function startChapter(id: string, sceneId?: string): Promise<void> {
+  let idx = CHAPTERS.findIndex((c) => c.id === id);
+  if (idx < 0) idx = 0;
+  $('title').classList.remove('on');
+  let from = sceneId;
+  for (;;) {
+    const ch = CHAPTERS[idx];
+    const finished = await novel.play(ch, from);
+    if (!finished) return;
+    if (!save.cleared.includes(ch.id)) save.cleared.push(ch.id);
+    from = undefined;
+    idx++;
+    if (idx >= CHAPTERS.length) break;
+    save.progress = { chapter: CHAPTERS[idx].id, scene: 'start' };
+    persist();
+  }
+  save.progress = null;
+  persist();
+  showTitle();
+  const p = openPanel(`
+    <h2>ここまでが縦切り版です</h2>
+    <div class="body center">第1章までおつかれさまでした。<br>つづきの「${COMING[0] ?? '次の章'}」は制作中です。</div>
+    <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>`, true);
+  p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+// ボタンを押したあとも Enter や Space でメッセージを送れるよう、フォーカスを外す
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button');
+  if (b) b.blur();
+});
+
+// ---- 上のボタン ----
+
+$('btnLog').addEventListener('click', openLog);
+$('btnAuto').addEventListener('click', () => novel.setAuto(!novel.auto));
+$('btnSkip').addEventListener('click', () => novel.setSkip(!novel.skip));
+$('btnHide').addEventListener('click', () => novel.setHidden(true));
+$('btnMenu').addEventListener('click', openMenu);
+novel.onOpenLog = openLog;
+novel.onStateChange = () => {
+  $('btnAuto').classList.toggle('active', novel.auto);
+  $('btnSkip').classList.toggle('active', novel.skip);
+};
+
+void preloadTileFont().then(() => {
+  clearTileTextures();
+  table.setAssist(save.settings.tileAssist);
+  showTitle();
+});
+
+// 動作確認用
+(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter };

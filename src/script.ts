@@ -1,0 +1,70 @@
+// シナリオの命令と、書きやすくするための短い関数。
+import type { Sfx } from './audio';
+
+export type Who = 'cocoa' | 'chino' | 'rize' | 'chiya' | 'sharo' | 'tippy' | 'narr';
+export type Face = 'normal' | 'smile' | 'surprise' | 'trouble' | 'proud';
+export type Emote = 'sweat' | 'bang' | 'question' | 'note' | 'heart' | 'sparkle' | 'dots';
+export type Pos = 'left' | 'center' | 'right';
+
+export interface SayOpt {
+  face?: Face;
+  emote?: Emote;
+  jump?: boolean;
+  shake?: boolean;
+  sfx?: Sfx;
+}
+
+export type Cmd =
+  | ({ t: 'say'; who: Who; text: string } & SayOpt)
+  | { t: 'choice'; options: { label: string; then: Cmd[] }[] }
+  | { t: 'quiz'; options: { label: string; ok?: boolean }[]; hint: Cmd[] }
+  | { t: 'show'; who: Who; pos: Pos; face?: Face; from?: 'left' | 'right' }
+  | { t: 'hide'; who: Who }
+  | { t: 'clearChars' }
+  | { t: 'sfx'; name: Sfx }
+  | { t: 'shake' }
+  | { t: 'prop'; kind: string | null }
+  | { t: 'fade'; dir: 'out' | 'in' }
+  | { t: 'wait'; ms: number }
+  | { t: 'three'; act: string; args?: unknown; nowait?: boolean }
+  | { t: 'mode3d'; on: boolean }
+  | { t: 'seats'; on: boolean }
+  | { t: 'assist'; mode: 'hide' | 'restore' }
+  | { t: 'pick'; prompt: string; target: string[]; hint: Cmd[] }
+  | { t: 'term'; id: string }
+  | { t: 'scene'; id: string; setup?: Cmd[] }
+  | { t: 'card'; main: string; sub?: string }
+  | { t: 'bgm'; name: string };
+
+export interface Chapter {
+  id: string;
+  title: string;
+  script: Cmd[];
+}
+
+export const say = (who: Who, text: string, o: SayOpt = {}): Cmd => ({ t: 'say', who, text, ...o });
+export const n = (text: string, o: SayOpt = {}): Cmd => say('narr', text, o);
+export const cocoa = (text: string, o: SayOpt = {}): Cmd => say('cocoa', text, o);
+export const chino = (text: string, o: SayOpt = {}): Cmd => say('chino', text, o);
+export const rize = (text: string, o: SayOpt = {}): Cmd => say('rize', text, o);
+export const tippy = (text: string, o: SayOpt = {}): Cmd => say('tippy', text, o);
+
+export const show = (who: Who, pos: Pos, face?: Face, from?: 'left' | 'right'): Cmd => ({ t: 'show', who, pos, face, from });
+export const hide = (who: Who): Cmd => ({ t: 'hide', who });
+export const se = (name: Sfx): Cmd => ({ t: 'sfx', name });
+export const wait = (ms: number): Cmd => ({ t: 'wait', ms });
+export const three = (act: string, args?: unknown, nowait = false): Cmd => ({ t: 'three', act, args, nowait });
+/** 自動セーブの区切り。setup は「つづきから」でここから再開するときだけ実行する */
+export const scene = (id: string, setup: Cmd[] = []): Cmd => ({ t: 'scene', id, setup });
+export const term = (id: string): Cmd => ({ t: 'term', id });
+export const choice = (...options: [string, Cmd[]][]): Cmd => ({
+  t: 'choice',
+  options: options.map(([label, then]) => ({ label, then })),
+});
+/** 正解のある選択クイズ。正解の選択肢は先頭に「◎」を付けて書く。 */
+export const quiz = (labels: string[], hint: Cmd[]): Cmd => ({
+  t: 'quiz',
+  options: labels.map((l) => (l.startsWith('◎') ? { label: l.slice(1), ok: true } : { label: l })),
+  hint,
+});
+export const pick = (prompt: string, target: string[], hint: Cmd[]): Cmd => ({ t: 'pick', prompt, target, hint });

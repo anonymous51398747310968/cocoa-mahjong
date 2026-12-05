@@ -1,0 +1,17 @@
+import type { Chapter } from '../script';
+import { chapter1 } from './chapter1';
+import { opening } from './opening';
+
+export const CHAPTERS: Chapter[] = [opening, chapter1];
+
+/** まだ作っていない章。章セレクトに「準備中」として並べる */
+export const COMING: string[] = [
+  '第2章　あがりの形',
+  '第3章　1局の流れ',
+  '第4章　「役」がないとあがれない',
+  '第5章　鳴き',
+  '第6章　テンパイと待ち、フリテン',
+  '第7章　役を増やそう',
+  '第8章　点数の感覚と勝ち負け',
+  '第9章　卒業対局',
+];

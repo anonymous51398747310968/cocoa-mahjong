@@ -1,0 +1,612 @@
+// 3Dの卓。牌を並べる、カメラを動かす、牌を選ばせる、といった演出を受け持つ。
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { sfx } from './audio';
+import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileTexture, type TileObj } from './tiles';
+
+type Ease = (t: number) => number;
+const easeInOut: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
+const easeBounce: Ease = (t) => {
+  const n1 = 7.5625;
+  const d1 = 2.75;
+  if (t < 1 / d1) return n1 * t * t;
+  if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
+  if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
+  return n1 * (t -= 2.625 / d1) * t + 0.984375;
+};
+
+interface Tween {
+  start: number;
+  dur: number;
+  fn: (e: number) => void;
+  ease: Ease;
+  done: () => void;
+}
+
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+
+export class Table {
+  readonly renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 200);
+  private look = V(0, 0, 0);
+  private tweens: Tween[] = [];
+  private tiles: TileObj[] = [];
+  private busy = new WeakSet<TileObj>();
+  private tileLayer = new THREE.Group();
+  private boxGroup = new THREE.Group();
+  private matGroup = new THREE.Group();
+  private extra = new THREE.Group();
+  private lid = new THREE.Group();
+  private assist = true;
+  private shift = 0.13;
+  private bufW = 1920;
+  private bufH = 1080;
+  private raycaster = new THREE.Raycaster();
+  private hovered: TileObj | null = null;
+  active = false;
+  pickable = false;
+  onPick: ((code: string) => void) | null = null;
+
+  constructor(private canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.VSMShadowMap;
+    this.renderer.setClearColor(0x000000, 0);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.3;
+
+    this.scene.add(new THREE.HemisphereLight(0xfffaf0, 0xf3d9b8, 0.62));
+    const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
+    sun.position.set(7, 20, 9);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -19; sc.right = 19; sc.top = 19; sc.bottom = -19; sc.near = 1; sc.far = 60;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 5;
+    sun.shadow.blurSamples = 14;
+    this.scene.add(sun);
+    const lamp = new THREE.PointLight(0xffd9a0, 40, 60, 1.6);
+    lamp.position.set(-6, 16, -4);
+    this.scene.add(lamp);
+
+    this.buildMat();
+    this.buildBox();
+    this.scene.add(this.matGroup, this.boxGroup, this.tileLayer, this.extra);
+    this.boxGroup.visible = false;
+    this.camera.position.set(0, 12, 9);
+    this.camera.lookAt(this.look);
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.pickable) return;
+      const t = this.hit(e);
+      if (t) {
+        e.stopPropagation();
+        this.onPick?.(t.code);
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const t = this.pickable ? this.hit(e) : null;
+      this.hovered = t;
+      canvas.style.cursor = t ? 'pointer' : '';
+    });
+    requestAnimationFrame(this.loop);
+  }
+
+  // ---- 基本 ----
+
+  resize(w: number, h: number): void {
+    this.bufW = Math.max(2, Math.round(w));
+    this.bufH = Math.max(2, Math.round(h));
+    this.renderer.setSize(this.bufW, this.bufH, false);
+    this.camera.aspect = this.bufW / this.bufH;
+    this.applyShift();
+  }
+
+  private applyShift(): void {
+    this.camera.setViewOffset(this.bufW, this.bufH, 0, this.bufH * this.shift, this.bufW, this.bufH);
+    this.camera.updateProjectionMatrix();
+  }
+
+  setAssist(on: boolean): void {
+    this.assist = on;
+    const all: TileObj[] = [...this.tiles];
+    this.boxGroup.traverse((o) => { if (o.userData.tile) all.push(o.userData.tile as TileObj); });
+    this.extra.traverse((o) => { if (o.userData.tile) all.push(o.userData.tile as TileObj); });
+    for (const t of all) t.face.map = tileTexture(t.code, on);
+  }
+
+  private tween(dur: number, fn: (e: number) => void, ease: Ease = easeInOut, delay = 0): Promise<void> {
+    return new Promise((done) => {
+      this.tweens.push({ start: performance.now() + delay * 1000, dur: dur * 1000, fn, ease, done });
+    });
+  }
+
+  /** 進行中の動きをすべて終わりの状態にする */
+  finishAll(): void {
+    const list = this.tweens;
+    this.tweens = [];
+    for (const t of list) {
+      t.fn(1);
+      t.done();
+    }
+  }
+
+  private loop = (now: number): void => {
+    requestAnimationFrame(this.loop);
+    if (!this.active) return;
+    const rest: Tween[] = [];
+    const list = this.tweens;
+    this.tweens = [];
+    for (const t of list) {
+      if (now < t.start) { rest.push(t); continue; }
+      const p = t.dur <= 0 ? 1 : Math.min(1, (now - t.start) / t.dur);
+      t.fn(t.ease(p));
+      if (p >= 1) t.done(); else rest.push(t);
+    }
+    this.tweens = rest.concat(this.tweens);
+
+    const time = now / 1000;
+    for (const t of this.tiles) {
+      const hv = this.pickable && this.hovered === t ? 1 : 0;
+      t.hover += (hv - t.hover) * 0.25;
+      const k = 1 - 0.5 * t.dim;
+      t.body.color.copy(BODY_COLOR).multiplyScalar(k);
+      t.back.color.copy(BACK_COLOR).multiplyScalar(k);
+      t.face.color.setScalar(1 - 0.55 * t.dim);
+      const pulse = 0.6 + 0.4 * Math.sin(time * 6);
+      t.body.emissive.setRGB(0.55 * t.glow * pulse, 0.36 * t.glow * pulse, 0.08 * t.glow * pulse);
+      if (!this.busy.has(t)) {
+        t.group.position.y = t.home.y + t.glow * (0.24 + 0.07 * Math.sin(time * 5)) + t.hover * 0.16;
+      }
+    }
+    this.camera.lookAt(this.look);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  private moveCam(pos: THREE.Vector3, look: THREE.Vector3, dur: number): Promise<void> {
+    const p0 = this.camera.position.clone();
+    const l0 = this.look.clone();
+    return this.tween(dur, (e) => {
+      this.camera.position.lerpVectors(p0, pos, e);
+      this.look.lerpVectors(l0, look, e);
+    });
+  }
+
+  private hit(e: PointerEvent): TileObj | null {
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.tiles.map((t) => t.group), true);
+    for (const h of hits) {
+      let o: THREE.Object3D | null = h.object;
+      while (o && !o.userData.tile) o = o.parent;
+      if (o) return o.userData.tile as TileObj;
+    }
+    return null;
+  }
+
+  /** 牌が画面のどこに見えているか(動作確認用) */
+  screenOf(code: string): { x: number; y: number } | null {
+    this.camera.lookAt(this.look);
+    this.camera.updateMatrixWorld();
+    const t = this.tiles.find((x) => x.code === code);
+    if (!t) return null;
+    const v = t.home.clone().project(this.camera);
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
+
+  /** 木目の模様 */
+  private woodTexture(base: string, line: string, repeat = 3): THREE.CanvasTexture {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    const c = cv.getContext('2d')!;
+    c.fillStyle = base;
+    c.fillRect(0, 0, 512, 512);
+    c.strokeStyle = line;
+    for (let i = 0; i < 46; i++) {
+      const y = (i / 46) * 512 + Math.sin(i * 12.9898) * 6;
+      c.globalAlpha = 0.1 + 0.22 * Math.abs(Math.sin(i * 78.233));
+      c.lineWidth = 1.5 + 3 * Math.abs(Math.sin(i * 3.7));
+      c.beginPath();
+      c.moveTo(0, y);
+      for (let x = 0; x <= 512; x += 32) c.lineTo(x, y + Math.sin(x / 70 + i) * 5);
+      c.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat, repeat);
+    t.anisotropy = 4;
+    return t;
+  }
+
+  /** マットの模様。細かい毛羽立ちと、ふちの縫い目 */
+  private matTexture(): THREE.CanvasTexture {
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 1024;
+    const c = cv.getContext('2d')!;
+    const g = c.createRadialGradient(512, 512, 100, 512, 512, 760);
+    g.addColorStop(0, '#a2dcb4');
+    g.addColorStop(1, '#7fc497');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1024, 1024);
+    let seed = 7;
+    const rnd = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(40,110,70,0.06)';
+      c.fillRect(rnd() * 1024, rnd() * 1024, 2 + rnd() * 3, 2 + rnd() * 3);
+    }
+    c.strokeStyle = 'rgba(255,255,255,0.5)';
+    c.lineWidth = 4;
+    c.setLineDash([10, 9]);
+    c.strokeRect(22, 22, 980, 980);
+    c.setLineDash([]);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  /** カメラを好きな位置に置く(動作確認用) */
+  debugView(pos: [number, number, number], look: [number, number, number]): void {
+    this.finishAll();
+    this.camera.position.set(...pos);
+    this.look.set(...look);
+  }
+
+  // ---- 舞台づくり ----
+
+  private buildMat(): void {
+    const wood = new THREE.MeshPhysicalMaterial({ map: this.woodTexture('#f1cfa6', '#c98f5c', 4), roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(20.4, 20.4, 1.2, 72), wood);
+    top.position.y = -0.75;
+    top.receiveShadow = true;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(20.4, 0.55, 16, 72), new THREE.MeshPhysicalMaterial({ color: '#d39c69', roughness: 0.45, clearcoat: 0.5 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.2;
+    const mat = new THREE.Mesh(new RoundedBoxGeometry(26.6, 0.3, 26.6, 4, 0.15), new THREE.MeshStandardMaterial({ map: this.matTexture(), roughness: 0.98 }));
+    mat.position.y = -0.15;
+    mat.receiveShadow = true;
+    const edge = new THREE.Mesh(new RoundedBoxGeometry(27.6, 0.24, 27.6, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#fff3dc', roughness: 0.9 }));
+    edge.position.y = -0.2;
+    edge.receiveShadow = true;
+    this.matGroup.add(top, rim, edge, mat);
+  }
+
+  private buildBox(): void {
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(70, 1, 40), new THREE.MeshPhysicalMaterial({ map: this.woodTexture('#e6bd90', '#b98258', 5), roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.35 }));
+    counter.position.y = -0.5;
+    counter.receiveShadow = true;
+    const wood = new THREE.MeshPhysicalMaterial({ map: this.woodTexture('#c08a5e', '#8a5a3c', 1), roughness: 0.5, clearcoat: 0.3 });
+    const inner = new THREE.MeshStandardMaterial({ color: '#7d4f8a', roughness: 0.95 });
+    const W = 10.6;
+    const D = 6.9;
+    const Hh = 1.15;
+    const th = 0.4;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(W + th * 2, 0.2, D + th * 2), inner);
+    floor.position.y = 0.1;
+    floor.receiveShadow = true;
+    const mk = (w: number, d: number, x: number, z: number): THREE.Mesh => {
+      const m = new THREE.Mesh(new RoundedBoxGeometry(w, Hh, d, 3, 0.12), wood);
+      m.position.set(x, Hh / 2, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
+    const walls = [
+      mk(W + th * 2, th, 0, -(D + th) / 2),
+      mk(W + th * 2, th, 0, (D + th) / 2),
+      mk(th, D, -(W + th) / 2, 0),
+      mk(th, D, (W + th) / 2, 0),
+    ];
+    // ふた。奥の辺を軸に開く
+    this.lid.position.set(0, Hh, -(D + th * 2) / 2);
+    const lidMesh = new THREE.Mesh(new RoundedBoxGeometry(W + th * 2 + 0.2, 0.4, D + th * 2 + 0.2, 3, 0.14), wood);
+    lidMesh.position.set(0, 0.2, (D + th * 2) / 2);
+    lidMesh.castShadow = true;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshStandardMaterial({ color: '#f1cfa6' }));
+    knob.position.set(0, 0.5, D + th * 2 - 0.5);
+    this.lid.add(lidMesh, knob);
+
+    const rows: string[][] = [
+      ALL_CODES.slice(0, 9),
+      ALL_CODES.slice(9, 18),
+      ALL_CODES.slice(18, 27),
+      [...ALL_CODES.slice(27, 34), 'p1', 's1'],
+    ];
+    const gx = 1.08;
+    const gz = 1.5;
+    rows.forEach((row, ri) => row.forEach((code, ci) => {
+      const t = makeTile(code, this.assist);
+      t.group.rotation.x = -Math.PI / 2;
+      t.group.position.set(-4 * gx + ci * gx, 0.2 + TD / 2, -1.5 * gz + ri * gz);
+      t.home.copy(t.group.position);
+      this.boxGroup.add(t.group);
+    }));
+    this.boxGroup.add(counter, floor, ...walls, this.lid);
+  }
+
+  private clearTiles(): void {
+    for (const t of this.tiles) this.tileLayer.remove(t.group);
+    this.tiles = [];
+    this.hovered = null;
+    this.extra.clear();
+  }
+
+  // ---- 演出の入口 ----
+
+  async act(name: string, args: any = {}): Promise<void> {
+    switch (name) {
+      case 'box': return this.actBox();
+      case 'boxOpen': return this.actBoxOpen();
+      case 'boxPick': return this.actBoxPick();
+      case 'mat': return this.actMat();
+      case 'lay': return this.actLay(args.rows as string[][]);
+      case 'focus': return this.actFocus(args);
+      case 'hl': return this.actHl((args.codes as string[]) ?? []);
+      case 'clear': return this.actClear();
+      case 'tableau': return this.actTableau();
+      default:
+        console.warn('unknown 3d act', name);
+    }
+  }
+
+  private actBox(): Promise<void> {
+    this.finishAll();
+    this.clearTiles();
+    this.matGroup.visible = false;
+    this.boxGroup.visible = true;
+    this.lid.rotation.x = 0;
+    this.boxGroup.traverse((o) => {
+      const t = o.userData.tile as TileObj | undefined;
+      if (t) {
+        t.group.position.copy(t.home);
+        t.group.rotation.set(-Math.PI / 2, 0, 0);
+        t.group.scale.setScalar(1);
+      }
+    });
+    this.shift = 0.13;
+    this.applyShift();
+    this.camera.position.set(0, 7.5, 14);
+    this.look.set(0, 0.6, 0);
+    return Promise.resolve();
+  }
+
+  private async actBoxOpen(): Promise<void> {
+    sfx('open');
+    const cam = this.moveCam(V(0, 13.5, 7.2), V(0, 0.4, 0.2), 1.6);
+    await this.tween(1.0, (e) => { this.lid.rotation.x = -2.0 * e; }, easeOut);
+    await cam;
+  }
+
+  private async actBoxPick(): Promise<void> {
+    let target: TileObj | null = null;
+    this.boxGroup.traverse((o) => {
+      const t = o.userData.tile as TileObj | undefined;
+      if (t && t.code === 'z7') target = t;
+    });
+    if (!target) return;
+    const t = target as TileObj;
+    const g = t.group;
+    const p0 = g.position.clone();
+    const p1 = V(0, 5.2, 2.4);
+    sfx('tile');
+    await this.tween(1.1, (e) => {
+      g.position.lerpVectors(p0, p1, e);
+      g.rotation.x = -Math.PI / 2 + (Math.PI / 2 - 1.05) * e;
+      g.scale.setScalar(1 + 1.1 * e);
+    }, easeOut);
+    sfx('sparkle');
+    // ゆっくり左右に振って全体を見せる
+    await this.tween(2.2, (e) => { g.rotation.y = Math.sin(e * Math.PI * 2) * 0.55; }, (x) => x);
+  }
+
+  private actMat(): Promise<void> {
+    this.finishAll();
+    this.clearTiles();
+    this.boxGroup.visible = false;
+    this.matGroup.visible = true;
+    this.shift = 0.13;
+    this.applyShift();
+    this.camera.position.set(0, 13, 10);
+    this.look.set(0, 0, 0);
+    return Promise.resolve();
+  }
+
+  private frame(list: TileObj[], dur = 0.8): Promise<void> {
+    if (!list.length) return Promise.resolve();
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const t of list) {
+      minX = Math.min(minX, t.home.x); maxX = Math.max(maxX, t.home.x);
+      minZ = Math.min(minZ, t.home.z); maxZ = Math.max(maxZ, t.home.z);
+    }
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const w = maxX - minX + TW + 1.6;
+    const d = maxZ - minZ + TH + 1.2;
+    const vf = THREE.MathUtils.degToRad(this.camera.fov);
+    const hf = 2 * Math.atan(Math.tan(vf / 2) * this.camera.aspect);
+    const elev = 1.0;
+    const distW = (w / 2 / Math.tan(hf / 2)) * 1.16;
+    const distD = ((d * Math.sin(elev)) / 2 / Math.tan(vf / 2)) / 0.56;
+    const dist = Math.max(distW, distD, 6.5);
+    return this.moveCam(V(cx, Math.sin(elev) * dist, cz + Math.cos(elev) * dist), V(cx, 0, cz), dur);
+  }
+
+  private async actLay(rows: string[][]): Promise<void> {
+    this.finishAll();
+    this.clearTiles();
+    const gx = TW + 0.1;
+    const gz = TH + 0.3;
+    const totalZ = (rows.length - 1) * gz;
+    let i = 0;
+    const waits: Promise<void>[] = [];
+    rows.forEach((row, ri) => {
+      const totalX = (row.length - 1) * gx;
+      row.forEach((code, ci) => {
+        const t = makeTile(code, this.assist);
+        t.home.set(-totalX / 2 + ci * gx, TD / 2, -totalZ / 2 + ri * gz);
+        t.group.rotation.x = -Math.PI / 2;
+        t.group.userData.row = ri;
+        t.group.position.set(t.home.x, t.home.y + 5, t.home.z);
+        t.group.visible = false;
+        this.tileLayer.add(t.group);
+        this.tiles.push(t);
+        this.busy.add(t);
+        const delay = i * 0.03;
+        waits.push(this.tween(0.5, (e) => {
+          t.group.visible = true;
+          t.group.position.y = t.home.y + 5 * (1 - e);
+          if (e >= 1) this.busy.delete(t);
+        }, easeBounce, delay));
+        i++;
+      });
+    });
+    sfx('tiles');
+    const cam = this.frame(this.tiles, 0.9);
+    await Promise.all(waits);
+    await cam;
+  }
+
+  private actFocus(args: { row?: number; rows?: number[]; codes?: string[] }): Promise<void> {
+    let sel: TileObj[];
+    if (args.codes) sel = this.tiles.filter((t) => args.codes!.includes(t.code));
+    else if (args.rows) sel = this.tiles.filter((t) => args.rows!.includes(t.group.userData.row as number));
+    else if (typeof args.row === 'number') sel = this.tiles.filter((t) => t.group.userData.row === args.row);
+    else sel = this.tiles;
+    const set = new Set(sel);
+    for (const t of this.tiles) {
+      const to = set.has(t) ? 0 : 1;
+      const from = t.dim;
+      void this.tween(0.4, (e) => { t.dim = from + (to - from) * e; });
+    }
+    return this.frame(sel, 0.8);
+  }
+
+  private actHl(codes: string[]): Promise<void> {
+    for (const t of this.tiles) {
+      const to = codes.includes(t.code) ? 1 : 0;
+      const from = t.glow;
+      if (to !== from) void this.tween(0.25, (e) => { t.glow = from + (to - from) * e; });
+    }
+    if (codes.length) sfx('pop');
+    return this.tween(0.3, () => undefined);
+  }
+
+  private async actClear(): Promise<void> {
+    const list = this.tiles;
+    sfx('whoosh');
+    await Promise.all(list.map((t, i) => {
+      this.busy.add(t);
+      const s0 = t.group.scale.x;
+      return this.tween(0.3, (e) => {
+        t.group.scale.setScalar(s0 * (1 - e) + 0.001);
+        t.group.position.y = t.home.y + e * 1.5;
+      }, easeInOut, i * 0.008);
+    }));
+    this.clearTiles();
+  }
+
+  /** 卓のお披露目。山と手牌を並べ、自分の席からの視点に落ち着く */
+  private async actTableau(): Promise<void> {
+    this.finishAll();
+    this.clearTiles();
+    this.boxGroup.visible = false;
+    this.matGroup.visible = true;
+    this.shift = 0.2;
+    this.applyShift();
+    this.camera.position.set(0, 44, 0.5);
+    this.look.set(0, 0, 0);
+
+    // 真ん中の表示
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    const c = cv.getContext('2d')!;
+    c.fillStyle = '#7a5640';
+    c.fillRect(0, 0, 512, 512);
+    c.fillStyle = '#fff3dc';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '800 96px "M PLUS 1p", sans-serif';
+    c.fillText('東1局', 256, 256);
+    c.font = '800 54px "M PLUS 1p", sans-serif';
+    for (let i = 0; i < 4; i++) {
+      c.save();
+      c.translate(256, 256);
+      c.rotate((-i * Math.PI) / 2);
+      c.fillStyle = i === 0 ? '#ffe08a' : '#fff3dc';
+      c.fillText('25000', 0, 190);
+      c.restore();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const panel = new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.5, 5.2, 4, 0.2), new THREE.MeshStandardMaterial({ color: '#7a5640', roughness: 0.6 }));
+    panel.position.y = 0.25;
+    panel.castShadow = true;
+    const panelTop = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 4.7), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    panelTop.rotation.x = -Math.PI / 2;
+    panelTop.position.y = 0.51;
+    this.extra.add(panel, panelTop);
+
+    const waits: Promise<void>[] = [];
+    let i = 0;
+    const drop = (t: TileObj, delay: number): void => {
+      const y1 = t.home.y;
+      t.group.position.set(t.home.x, y1 + 6, t.home.z);
+      t.group.visible = false;
+      this.busy.add(t);
+      waits.push(this.tween(0.45, (e) => {
+        t.group.visible = true;
+        t.group.position.y = y1 + 6 * (1 - e);
+        if (e >= 1) this.busy.delete(t);
+      }, easeBounce, delay));
+    };
+    // 山(17列×2段を4辺)。牌は裏向き
+    const d = 9.7; // 17枚ぶんの幅の半分(約8.7)＋牌の奥行きの半分より外に置き、角で重ならないようにする
+    const codes = [...ALL_CODES, ...ALL_CODES, ...ALL_CODES, ...ALL_CODES];
+    let ci = 0;
+    for (let side = 0; side < 4; side++) {
+      const yaw = (side * Math.PI) / 2;
+      for (let k = 0; k < 17; k++) {
+        for (let layer = 0; layer < 2; layer++) {
+          const t = makeTile(codes[ci++ % codes.length], this.assist);
+          const lx = (k - 8) * (TW + 0.02);
+          const p = V(lx, TD / 2 + layer * TD, d).applyAxisAngle(V(0, 1, 0), yaw);
+          t.home.copy(p);
+          t.group.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2, yaw, 0, 'YXZ'));
+          this.extra.add(t.group);
+          drop(t, i * 0.006);
+          i++;
+        }
+      }
+    }
+    // 手牌。自分の分だけ表が見える
+    const hand = ['m2', 'm3', 'm4', 'm7', 'p3', 'p4', 'p5', 'p9', 's6', 's7', 'z1', 'z5', 'z5'];
+    const hs = 1.22;
+    for (let side = 0; side < 4; side++) {
+      const yaw = (side * Math.PI) / 2;
+      for (let k = 0; k < 13; k++) {
+        const t = makeTile(side === 0 ? hand[k] : 'z5', this.assist);
+        const lx = (k - 6) * (TW + 0.03) * hs;
+        const p = V(lx, (TH / 2) * hs, 12.25).applyAxisAngle(V(0, 1, 0), yaw);
+        t.home.copy(p);
+        t.group.scale.setScalar(hs);
+        t.group.quaternion.setFromEuler(new THREE.Euler(side === 0 ? -0.32 : 0, yaw, 0, 'YXZ'));
+        if (side !== 0) t.face.visible = false;
+        this.extra.add(t.group);
+        drop(t, 0.9 + (side * 13 + k) * 0.012);
+      }
+    }
+    sfx('tiles');
+    setTimeout(() => sfx('tiles'), 500);
+    setTimeout(() => sfx('tiles'), 1000);
+    await Promise.all(waits);
+    await this.moveCam(V(0, 27, 35.5), V(0, 0, 0.6), 2.0);
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "cocoa-mahjong",
+  "version": "0.3.0",
+  "description": "ココア先生のまーじゃん教室 (自分専用・非配布)",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:text": "esbuild scripts/check.ts --bundle --platform=node --format=cjs --outfile=.tmp/check.cjs --log-level=warning && node .tmp/check.cjs",
+    "verify": "npm run typecheck && npm run check:text && npm run build",
+    "play:full": "node scripts/shot.mjs dist/index.html x ./flow-full.mjs",
+    "play:panels": "node scripts/shot.mjs dist/index.html x ./flow-panels.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/m-plus-1p": "^5.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
