@@ -1,13 +1,14 @@
 // 対局画面の試作。局の途中(東1局、7巡目)の場面から始め、自分のツモと打牌、リーチ、ポン、ツモ・ロンの宣言が動く。
 // 相手は「引いた牌をそのまま捨てる」だけで、鳴きもあがりもしない。見た目と操作感を確かめるためのもの。
 // チー、カン、点数の計算は、まだ無い。
-import { Game, Shoupai, Util, rule } from '@kobalab/majiang-core';
+import { Game, Shoupai, Util } from '@kobalab/majiang-core';
 import { sfx } from '../audio';
 import { persist, save } from '../state';
 import type { Table } from '../table';
 import { tileNum } from '../tiles';
 import { MatchHud, type ActButton, type SeatInfo } from './hud';
 import { MatchView, type HandSlot, type SeatState } from './view';
+import { matchRule } from './rules';
 
 const wait = (sec: number): Promise<void> => new Promise((r) => setTimeout(r, sec * 1000));
 
@@ -47,7 +48,7 @@ const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', '
 /** 自分から見た、牌を出した人の向き(ライブラリの書き方)。1:下家 2:対面 3:上家 */
 const DIR = ['', '+', '=', '-'];
 
-const RULE = rule();
+const RULE = matchRule();
 
 type Choice = 'pon' | 'ron' | 'pass';
 
