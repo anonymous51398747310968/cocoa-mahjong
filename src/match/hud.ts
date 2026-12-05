@@ -50,12 +50,18 @@ export class MatchHud {
     this.root.innerHTML = `
       <div class="mt-dora"><div class="lbl">ドラ表示</div><div class="tiles" id="mtDora"></div></div>
       ${frames.join('')}
+      <div class="mt-info" id="mtInfo"></div>
+      <div class="mt-tags" id="mtTags"></div>
       <div class="mt-side">
         <button id="mtAssist"><svg viewBox="0 0 32 32"><circle cx="11" cy="11" r="6"/><path d="M9 11h4M11 9v4M18 22h9M18 27h6"/></svg><span>補助</span></button>
         <button id="mtMenu"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/></svg><span>メニュー</span></button>
+        <button id="mtAsk" class="ask" hidden><svg viewBox="0 0 32 32"><path d="M6 7h20a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H15l-6 5v-5H6a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3z"/><path d="M13.5 12.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5M16 19.5v.1"/></svg><span>ココアに<br>聞く</span></button>
       </div>
+      <div class="mt-pop" id="mtPop"></div>
+      <div class="mt-advice" id="mtAdvice"></div>
       <div class="mt-keys" id="mtKeys"></div>
       <div class="mt-acts" id="mtActs"></div>
+      <div class="mt-tip" id="mtTip"></div>
       ${note ? `<div class="mt-note">${note}</div>` : ''}
       <div class="mt-flash" id="mtFlash"></div>
       <div class="mt-end" id="mtEnd"></div>`;
@@ -159,6 +165,67 @@ export class MatchHud {
     el.classList.remove('on');
     void el.offsetWidth;
     el.classList.add('on');
+  }
+
+  // ---- 補助 ----
+
+  /** 右上の、補助の情報の枠。html が空なら隠す */
+  setInfo(html: string): void {
+    const el = $(this.root, '#mtInfo');
+    if (el.dataset.html === html) return;
+    el.dataset.html = html;
+    el.innerHTML = html;
+    el.classList.toggle('on', !!html);
+  }
+
+  /** 手牌の上の小さな札(「テンパイ」「おすすめ」)。x は牌の中心(画面の座標) */
+  setTags(tags: { x: number; text: string; kind: string }[]): void {
+    $(this.root, '#mtTags').innerHTML = tags.map((t) => `<span class="${t.kind}" style="left:${t.x}px">${t.text}</span>`).join('');
+  }
+
+  /** マウスを乗せた手牌の上に出す吹き出し。html が null なら隠す */
+  showTip(x: number, html: string | null): void {
+    const el = $(this.root, '#mtTip');
+    if (!html) {
+      el.classList.remove('on');
+      return;
+    }
+    el.innerHTML = html;
+    el.style.left = `${Math.min(1700, Math.max(220, x))}px`;
+    el.style.setProperty('--tail', `${x - Math.min(1700, Math.max(220, x))}px`);
+    el.classList.add('on');
+  }
+
+  /** 「ココアに聞く」の答え。html が null なら隠す */
+  showAdvice(html: string | null): void {
+    const el = $(this.root, '#mtAdvice');
+    if (!html) {
+      el.classList.remove('on');
+      return;
+    }
+    el.innerHTML = html;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+  }
+
+  setAskVisible(on: boolean): void {
+    $(this.root, '#mtAsk').hidden = !on;
+  }
+
+  /** 補助ボタンの小窓。html が null なら閉じる */
+  showPop(html: string | null): HTMLElement {
+    const el = $(this.root, '#mtPop');
+    if (html === null) el.classList.remove('on');
+    else {
+      el.innerHTML = html;
+      el.classList.add('on');
+    }
+    return el;
+  }
+
+  get popOpen(): boolean {
+    return $(this.root, '#mtPop').classList.contains('on');
   }
 
   /** 牌の補助表示がオンか(ボタンや結果の牌の絵に使う) */

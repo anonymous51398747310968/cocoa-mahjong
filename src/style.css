@@ -391,13 +391,72 @@ ruby rt.v { opacity: 1; }
 .mt-side button:active { transform: translateY(4px); }
 .mt-side svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
+/* 補助: 「ココアに聞く」と、補助ボタンの小窓 */
+.mt-side { top: 500px; }
+.mt-side button.ask { background: linear-gradient(#fff3f6, #ffd2de); box-shadow: 0 0 0 3px #e48aa5, 0 6px 0 rgba(160,70,100,.22); color: #c2416a; font-size: 16px; line-height: 1.15; }
+.mt-side button.ask svg { width: 28px; height: 28px; }
+.mt-side button[hidden] { display: none; }
+.mt-pop { position: absolute; left: 166px; top: 470px; width: 640px; padding: 22px 26px 18px; border-radius: 26px; background: var(--cream); border: 4px solid #fff;
+  box-shadow: 0 0 0 3px var(--line), 0 10px 24px rgba(70,45,20,.3); display: none; flex-direction: column; gap: 14px; }
+.mt-pop.on { display: flex; animation: popIn .2s ease-out both; }
+.mt-pop .pr { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.mt-pop .pl { font-size: 24px; font-weight: 800; color: var(--brown); }
+.mt-pop .seg button { height: 54px; padding: 0 20px; font-size: 22px; border-radius: 28px; }
+.mt-pop .note { margin: 0; font-size: 18px; line-height: 1.5; color: var(--brown2); }
+@keyframes popIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+/* 補助: 右上の情報の枠 */
+.mt-info { position: absolute; right: 22px; top: 20px; width: 396px; max-height: 340px; overflow: hidden; padding: 12px 16px; border-radius: 24px; background: rgba(255,248,234,.94); border: 4px solid #fff;
+  box-shadow: 0 0 0 3px var(--line), 0 6px 0 rgba(107,74,52,.18); display: none; flex-direction: column; gap: 9px; pointer-events: none; }
+.mt-info .sec.line { display: flex; align-items: flex-start; gap: 10px; }
+.mt-info .sec.line .hd { flex: none; margin: 4px 0 0; }
+.mt-info.on { display: flex; }
+.mt-info .hd, .mt-tip .hd { font-size: 19px; font-weight: 800; color: var(--brown2); margin-bottom: 6px; }
+.mt-info .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.mt-info .chip { padding: 1px 11px; border-radius: 18px; background: #fff; border: 2px solid #eccfa6; font-size: 18px; font-weight: 800; color: var(--brown); }
+.mt-info .chip.done { background: #e3f6e9; border-color: #8fd0a6; color: #2f7a4b; }
+.mt-info .hint { margin: 0; font-size: 18px; line-height: 1.45; color: var(--brown2); }
+.mt-info .warn { padding: 8px 12px 8px 42px; border-radius: 14px; background: #ffe6ec; border: 2px solid #f3a8bd; color: #b23a60; font-size: 17px; font-weight: 700; line-height: 1.45; position: relative; }
+.mt-info .warn b { display: block; font-size: 20px; font-weight: 800; }
+.mt-info .warn::before { content: "!"; position: absolute; left: 10px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: #e2668a; color: #fff; font-size: 17px; line-height: 24px; text-align: center; }
+.waits { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.waits .w { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.waits .mt-tile { width: 36px; height: 48px; border-radius: 7px; box-shadow: 0 3px 0 #f0a877, 0 4px 0 #d98d5c; }
+.waits b { font-size: 14px; font-weight: 800; color: var(--brown); white-space: nowrap; }
+.waits .w.out { opacity: .45; }
+
+/* 補助: 手牌の上の札と、乗せた牌の吹き出し */
+.mt-tags { position: absolute; inset: 0; pointer-events: none; }
+.mt-tags span { position: absolute; top: 876px; transform: translateX(-50%); padding: 0 10px; height: 28px; line-height: 24px; border-radius: 14px; border: 2px solid #fff; font-size: 16px; font-weight: 800; color: #fff; white-space: nowrap; }
+.mt-tags .tenpai { background: #f08aa7; box-shadow: 0 2px 0 rgba(160,60,90,.3); }
+.mt-tags .best { background: #f0a43c; box-shadow: 0 0 0 3px rgba(255,214,120,.8), 0 2px 0 rgba(150,90,20,.3); animation: bestIn .35s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes bestIn { from { transform: translateX(-50%) scale(0); } to { transform: translateX(-50%) scale(1); } }
+.mt-tip { position: absolute; bottom: 212px; padding: 12px 16px; border-radius: 18px; background: rgba(255,250,240,.97); border: 3px solid #fff; box-shadow: 0 0 0 3px #f08aa7, 0 6px 14px rgba(70,45,20,.25);
+  transform: translateX(-50%); pointer-events: none; display: none; max-width: 520px; }
+.mt-tip.on { display: block; }
+.mt-tip::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -15px; margin-left: -10px; border: 10px solid transparent; border-top: 12px solid #f08aa7; }
+.mt-tip p { margin: 8px 0 0; font-size: 17px; font-weight: 800; }
+.mt-tip .warn { color: #b23a60; }
+.mt-tip .note { color: var(--brown2); }
+
+/* 補助: ココアの答え */
+.mt-advice { position: absolute; left: 166px; top: 668px; display: none; align-items: flex-start; gap: 10px; pointer-events: none; }
+.mt-advice.on { display: flex; animation: popIn .25s ease-out both; }
+.mt-advice .who { position: relative; flex: none; }
+.mt-advice .who .icon { width: 84px; height: 84px; border-width: 5px; }
+.mt-advice .watch { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); padding: 0 10px; border-radius: 12px; background: #8a6a55; border: 2px solid #fff; color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.mt-advice .say { position: relative; max-width: 600px; padding: 12px 20px 14px; border-radius: 22px; background: #fffdf8; border: 3px solid #fff; box-shadow: 0 0 0 3px #f08aa7, 0 6px 14px rgba(70,45,20,.25); }
+.mt-advice .say::before { content: ""; position: absolute; left: -18px; top: 26px; border: 9px solid transparent; border-right: 12px solid #f08aa7; }
+.mt-advice .nm { font-size: 18px; font-weight: 800; color: #c2416a; }
+.mt-advice p { margin: 2px 0 0; font-size: 22px; line-height: 1.5; color: var(--ink); font-weight: 700; }
+
 /* 手牌の下のキーの案内 */
 .mt-keys { position: absolute; left: 0; top: 1048px; width: 100%; height: 28px; pointer-events: none; }
 .mt-keys span { position: absolute; transform: translateX(-50%); min-width: 30px; height: 26px; padding: 0 7px; border-radius: 8px; background: rgba(255,250,240,.78); color: var(--brown2); font-size: 18px; line-height: 26px; font-weight: 800; text-align: center; }
 .mt-keys span.space { background: rgba(255,236,200,.9); }
 
 /* できる操作のボタン */
-.mt-acts { position: absolute; right: 340px; bottom: 176px; display: flex; gap: 18px; }
+.mt-acts { position: absolute; right: 340px; bottom: 206px; display: flex; gap: 18px; }
 .mt-act { position: relative; overflow: hidden; height: 88px; min-width: 210px; padding: 0 40px; border-radius: 46px; border: 5px solid #fff; color: #fff; font-size: 42px; font-weight: 800; letter-spacing: .06em; transition: transform .1s; animation: actIn .32s cubic-bezier(.3,1.6,.5,1) both; }
 .mt-act:not(.pass)::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.75), transparent); animation: shine 2.4s .4s infinite; }
 .mt-act:not(.pass)::before { content: "✦"; position: absolute; left: 14px; top: 6px; font-size: 18px; color: rgba(255,255,255,.9); text-shadow: none; }

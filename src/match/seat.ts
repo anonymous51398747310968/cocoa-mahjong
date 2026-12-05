@@ -9,6 +9,7 @@
 //   (ドラが増えた知らせ kaigang には callback が無い)。
 // ・出せない返事は、進行役が黙ってツモ切りなどに替える。なので返事は、ここで数えた文字列をそのまま使う。
 import { Player, type Msg, type Reply } from '@kobalab/majiang-core';
+import type { AssistCtx } from './assist';
 
 /** 自分の番にできること。文字列は、そのまま返事に使う形 */
 export interface TurnOptions {
@@ -91,6 +92,18 @@ export class HumanSeat extends Player {
 
   get playerId(): number {
     return this._id;
+  }
+
+  /** 補助を数えるための、いまの席の様子。ui の中で呼ぶ(盤面はその知らせまで進んでいる) */
+  assistCtx(): AssistCtx {
+    return {
+      rule: this._rule,
+      board: this._model,
+      seat: this._menfeng,
+      shoupai: this.shoupai,
+      he: this.he,
+      nengRong: this._neng_rong,
+    };
   }
 
   action(msg: Msg, callback?: (reply?: Reply) => void): void {

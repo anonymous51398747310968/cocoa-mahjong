@@ -10,10 +10,11 @@
 import { Game, type HuleMsg, type Msg, type Paipu, type Reply } from '@kobalab/majiang-core';
 import { sfx } from '../audio';
 import { CHARS } from '../chars';
-import { persist, save } from '../state';
+import { persist, save, type AssistLevel } from '../state';
 import type { Face } from '../script';
 import type { Table } from '../table';
 import { tileNum } from '../tiles';
+import { AssistUi } from './assist-ui';
 import { CpuPlayer, type CpuLevel, type CpuStyle } from './cpu';
 import { MatchHud, tileImg, type ActButton, type SeatInfo } from './hud';
 import { matchRule, type MatchLength } from './rules';
@@ -120,10 +121,23 @@ export class MatchGame {
   private endScores: number[] | null = null;
   /** 自分の番の入力待ち */
   private turnWait: { opts: TurnOptions; riichi: boolean; resolve: (r: Reply) => void } | null = null;
+  private assist: AssistUi;
 
   constructor(private table: Table, private root: HTMLElement) {
     this.view = new MatchView(table);
     this.hud = new MatchHud(root);
+    this.assist = new AssistUi({
+      hud: this.hud,
+      view: this.view,
+      faces: () => this.table.assistOn,
+      ctx: () => (this.active && this.human && this.seats.length ? this.human.assistCtx() : null),
+      dapaiOf: (s) => this.dapaiOf(s),
+      namesByL: () => [0, 1, 2, 3].map((l) => this.names[this.vs(l)]),
+      cocoaSeat: () => {
+        const v = this.whoById.indexOf('cocoa');
+        return v > 0 ? v : null;
+      },
+    });
     this.view.onAssistChanged = () => {
       this.hud.assist = this.table.assistOn;
       this.hud.setDora(this.dora, this.table.assistOn);
@@ -131,11 +145,18 @@ export class MatchGame {
     root.addEventListener('pointermove', (e) => {
       if (!this.active) return;
       const p = this.stagePoint(e);
+      const before = this.view.hoveredSlot;
       this.view.hover(this.view.handAt(p.x, p.y));
       root.style.cursor = this.view.hoveredSlot ? 'pointer' : '';
+      if (this.view.hoveredSlot !== before) this.assist.hover(this.view.hoveredSlot);
     });
     root.addEventListener('pointerdown', (e) => {
       if (!this.active || e.button !== 0) return;
+      // 補助の小窓が開いていれば、外を押したら閉じるだけにする
+      if (this.hud.popOpen) {
+        if (!(e.target as HTMLElement).closest('#mtPop, #mtAssist')) this.hud.showPop(null);
+        return;
+      }
       const p = this.stagePoint(e);
       const s = this.view.handAt(p.x, p.y);
       if (s) this.clickSlot(s);
@@ -187,11 +208,10 @@ export class MatchGame {
     if (run !== this.run) return;
     this.hud.assist = this.table.assistOn;
     this.hud.on('mtMenu', () => this.onMenu?.());
-    this.hud.on('mtAssist', () => {
-      save.settings.tileAssist = !save.settings.tileAssist;
-      persist();
-      this.table.setAssist(save.settings.tileAssist);
+    this.hud.on('mtAssist', () => this.togglePop());
+    this.hud.on('mtAsk', () => {
       sfx('select');
+      void this.assist.ask();
     });
     this.root.dataset.view = save.settings.tableView;
     this.view.open();
@@ -213,6 +233,7 @@ export class MatchGame {
 
   private teardown(): void {
     this.run++;
+    this.seats = [];
     this.human?.stop();
     this.human = null;
     this.game = null;
@@ -226,7 +247,43 @@ export class MatchGame {
   /** 設定(点数の向き、卓の見え方)が変わったとき */
   applyPrefs(): void {
     this.root.dataset.view = save.settings.tableView;
-    if (this.active) this.view.applyPrefs();
+    if (this.active) {
+      this.view.applyPrefs();
+      this.assist.refresh();
+    }
+  }
+
+  /** 補助ボタンの小窓(牌の補助表示と、対局の補助の段階を切り替える) */
+  private togglePop(): void {
+    sfx('select');
+    if (this.hud.popOpen) {
+      this.hud.showPop(null);
+      return;
+    }
+    this.hud.showAdvice(null);
+    const s = save.settings;
+    const seg = (id: string, opts: [string, string][], cur: string): string =>
+      `<div class="seg" data-k="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
+    const el = this.hud.showPop(`
+      <div class="pr"><div class="pl">牌の数字と読み方</div>${seg('tile', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
+      <div class="pr"><div class="pl">対局の補助</div>${seg('lv', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], s.assistLevel)}</div>
+      <p class="note">フル: テンパイの印、待ちと残り枚数、ねらえる役、注意<br>ひかえめ: 注意だけ(どちらも「ココアに聞く」を使えます)</p>`);
+    el.querySelectorAll<HTMLElement>('[data-k]').forEach((g) => g.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      g.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+      if (g.dataset.k === 'tile') {
+        s.tileAssist = b.dataset.v === '1';
+        this.table.setAssist(s.tileAssist);
+      } else {
+        s.assistLevel = b.dataset.v as AssistLevel;
+        this.assist.refresh();
+        this.assist.hover(this.view.hoveredSlot);
+      }
+      persist();
+      sfx('select');
+    }));
   }
 
   /** 真ん中の表示を描き直す(字が届いたとき) */
@@ -324,8 +381,10 @@ export class MatchGame {
     this.hud.setDora(this.dora, this.table.assistOn);
     this.hud.setActs([], () => undefined);
     this.hud.setKeys([], null);
+    this.assist.clear();
     this.view.setHand(this.concealed(null), null, false);
     this.refreshPanel(-1);
+    this.assist.refresh();
     const honba = b.changbang ? ` ${b.changbang}本場` : '';
     this.hud.flash(this.roundName() + honba, h.seat === 0 ? '#e2668a' : '#ee9d4c');
     sfx('pop');
@@ -375,7 +434,10 @@ export class MatchGame {
       await this.pause(900);
     }
     this.refreshPanel(v);
-    return call ? this.offerCall(call) : undefined;
+    const r = call ? await this.offerCall(call) : undefined;
+    // 見送ったあとの様子(フリテンなど)を出す。ロンしたときは局が終わるので出さない
+    if (!r?.hule) this.assist.refresh();
+    return r;
   }
 
   private async onFulou(f: { l: number; m: string }, turn?: TurnOptions): Promise<Reply | undefined> {
@@ -429,7 +491,9 @@ export class MatchGame {
     }
     await this.pause(600);
     if (!chankan) return undefined;
-    return this.offerCall({ ron: true, chi: [], pon: [], kan: [] });
+    const r = await this.offerCall({ ron: true, chi: [], pon: [], kan: [] });
+    if (!r?.hule) this.assist.refresh();
+    return r;
   }
 
   private onKaigang(baopai: string): void {
@@ -467,6 +531,7 @@ export class MatchGame {
       this.view.handEnabled = true;
       this.updateKeys();
       this.turnButtons();
+      this.assist.turn(opts, false);
       // リーチのあとは、引いた牌を自動で捨てる(設定)。ツモやカンができるときは止まって待つ
       if (save.settings.riichiAuto && this.human?.shoupai.lizhi && !opts.tsumo && !opts.gang.length && opts.dapai.length === 1) {
         const w = this.turnWait;
@@ -503,6 +568,7 @@ export class MatchGame {
     for (const s of this.view.handSlots()) s.locked = false;
     this.hud.setActs([], () => undefined);
     this.hud.setKeys([], null);
+    this.assist.endTurn();
     w.resolve(r);
   }
 
@@ -515,6 +581,7 @@ export class MatchGame {
       // リーチは、テンパイのまま捨てられる牌を選んでもらう(ほかの牌は暗くする)
       w.riichi = id === 'riichi';
       this.applyLocks();
+      this.assist.setRiichiPick(w.riichi);
       return this.turnButtons();
     }
     if (id === 'gang') {
@@ -539,9 +606,12 @@ export class MatchGame {
 
   /** ほかの人の捨て牌(や加槓)に対して、ロン・ポン・チー・カンのボタンを出して待つ */
   private offerCall(c: CallOptions): Promise<Reply | undefined> {
+    // ロンできるあいだは、ライブラリはもうフリテンの印を付けている(見送った前提)。補助ではフリテンと出さない
+    this.assist.ronOffered = c.ron;
     return new Promise((resolve) => {
       const done = (r?: Reply): void => {
         this.hud.setActs([], () => undefined);
+        this.assist.ronOffered = false;
         resolve(r);
       };
       const main = (): void => {
@@ -619,6 +689,7 @@ export class MatchGame {
     const v = this.vs(h.l);
     const from = h.baojia == null ? null : this.vs(h.baojia);
     this.turnWait = null;
+    this.assist.clear();
     this.view.handEnabled = false;
     this.hud.setActs([], () => undefined);
     this.hud.setKeys([], null);
@@ -647,6 +718,7 @@ export class MatchGame {
 
   private async onPingju(p: { name: string; shoupai: string[]; fenpei: number[] }): Promise<void> {
     this.turnWait = null;
+    this.assist.clear();
     this.view.handEnabled = false;
     this.hud.setActs([], () => undefined);
     this.hud.setKeys([], null);

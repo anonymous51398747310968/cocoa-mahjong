@@ -23,7 +23,7 @@ const RIG = process.env.MATCH_RIG === '1' || process.env.MATCH_RIG === 'kan' ? p
 const AGAIN = process.env.MATCH_AGAIN === '1';
 
 /** 進行役に、仕込んだ山を使わせる(ページの中で動かす)。主人公の配牌とツモ、相手の配牌、王牌を決め、残りはでたらめ */
-const INSTALL_RIG = (set) => {
+export const INSTALL_RIG = (set) => {
   const g = window.__game.match.game;
   const proto = Object.getPrototypeOf(g);
   const Shan = g._model.shan.constructor;
@@ -32,7 +32,7 @@ const INSTALL_RIG = (set) => {
   const hand = ['m2', 'm3', 'm4', 'm5', 'm6', 'p2', 'p3', 'p4', 's2', 's3', 's4', 'p8', 'p8'];
   // m111 p999 s159 z1234: テンパイしていないので、リーチより先にカンを選べる
   const kanHand = ['m1', 'm1', 'm1', 'p9', 'p9', 'p9', 's1', 's5', 's9', 'z1', 'z2', 'z3', 'z4'];
-  window.__rig = set === 'kan' ? [{ hand: kanHand, draws: ['m1'], opp: ['p9'] }] : [
+  window.__rig = Array.isArray(set) ? set : set === 'kan' ? [{ hand: kanHand, draws: ['m1'], opp: ['p9'] }] : [
     // 1回目のツモは中(リーチで捨てる)、2回目のツモであがる。残りのあがり牌と中は王牌へ
     { hand, draws: ['z7', 'm4', 'm1', 'm7'], dead: ['z7', 'z7', 'z7', 'm1', 'm1', 'm1', 'm4', 'm4', 'm7', 'm7', 'm7'] },
     // あがり牌はすべて相手の配牌へ(主人公はツモであがれない)

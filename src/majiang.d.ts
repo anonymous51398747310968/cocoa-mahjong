@@ -12,6 +12,8 @@ declare module '@kobalab/majiang-core' {
     toString(): string;
     readonly lizhi: boolean;
     readonly menqian: boolean;
+    /** 手番で引いた牌(鳴いた直後は、その面子)。手番でなければ null */
+    readonly _zimo: string | null;
   }
   /** ルール。引数なしで標準(赤牌は各色1枚など) */
   export type Rule = Record<string, unknown>;
@@ -102,6 +104,8 @@ declare module '@kobalab/majiang-core' {
     protected _menfeng: number;
     protected _rule: Rule;
     protected _callback: ((reply?: Reply) => void) | undefined;
+    /** ロンできる状態か(false ならフリテン)。自分が捨てたときと、待ちの牌を見送ったときに書き換わる */
+    protected _neng_rong: boolean;
     action(msg: Msg, callback?: (reply?: Reply) => void): void;
     readonly shoupai: Shoupai;
     readonly he: He;

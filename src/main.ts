@@ -10,6 +10,7 @@ import { MatchGame, type MatchSetup } from './match/game';
 import { Table } from './table';
 import { openCropTool } from './croptool';
 import { warmGlyphs, waitGlyphs } from './fonts';
+import { ASSIST_GLYPHS } from './match/assist-ui';
 import { clearTileTextures, drawTileFace, preloadTileFont, tileFontReady } from './tiles';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -332,6 +333,7 @@ async function openFreeSetup(): Promise<void> {
       <div class="fs-chars">${cards.join('')}</div>
       <div class="row"><div class="label">対局の長さ</div>${seg('len', [['tonpu', '東風戦'], ['hanchan', '半荘戦']], f.length)}</div>
       <div class="row"><div><div class="label">相手の強さ</div><div class="note">「やさしい」は、ときどき損な牌を捨てます</div></div>${seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level)}</div>
+      <div class="row"><div><div class="label">補助</div><div class="note">対局中も、左の「補助」ボタンで変えられます</div></div>${seg('al', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], save.settings.assistLevel)}</div>
     </div>
     <div class="foot"><button class="btn" id="pClose">もどる</button><button class="btn primary" id="fsStart">はじめる</button></div>`);
   const sync = (): void => {
@@ -354,6 +356,7 @@ async function openFreeSetup(): Promise<void> {
     if (!b) return;
     g.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
     if (g.dataset.seg === 'len') f.length = b.dataset.v as typeof f.length;
+    else if (g.dataset.seg === 'al') save.settings.assistLevel = b.dataset.v as typeof save.settings.assistLevel;
     else f.level = b.dataset.v as typeof f.level;
     sfx('select');
   }));
@@ -436,7 +439,7 @@ void preloadTileFont().then(() => {
   showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！からこの対局は保存されません0点を下回ったので、ここで終わりです',
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！からこの対局は保存されません0点を下回ったので、ここで終わりです' + ASSIST_GLYPHS,
     'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
       'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );

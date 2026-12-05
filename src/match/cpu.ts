@@ -1,6 +1,7 @@
 // 相手キャラの打ち方。進行役(@kobalab/majiang-core の Game)から届く知らせに、返事をする。
 // 本格的に強くはしない(仕様書「相手の打ち方」)。キャラごとの癖は STYLES の数値で出す。
 import { Game, Player, Util, type Msg, type Reply, type Shoupai } from '@kobalab/majiang-core';
+import { countTiles, isYaochu, norm, visibleTiles } from './assist';
 
 export type CpuStyle = 'cocoa' | 'chino' | 'rize' | 'chiya' | 'sharo';
 export type CpuLevel = 'easy' | 'normal';
@@ -33,23 +34,6 @@ export const STYLES: Record<CpuStyle, StyleDef> = {
 
 /** 強さごとの、最善でない牌を選ぶ割合 */
 const SLIP: Record<CpuLevel, number> = { easy: 0.3, normal: 0.05 };
-
-const norm = (p: string): string => p[0] + (p[1] === '0' ? '5' : p[1]);
-const isYaochu = (p: string): boolean => p[0] === 'z' || p[1] === '1' || p[1] === '9';
-
-/** 牌の文字列('m123p0,z111=' など)に出てくる牌を数える。'_' や向きの印は数えない */
-function countTiles(str: string, into: Map<string, number>): void {
-  for (const seg of str.split(',')) {
-    let suit = '';
-    for (const ch of seg) {
-      if ('mpsz'.includes(ch)) suit = ch;
-      else if (suit && ch >= '0' && ch <= '9') {
-        const k = suit + (ch === '0' ? '5' : ch);
-        into.set(k, (into.get(k) ?? 0) + 1);
-      }
-    }
-  }
-}
 
 export class CpuPlayer extends Player {
   readonly style: StyleDef;
@@ -128,16 +112,7 @@ export class CpuPlayer extends Player {
 
   /** 見えている牌の数(自分の手、全員の捨て牌と鳴いた牌、ドラ表示) */
   private visible(): Map<string, number> {
-    const m = new Map<string, number>();
-    const b = this._model;
-    for (let l = 0; l < 4; l++) {
-      countTiles(b.shoupai[l].toString(), m);
-      for (const p of (b.he[l] as unknown as { _pai: string[] })._pai) {
-        if (!/[+=-]$/.test(p)) countTiles(p, m); // 鳴かれた牌は、鳴いた人の面子で数える
-      }
-    }
-    for (const p of b.shan.baopai) countTiles(p, m);
-    return m;
+    return visibleTiles(this._model);
   }
 
   /** 13枚の手で、あがりに近づく牌が山などに残っている数 */

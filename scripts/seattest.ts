@@ -6,7 +6,10 @@
 //   ・主人公の返事が、数えたできることの中にある(mismatches が 0)
 //   ・主人公の返事が、そのとおり進行に使われる(替えられない)
 //   ・牌の数と点数の合計が合う
+//   ・補助(src/match/assist.ts)の数えたことが、ライブラリの判定と合う:
+//     「この牌であがれる」とロン・ツモのボタンが出るか、捨てたあとのフリテン、ココアのおすすめが捨てられる牌か
 import { Game, Util, type Reply } from '@kobalab/majiang-core';
+import { advise, norm, tenpaiDiscards, waitsOf, yakuHints, tenpaiNow } from '../src/match/assist';
 import { CpuPlayer } from '../src/match/cpu';
 import { matchRule } from '../src/match/rules';
 import { HumanSeat, type SeatEvent } from '../src/match/seat';
@@ -28,12 +31,77 @@ const pick = <T>(a: T[]): T => a[Math.floor(rand() * a.length)];
 const problems: string[] = [];
 const fail = (m: string): void => { if (problems.length < 20) problems.push(m); };
 const count = { hands: 0, games: 0, asked: 0, used: 0, yielded: 0, rejected: 0 };
+const ac = { ron: 0, ronYes: 0, tsumo: 0, tsumoYes: 0, furiten: 0, furitenYes: 0, advice: 0 };
 const did = new Map<string, number>();
 const tally = (k: string): void => { did.set(k, (did.get(k) ?? 0) + 1); };
 
 /** 乱数で、できることの中から選ぶ。少し待ってから返す(本番の画面と同じく、あとから返事が来る) */
+/** 補助の数えたことと、ライブラリの判定を照らし合わせる。st は席ごとの、前の知らせのあとの様子 */
+function checkAssist(seat: HumanSeat, ev: SeatEvent, st: { neng: boolean; predicted: boolean | null }): void {
+  const ctx = seat.assistCtx();
+  const sp = ctx.shoupai;
+  const m = ev.msg;
+  // 13枚の手の補助(右上の表示)が、どの場面でも数えられる
+  if (!sp._zimo) {
+    tenpaiNow(ctx);
+    yakuHints(ctx);
+  }
+  const d = m.dapai;
+  if (d && d.l !== ctx.seat) {
+    // ほかの人の捨て牌: 補助の「この牌であがれる」と、ロンのボタン
+    const w = waitsOf(ctx, sp)?.find((x) => x.tile === norm(d.p.slice(0, 2)));
+    const expect = st.neng && !!w && (w.yakuRon || sp.lizhi || ctx.board.shan.paishu === 0);
+    ac.ron++;
+    if (expect) ac.ronYes++;
+    if (expect !== !!ev.call?.ron) fail(`ロンの判定が違う: 補助 ${expect} / ライブラリ ${!!ev.call?.ron} 手 ${sp} 牌 ${d.p}`);
+  }
+  const z = m.zimo ?? m.gangzimo;
+  if (z && z.l === ctx.seat && ev.turn) {
+    // 自分のツモ: 引く前の13枚の待ちと、ツモのボタン
+    const before = sp.clone().dapai(z.p);
+    const w = waitsOf(ctx, before)?.find((x) => x.tile === norm(z.p));
+    const expect = !!w && (w.yakuTsumo || sp.lizhi || ctx.board.shan.paishu === 0 || !!m.gangzimo);
+    ac.tsumo++;
+    if (expect) ac.tsumoYes++;
+    if (expect !== ev.turn.tsumo) fail(`ツモの判定が違う: 補助 ${expect} / ライブラリ ${ev.turn.tsumo} 手 ${sp} 牌 ${z.p}`);
+  }
+  if (d && d.l === ctx.seat && st.predicted !== null) {
+    // 自分の捨て牌: 捨てる前に数えたフリテンと、ライブラリの印
+    ac.furiten++;
+    if (st.predicted) ac.furitenYes++;
+    if (st.predicted !== !ctx.nengRong) fail(`フリテンの判定が違う: 補助 ${st.predicted} / ライブラリ ${!ctx.nengRong} 手 ${sp} 牌 ${d.p}`);
+  }
+  st.predicted = null;
+  if (ev.turn) {
+    // ココアのおすすめは、いつも捨てられる牌
+    const t = ev.turn;
+    const a = advise(ctx, { dapai: t.dapai, riichi: t.riichi, tsumo: t.tsumo }, ['東', '南', '西', '北']);
+    ac.advice++;
+    if (a.p !== null && !t.dapai.includes(a.p)) fail(`おすすめが捨てられない牌: ${a.p} / ${t.dapai}`);
+    if (a.p === null && !t.tsumo && t.dapai.length) fail(`おすすめが無い: ${sp}`);
+  }
+  st.neng = ctx.nengRong;
+}
+
+/** 捨てる牌を決めたあと、その牌のフリテンを数えておく(次の知らせで照らし合わせる) */
+function predictFuriten(seat: HumanSeat, ev: SeatEvent, r: Reply | undefined, st: { neng: boolean; predicted: boolean | null }): void {
+  if (!ev.turn || !r?.dapai || seat.shoupai.lizhi) return;
+  const p = r.dapai.replace('*', '');
+  const ctx = seat.assistCtx();
+  const h = tenpaiDiscards(ctx, [p])[0];
+  st.predicted = h ? h.furiten : false;
+}
+
 function randomUi(seatRef: { seat: HumanSeat | null }): (ev: SeatEvent) => Promise<Reply | undefined> {
+  const st = { neng: true, predicted: null as boolean | null };
   return (ev) => new Promise((resolve) => setTimeout(() => {
+    if (ev.msg.qipai) { st.neng = true; st.predicted = null; }
+    try {
+      // 対局の始まり(kaiju)と、局の終わりの知らせでは、手牌が無いか、もう数えることが無い
+      if (!ev.msg.kaiju && !ev.msg.hule && !ev.msg.pingju && !ev.msg.jieju) checkAssist(seatRef.seat!, ev, st);
+    } catch (e) {
+      fail('補助で例外: ' + String((e as Error)?.stack ?? e).slice(0, 300));
+    }
     let r: Reply | undefined;
     if (ev.turn) {
       const t = ev.turn;
@@ -58,6 +126,7 @@ function randomUi(seatRef: { seat: HumanSeat | null }): (ev: SeatEvent) => Promi
       if (rand() < 0.8) { r = { hule: '-' }; tally('槍槓'); }
     }
     if (r) { count.asked++; pending = { r, seat: seatRef.seat!.seat }; }
+    predictFuriten(seatRef.seat!, ev, r, st);
     resolve(r);
   }, 0));
 }
@@ -132,6 +201,7 @@ while (count.hands < HANDS) await playOne();
 console.log(`東風戦 ${count.games} 回 / ${count.hands} 局 / ${((Date.now() - started) / 1000).toFixed(1)} 秒`);
 console.log(`主人公の返事 ${count.asked}: そのとおり使われた ${count.used}、鳴きを譲った ${count.yielded}、替えられた ${count.rejected}`);
 console.log('主人公がしたこと: ' + [...did].map(([k, v]) => `${k} ${v}`).join('、'));
+console.log(`補助の照らし合わせ: ロン ${ac.ron} 回(あがれる ${ac.ronYes})、ツモ ${ac.tsumo} 回(あがれる ${ac.tsumoYes})、捨てたあとのフリテン ${ac.furiten} 回(フリテン ${ac.furitenYes})、おすすめ ${ac.advice} 回`);
 if (problems.length) {
   console.log('\n問題:');
   for (const p of problems) console.log('  ' + p);
