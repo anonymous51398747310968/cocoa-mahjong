@@ -1,0 +1,104 @@
+// 対局の結果の箱を、めったに出ない形で出して撮る(役の多いあがり、役満、カンの入った手、4人テンパイの流局、終局)。
+// 使い方: node scripts/shot.mjs dist/index.html x ./flow-match-panels.mjs
+// 箱の高さが画面(1080)を超えたら NG を出す。
+export default async function (page, shot) {
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.name = 'ゆうき';
+    g.match.pace = 0.15;
+  });
+  await page.click('#tFree');
+  await page.waitForSelector('.fs-char');
+  await page.click('#fsStart');
+  // 最初の入力待ちまで待つ(盤面ができてから箱を出す)
+  for (let i = 0; i < 400; i++) {
+    const ready = await page.evaluate(() => {
+      const m = window.__game.match;
+      return !!m.turnWait || document.querySelectorAll('#mtActs button').length > 0;
+    });
+    if (ready) break;
+    await page.waitForTimeout(250);
+  }
+  const check = async (name) => {
+    await page.waitForSelector('#mtEnd.on');
+    await page.waitForTimeout(600);
+    const h = await page.evaluate(() => document.querySelector('#mtEnd .box').getBoundingClientRect().height);
+    const w = await page.evaluate(() => document.querySelector('#mtEnd .box').getBoundingClientRect().width);
+    console.log(`${name}: 箱 ${Math.round(w)}×${Math.round(h)}${h > 1060 ? '  NG はみ出す' : ''}`);
+    await shot('mp-' + name);
+    await page.evaluate(() => document.querySelector('#mtEnd .btns button').click());
+    await page.waitForTimeout(300);
+  };
+
+  // 役の多いあがり(ツモ。ドラ・裏ドラ5枚ずつ)
+  await page.evaluate(() => {
+    const m = window.__game.match;
+    m.dora = ['m1', 's9', 'z3', 'p4', 'm0'];
+    void m.onHule({
+      l: m.human.seat, shoupai: 'm234p234s234s0s5m6m6*', baojia: null, fubaopai: ['p1', 'z7', 's5', 'm9', 'p8'],
+      fu: 20, fanshu: 13, defen: 48000,
+      hupai: [{ name: '立直', fanshu: 1 }, { name: '一発', fanshu: 1 }, { name: '門前清自摸和', fanshu: 1 }, { name: '断幺九', fanshu: 1 }, { name: '平和', fanshu: 1 }, { name: '三色同順', fanshu: 2 },
+        { name: '一盃口', fanshu: 1 }, { name: 'ドラ', fanshu: 2 }, { name: '赤ドラ', fanshu: 1 }, { name: '裏ドラ', fanshu: 2 }],
+      fenpei: [48000, -16000, -16000, -16000].map((_, i, a) => (i === m.human.seat ? 48000 : -16000)),
+    });
+  });
+  await check('hule-many');
+
+  // カンの入った手のロン(暗槓・加槓・チー。点数は満貫)
+  await page.evaluate(() => {
+    const m = window.__game.match;
+    m.dora = ['m1', 's9'];
+    const from = (m.human.seat + 2) % 4;
+    const f = [0, 0, 0, 0];
+    f[(m.human.seat + 1) % 4] = 8000;
+    f[from] = -8000;
+    void m.onHule({
+      l: (m.human.seat + 1) % 4, shoupai: 'm55m5,z111=,p5550,s777=7,m1-23', baojia: from, fubaopai: null,
+      fu: 70, fanshu: 3, defen: 8000,
+      hupai: [{ name: '役牌 白', fanshu: 1 }, { name: '自風 北', fanshu: 1 }, { name: 'ドラ', fanshu: 1 }],
+      fenpei: f,
+    });
+  });
+  await check('hule-kan');
+
+  // 役満
+  await page.evaluate(() => {
+    const m = window.__game.match;
+    const f = [0, 0, 0, 0];
+    f[(m.human.seat + 3) % 4] = 96000;
+    f[m.human.seat] = -96000;
+    void m.onHule({
+      l: (m.human.seat + 3) % 4, shoupai: 'm19p19s19z1234567m1', baojia: m.human.seat, fubaopai: null,
+      damanguan: 2, defen: 96000,
+      hupai: [{ name: '国士無双十三面', fanshu: '**' }],
+      fenpei: f,
+    });
+  });
+  await check('hule-yakuman');
+
+  // 4人テンパイの流局(鳴きあり)
+  await page.evaluate(() => {
+    void window.__game.match.onPingju({
+      name: '荒牌平局',
+      shoupai: ['m123p456s789z11z2', 'm55,z111=,p5550,s777=7', 'p123456789s11s2', 'm1112345678999'],
+      fenpei: [0, 0, 0, 0],
+    });
+  });
+  await check('pingju-4');
+
+  // 1人テンパイの流局
+  await page.evaluate(() => {
+    void window.__game.match.onPingju({ name: '荒牌平局', shoupai: ['', 'm123p456s789z11z2', '', ''], fenpei: [-1000, 3000, -1000, -1000] });
+  });
+  await check('pingju-1');
+
+  // 終局
+  await page.evaluate(() => {
+    const m = window.__game.match;
+    m.onExit = () => {};
+    void m.onJieju({ rank: [2, 1, 4, 3], defen: [27300, 41200, 8900, 22600], point: [] });
+  });
+  await page.waitForSelector('#mtEnd.on');
+  await page.waitForTimeout(600);
+  await shot('mp-jieju');
+}

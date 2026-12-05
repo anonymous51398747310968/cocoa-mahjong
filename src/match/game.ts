@@ -100,6 +100,8 @@ export class MatchGame {
   onExit: (() => void) | null = null;
   /** 演出の待ち時間の倍率。動作確認で小さくして、早く進める(画面の動きそのものは変わらない) */
   pace = 1;
+  /** 画面の側で起きたエラー(動作確認で見る)。起きても、その知らせには「何もしない」と返して先へ進める */
+  errors: string[] = [];
   private view: MatchView;
   private hud: MatchHud;
   private run = 0;
@@ -193,8 +195,9 @@ export class MatchGame {
     this.view.open();
 
     const human = new HumanSeat((ev) => this.handle(ev, run));
+    human.onError = (e) => { this.errors.push(String((e as Error)?.stack ?? e)); };
     this.human = human;
-    const cpus = opp.map((w) => new PacedCpu(w, setup.level, () => (save.settings.cpuSpeed === 'fast' ? 300 : 800) * this.pace));
+    const cpus = opp.map((w) => new PacedCpu(w, setup.level, () => (save.settings.cpuSpeed === 'fast' ? 100 : 500) * this.pace));
     const game = new Game([human, ...cpus], () => undefined, matchRule(setup.length), 'フリー対局');
     game.kaiju();
   }
@@ -337,7 +340,7 @@ export class MatchGame {
     }
     this.seats[v].drawn = true;
     this.view.setOppDrawn(v, true);
-    await this.pause(260);
+    await this.pause(120);
     return undefined;
   }
 
@@ -574,7 +577,7 @@ export class MatchGame {
     return `<div class="hand">${this.tiles(t)}${last ? `<span class="win">${this.tiles([last])}</span>` : ''}${meldHtml.join('')}</div>`;
   }
 
-  private scoreRows(before: number[], delta: number[], extra: (v: number) => string = () => ''): string {
+  private scoreRows(before: number[], delta: number[], extra: (v: number) => string = () => '<span></span>'): string {
     return `<div class="rows">${[0, 1, 2, 3].map((v) => {
       const d = delta[v];
       const sign = d > 0 ? 'plus' : d < 0 ? 'minus' : '';

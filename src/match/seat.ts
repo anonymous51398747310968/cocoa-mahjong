@@ -100,20 +100,27 @@ export class HumanSeat extends Player {
     // 盤面を進める。返事の要る知らせなら action_* が呼ばれ、できることを ev に書き足す
     super.action(msg, callback ? () => undefined : undefined);
     this.building = null;
+    let replied = false;
+    const send = (r?: Reply): void => {
+      if (replied || this.stopped || !callback) return;
+      replied = true;
+      callback(r);
+    };
     this.chain = this.chain
       .then(async () => {
         if (this.stopped) return;
         const r = await this.ui(ev);
-        if (this.stopped || !callback) return;
-        if (!replyAllowed(ev, r)) {
+        if (callback && !replyAllowed(ev, r)) {
           this.mismatches++;
           console.warn('出せない返事', JSON.stringify(ev.turn ?? ev.call ?? ev.chankan), JSON.stringify(r));
         }
-        callback(r);
+        send(r);
       })
       .catch((e) => {
         console.error(e);
         this.onError?.(e);
+        // 画面の側で失敗しても止まらないよう、何もしない返事をする(進行役がツモ切りやパスに替える)
+        send();
       });
   }
 

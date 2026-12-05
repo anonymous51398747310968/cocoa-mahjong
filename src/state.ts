@@ -11,7 +11,7 @@ export interface Settings {
   scoreFacing: 'me' | 'seat';
   /** 対局の卓の見え方。near:寄せて大きく whole:卓の全体 */
   tableView: 'near' | 'whole';
-  /** 相手の打牌の速さ。normal:1手0.8秒ほど fast:0.3秒ほど */
+  /** 相手の打牌の速さ。normal:1手0.8秒ほど fast:0.4秒ほど */
   cpuSpeed: 'normal' | 'fast';
 }
 

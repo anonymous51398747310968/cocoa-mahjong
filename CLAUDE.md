@@ -17,6 +17,8 @@ npm run build        # dist/ と dist-web/ を作る。dist/index.html をダブ
 npm run play:full    # ブラウザを自動操作して最後まで通す(要 playwright と Chrome。下の「動作確認」参照)
 npm run play:panels  # 設定やメニューなど、重ねて出る画面を一通り撮る
 npm run sim          # 進行役と相手の打ち方を、画面なしで1000局打たせて確かめる(引数: 局数 乱数の種)
+npm run seattest     # 主人公の席を、でたらめに操作する打ち手で300局打たせ、返事が正しく使われるかを確かめる
+npm run play:match   # フリー対局を画面の操作だけで最後まで打ち、画面と盤面・点数が合うかを確かめる(数十分かかる)
 ```
 
 ## 作者に見せる(確認版)
@@ -64,7 +66,7 @@ src/art.ts         画像が無いときに使う付属の背景(SVG)
 src/chars.ts       キャラの定義、呼び方、画像の探し方、画像が無いときの仮の人形
 src/audio.ts       効果音(WebAudioで合成)と、任意のBGM
 src/glossary.ts    用語集の中身
-src/match/         対局画面。view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン)、proto.ts(試作の進行)、cpu.ts(相手キャラの打ち方)、rules.ts(対局のルール。自動対局と共通)
+src/match/         対局画面。game.ts(フリー対局の進行。進行役と画面をつなぐ)、seat.ts(主人公の席。できることを数えて画面に渡す)、view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン・結果の箱)、yaku.ts(役と点数の呼び方)、cpu.ts(相手キャラの打ち方)、rules.ts(対局のルール。自動対局と共通)
 src/majiang.d.ts   計算用ライブラリ @kobalab/majiang-core の、使う部分だけの型
 src/state.ts       セーブデータと設定(localStorage)
 src/fonts.ts       字の決まりごと。文を出す前に、その字を読み終えるのを待つ(waitGlyphs)

@@ -114,7 +114,7 @@ function openSettings(): void {
       <div class="tabpage" data-page="match">
         <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
         <div class="row"><div><div class="label">真ん中の点数の向き</div><div class="note">「各席向き」は本物の卓と同じく、それぞれの席の方を向きます</div></div>${seg('facing', [['me', '自分向き'], ['seat', '各席向き']], s.scoreFacing)}</div>
-        <div class="row"><div><div class="label">相手の打牌の速さ</div><div class="note">「ふつう」は1手0.8秒ほど、「はやい」は0.3秒ほどです</div></div>${seg('cpu', [['normal', 'ふつう'], ['fast', 'はやい']], s.cpuSpeed)}</div>
+        <div class="row"><div><div class="label">相手の打牌の速さ</div><div class="note">「ふつう」は1手0.8秒ほど、「はやい」は0.4秒ほどです</div></div>${seg('cpu', [['normal', 'ふつう'], ['fast', 'はやい']], s.cpuSpeed)}</div>
       </div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
@@ -325,7 +325,7 @@ async function openFreeSetup(): Promise<void> {
       <div class="fs-head">いっしょに打つ人を3人えらんでね<span class="fs-count" id="fsCount"></span></div>
       <div class="fs-chars">${cards.join('')}</div>
       <div class="row"><div class="label">対局の長さ</div>${seg('len', [['tonpu', '東風戦'], ['hanchan', '半荘戦']], f.length)}</div>
-      <div class="row"><div><div class="label">相手の強さ</div><div class="note">「やさしい」は鳴きやリーチへの用心が少なめです</div></div>${seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level)}</div>
+      <div class="row"><div><div class="label">相手の強さ</div><div class="note">「やさしい」は、ときどき損な牌を捨てます</div></div>${seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level)}</div>
     </div>
     <div class="foot"><button class="btn" id="pClose">もどる</button><button class="btn primary" id="fsStart">はじめる</button></div>`);
   const sync = (): void => {
