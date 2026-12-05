@@ -4,7 +4,7 @@
 //
 // 使い方: node scripts/shot.mjs dist/index.html x ./flow-match.mjs
 // 環境変数:
-//   MATCH_POLICY  accept(鳴き・リーチ・カンを受ける。既定) / pass(あがり以外は見送る)
+//   MATCH_POLICY  accept(鳴き・リーチ・カンを受ける。既定) / riichi(鳴かずに、リーチとカンはする) / pass(あがり以外は見送る)
 //   MATCH_HANDS   この局数で止める(既定は終局まで)
 //   MATCH_SEED    乱数の種(既定 1)。同じ種なら同じ配牌になる
 //   MATCH_LENGTH  tonpu(既定) / hanchan
@@ -250,7 +250,7 @@ export default async function (page, shot) {
       stats.turns++;
       if (stats.turns === 2) await shot('match-turn');
       const o = s.turn.opts;
-      const accept = POLICY === 'accept';
+      const accept = POLICY !== 'pass';
       if (s.acts.includes('tsumo')) {
         await press('tsumo');
       } else if (s.turn.riichi) {

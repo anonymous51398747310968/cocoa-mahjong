@@ -538,7 +538,16 @@ export class MatchGame {
         this.hud.setActs(list, press);
       };
       // 組み合わせが複数あれば、手から出す牌を見せて選んでもらう
-      const choose = (opts: string[]): void => {
+      const choose = (all: string[]): void => {
+        // 赤い5を使うかどうかだけが違う組み合わせは1つにまとめる(赤ドラはどこにあっても数えるので、損得が無い)。
+        // 赤い5を使う方を残す(手に残すと、あとで捨ててしまうことがあるため)
+        const seen = new Set<string>();
+        const opts = [...all].sort((a, b) => Number(b.includes('0')) - Number(a.includes('0'))).filter((m) => {
+          const key = handTilesOf(m).map(norm).join();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
         if (opts.length === 1) return done({ fulou: opts[0] });
         const list: ActButton[] = opts.map((m) => ({ id: 'm:' + m, label: '', kind: 'call', tiles: handTilesOf(m) }));
         list.push({ id: 'back', label: 'もどる', kind: 'pass' });
