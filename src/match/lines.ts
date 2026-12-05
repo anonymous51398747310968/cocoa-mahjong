@@ -102,6 +102,8 @@ interface Banter {
   dealin?: string[];
   /** by のセリフのあと、あがった人が返す */
   reply?: string[];
+  /** by が振り込んだときの返し(無ければ reply) */
+  dealinReply?: string[];
 }
 
 const BANTER: Banter[] = [
@@ -115,7 +117,8 @@ const BANTER: Banter[] = [
     winner: 'chino', by: 'cocoa',
     lines: ['さすがチノちゃん！', 'チノちゃん、すごーい！', 'お姉ちゃん、うれしいよ〜！'],
     dealin: ['チノちゃんになら、振り込んでもいいかな〜', 'さすがチノちゃん、お見通しだね……'],
-    reply: ['……お姉ちゃんぶらないでください', 'ココアさんが油断しすぎなんです'],
+    reply: ['……お姉ちゃんぶらないでください', '……ほめても、何も出ませんよ'],
+    dealinReply: ['ココアさんが油断しすぎなんです', '……お姉ちゃんぶらないでください'],
   },
   {
     winner: 'cocoa', by: 'chino',
@@ -159,12 +162,13 @@ export function banter(winner: CpuStyle, seated: CpuStyle[], dealer: CpuStyle | 
   if (!b) return null;
   const dealt = dealer === b.by && b.dealin;
   const text = choose(`banter/${winner}/${b.by}/${dealt ? 'd' : 'w'}`, dealt ? b.dealin! : b.lines, rand);
-  const reply = b.reply && rand() < 0.6 ? choose(`banter/${winner}/${b.by}/r`, b.reply, rand) : undefined;
+  const replies = dealt && b.dealinReply ? b.dealinReply : b.reply;
+  const reply = replies && rand() < 0.6 ? choose(`banter/${winner}/${b.by}/${dealt ? 'rd' : 'r'}`, replies, rand) : undefined;
   return { by: b.by, text, reply };
 }
 
 /** セリフに使う字(先に読ませておく) */
 export const LINE_GLYPHS = [
   ...Object.values(LINES).flatMap((s) => Object.values(s).flat()),
-  ...BANTER.flatMap((b) => [...b.lines, ...(b.dealin ?? []), ...(b.reply ?? [])]),
+  ...BANTER.flatMap((b) => [...b.lines, ...(b.dealin ?? []), ...(b.reply ?? []), ...(b.dealinReply ?? [])]),
 ].join('');

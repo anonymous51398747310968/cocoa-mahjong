@@ -23,6 +23,8 @@ const SEED = Number(process.env.MATCH_SEED ?? 1);
 const LENGTH = process.env.MATCH_LENGTH ?? 'tonpu';
 const RIG = process.env.MATCH_RIG === '1' || process.env.MATCH_RIG === 'kan' ? process.env.MATCH_RIG : null;
 const AGAIN = process.env.MATCH_AGAIN === '1';
+// 設定「リーチ後の打牌」が「自動」(既定)か
+const RAUTO = process.env.MATCH_RAUTO !== '0';
 
 /** 進行役に、仕込んだ山を使わせる(ページの中で動かす)。主人公の配牌とツモ、相手の配牌、王牌を決め、残りはでたらめ */
 export const INSTALL_RIG = (set) => {
@@ -174,6 +176,12 @@ const SNAP = () => {
       round: `${b.zhuangfeng}-${b.jushu}-${b.changbang}`,
       baopai: b.shan.baopai.slice(),
       paishu: b.shan.paishu,
+      // 主人公がリーチの牌のあとに捨てた枚数(鳴かれた牌も数える)
+      riichiAfter: (() => {
+        const p = b.he[seat]._pai;
+        const i = p.findIndex((x) => x.includes('*'));
+        return i < 0 ? 0 : p.length - i - 1;
+      })(),
     },
     view: {
       ponds: v.pondCount.map((l) => l.length),
@@ -261,10 +269,11 @@ export default async function (page, shot) {
   await shot('match-setup');
   await page.click('#fsStart');
 
-  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, reclicks: 0, afterRiichi: 0, hands: 0, scoreChecks: 0, pauseCheck: false, wins: [], again: false };
+  const stats = { turns: 0, checks: 0, discards: { space: 0, key: 0, mouse: 0 }, acts: {}, panels: {}, reclicks: 0, afterRiichi: 0, autoWaited: 0, postRiichiDiscards: 0, hands: 0, scoreChecks: 0, pauseCheck: false, wins: [], again: false };
   const shotsTaken = new Set();
   let lastAfter = null;
   let lastRound = null;
+  let riichiSeen = 0;
   let lastChange = Date.now();
   let lastKey = '';
 
@@ -278,6 +287,11 @@ export default async function (page, shot) {
     const s = await page.evaluate(SNAP);
     if (s.errors.length) fail('画面の側のエラー: ' + s.errors[0], null);
     if (s.live && s.mism) fail('出せない返事を送った', s);
+    // リーチのあとに捨てた枚数を数える(局が変わると 0 に戻る)
+    if (s.live) {
+      if (s.model.riichiAfter > riichiSeen) stats.postRiichiDiscards += s.model.riichiAfter - riichiSeen;
+      riichiSeen = s.model.riichiAfter;
+    }
     const key = JSON.stringify([s.acts, s.panel?.title, s.turn?.riichi, s.slots?.length, s.model?.paishu, s.view?.ponds]);
     if (key !== lastKey) {
       lastKey = key;
@@ -393,6 +407,13 @@ export default async function (page, shot) {
         if (!shotsTaken.has('after-riichi')) {
           shotsTaken.add('after-riichi');
           await shot('match-after-riichi');
+        }
+        // 「自動」のときは、ツモもカンもできなければ手を出さない(引いた牌がひとりでに捨てられるはず)
+        if (RAUTO && !s.acts.includes('tsumo') && !s.acts.includes('gang')) {
+          const moved = await page.waitForFunction(() => !window.__game.match.turnWait, null, { timeout: 20000 }).then(() => true, () => false);
+          if (!moved) fail('リーチのあと、引いた牌が自動で捨てられない', s);
+          stats.autoWaited++;
+          continue;
         }
       }
       const o = s.turn.opts;
