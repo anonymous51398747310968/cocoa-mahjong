@@ -5,6 +5,7 @@ import { TERMS } from './glossary';
 import { Novel } from './novel';
 import { CHAPTERS, COMING } from './scenario';
 import { persist, save } from './state';
+import { MatchProto } from './match/proto';
 import { Table } from './table';
 import { clearTileTextures, drawTileFace, preloadTileFont } from './tiles';
 
@@ -23,6 +24,7 @@ $('app').innerHTML = `
       <div id="prop" class="prop"></div>
     </div>
     <div id="seats" class="seats"></div>
+    <div id="match" class="match"></div>
     <div id="pickBanner" class="pick-banner"></div>
     <div id="msg" class="msg">
       <div class="msg-icon"><div id="msgIcon"></div><div id="msgEmote" class="emote"></div></div>
@@ -60,6 +62,7 @@ function makeTable(): Table {
 }
 const table = makeTable();
 const novel = new Novel(table);
+const match = new MatchProto(table, $('match'));
 
 function fit(): void {
   const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
@@ -82,7 +85,7 @@ function closePanel(): void {
   overlay.classList.remove('on');
   overlay.innerHTML = '';
 }
-novel.blocked = () => overlay.classList.contains('on') || $('title').classList.contains('on');
+novel.blocked = () => overlay.classList.contains('on') || $('title').classList.contains('on') || match.active;
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && overlay.classList.contains('on') && !overlay.querySelector('[data-modal]')) closePanel();
 });
@@ -163,7 +166,7 @@ function openMenu(): void {
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
   p.querySelector('#mSettings')!.addEventListener('click', openSettings);
   p.querySelector('#mGloss')!.addEventListener('click', () => openGlossary());
-  p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); showTitle(); });
+  p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); endMatch(); showTitle(); });
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
 
@@ -233,11 +236,11 @@ function showTitle(): void {
       <button class="main" id="tNew">${ic('<path d="M10 6l16 10-16 10z"/>')}はじめから</button>
       <button id="tCont" ${save.progress ? '' : 'disabled'}>${ic('<path d="M9 4h14v24l-7-6-7 6z"/>')}つづきから</button>
       <button id="tChap">${ic('<path d="M5 7h9a3 3 0 013 3v16a3 3 0 00-3-3H5zM27 7h-7a3 3 0 00-3 3v16a3 3 0 013-3h7z"/>')}章セレクト</button>
-      <button id="tFree" disabled>${ic('<rect x="8" y="4" width="16" height="24" rx="4"/><circle cx="16" cy="16" r="4"/>')}フリー対局<span class="badge">準備中</span></button>
+      <button id="tFree">${ic('<rect x="8" y="4" width="16" height="24" rx="4"/><circle cx="16" cy="16" r="4"/>')}フリー対局<span class="badge">試作</span></button>
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">縦切り版 0.3　オープニングと第1章を遊べます</div>`;
+    <div class="foot">確認版　オープニングと第1章、フリー対局の試作を遊べます</div>`;
   void bgImage('title').then((url) => {
     t.style.backgroundImage = url ? `url("${url}")` : '';
     t.classList.toggle('has-image', !!url);
@@ -257,9 +260,28 @@ function showTitle(): void {
     void startChapter(save.progress.chapter, save.progress.scene);
   });
   t.querySelector('#tChap')!.addEventListener('click', () => { sfx('select'); openChapters(); });
+  t.querySelector('#tFree')!.addEventListener('click', () => { sfx('select'); startMatch(); });
   t.querySelector('#tGloss')!.addEventListener('click', () => { sfx('select'); openGlossary(); });
   t.querySelector('#tSet')!.addEventListener('click', () => { sfx('select'); openSettings(); });
 }
+
+// ---- 対局(試作) ----
+
+function startMatch(): void {
+  $('title').classList.remove('on');
+  const w = $('world');
+  w.classList.add('mode3d', 'matching');
+  table.active = true;
+  void match.start();
+}
+
+function endMatch(): void {
+  if (!match.active) return;
+  match.stop();
+  $('world').classList.remove('mode3d', 'matching');
+  table.active = false;
+}
+match.onMenu = openMenu;
 
 async function startChapter(id: string, sceneId?: string): Promise<void> {
   let idx = CHAPTERS.findIndex((c) => c.id === id);
@@ -318,4 +340,4 @@ void preloadTileFont().then(() => {
 });
 
 // 動作確認用
-(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter };
+(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch };

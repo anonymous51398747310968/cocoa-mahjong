@@ -26,6 +26,21 @@ export const ALL_CODES: string[] = [
   ...[1, 2, 3, 4, 5, 6, 7].map((i) => 'z' + i),
 ];
 
+/** 赤い5は m0 p0 s0 と書く(計算用ライブラリと同じ書き方) */
+export function isRed(code: string): boolean {
+  return code[0] !== 'z' && code[1] === '0';
+}
+
+/** 牌の数字。赤い5は5 */
+export function tileNum(code: string): number {
+  return isRed(code) ? 5 : Number(code[1]);
+}
+
+/** 手牌を並べる順(マンズ、ピンズ、ソーズ、字牌。赤い5は普通の5の右) */
+export function tileOrder(code: string): number {
+  return 'mpsz'.indexOf(code[0]) * 100 + tileNum(code) * 10 + (isRed(code) ? 1 : 0);
+}
+
 interface Rect { x: number; y: number; w: number; h: number }
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
@@ -46,9 +61,9 @@ function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, si
   ctx.fillText(s, x, y);
 }
 
-function drawMan(ctx: CanvasRenderingContext2D, n: number, r: Rect): void {
+function drawMan(ctx: CanvasRenderingContext2D, n: number, r: Rect, red: boolean): void {
   const size = Math.min(r.h * 0.5, r.w * 0.72);
-  text(ctx, KANJI_NUM[n - 1], r.x + r.w / 2, r.y + r.h * 0.27, size, NAVY);
+  text(ctx, KANJI_NUM[n - 1], r.x + r.w / 2, r.y + r.h * 0.27, size, red ? RED : NAVY);
   text(ctx, '萬', r.x + r.w / 2, r.y + r.h * 0.74, size, RED);
 }
 
@@ -78,7 +93,7 @@ const PIN: Record<number, { p: [number, number][]; r: number; c: string[] }> = {
   9: { p: [[0.2, 0.17], [0.5, 0.17], [0.8, 0.17], [0.2, 0.5], [0.5, 0.5], [0.8, 0.5], [0.2, 0.83], [0.5, 0.83], [0.8, 0.83]], r: 0.135, c: [BLUE, BLUE, BLUE, RED, RED, RED, GREEN, GREEN, GREEN] },
 };
 
-function drawPin(ctx: CanvasRenderingContext2D, n: number, r: Rect): void {
+function drawPin(ctx: CanvasRenderingContext2D, n: number, r: Rect, red: boolean): void {
   if (n === 1) {
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2;
@@ -97,7 +112,7 @@ function drawPin(ctx: CanvasRenderingContext2D, n: number, r: Rect): void {
     return;
   }
   const d = PIN[n];
-  d.p.forEach(([px, py], i) => dot(ctx, r.x + px * r.w, r.y + py * r.h, d.r * r.w, d.c[i]));
+  d.p.forEach(([px, py], i) => dot(ctx, r.x + px * r.w, r.y + py * r.h, d.r * r.w, red ? RED : d.c[i]));
 }
 
 function stick(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, color: string): void {
@@ -183,14 +198,14 @@ function drawBird(ctx: CanvasRenderingContext2D, r: Rect): void {
   ctx.restore();
 }
 
-function drawSou(ctx: CanvasRenderingContext2D, n: number, r: Rect): void {
+function drawSou(ctx: CanvasRenderingContext2D, n: number, r: Rect, red: boolean): void {
   if (n === 1) {
     drawBird(ctx, r);
     return;
   }
   const d = SOU[n];
   const w = r.w * (n === 8 ? 0.13 : 0.15);
-  d.p.forEach(([px, py, red]) => stick(ctx, r.x + px * r.w, r.y + py * r.h, w, d.h * r.h, red ? RED : GREEN));
+  d.p.forEach(([px, py, accent]) => stick(ctx, r.x + px * r.w, r.y + py * r.h, w, d.h * r.h, red || accent ? RED : GREEN));
 }
 
 function drawHonor(ctx: CanvasRenderingContext2D, n: number, r: Rect): void {
@@ -207,15 +222,16 @@ export function drawTileFace(code: string, assist: boolean): HTMLCanvasElement {
   cv.height = CH;
   const ctx = cv.getContext('2d')!;
   const suit = code[0];
-  const num = Number(code[1]);
+  const red = isRed(code);
+  const num = tileNum(code);
   const art: Rect = assist ? { x: 22, y: 78, w: 212, h: 246 } : { x: 18, y: 16, w: 220, h: 306 };
   ctx.save();
   ctx.shadowColor = 'rgba(70, 45, 20, 0.28)';
   ctx.shadowOffsetY = 4;
   ctx.shadowBlur = 2;
-  if (suit === 'm') drawMan(ctx, num, art);
-  else if (suit === 'p') drawPin(ctx, num, art);
-  else if (suit === 's') drawSou(ctx, num, art);
+  if (suit === 'm') drawMan(ctx, num, art, red);
+  else if (suit === 'p') drawPin(ctx, num, art, red);
+  else if (suit === 's') drawSou(ctx, num, art, red);
   else drawHonor(ctx, num, art);
   ctx.restore();
 
@@ -233,6 +249,14 @@ export function drawTileFace(code: string, assist: boolean): HTMLCanvasElement {
       ctx.arc(46, 42, 33, 0, Math.PI * 2);
       ctx.fill();
       text(ctx, String(num), 46, 44, 46, '#ffffff');
+      if (red) {
+        // 赤い5は、丸印の外側に赤い輪を足して見分けられるようにする
+        ctx.strokeStyle = RED;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(46, 42, 38, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
   }
   return cv;

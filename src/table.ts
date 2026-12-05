@@ -5,10 +5,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { sfx } from './audio';
 import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileTexture, type TileObj } from './tiles';
 
-type Ease = (t: number) => number;
-const easeInOut: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
-const easeBounce: Ease = (t) => {
+export type Ease = (t: number) => number;
+export const easeInOut: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+export const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
+export const easeBounce: Ease = (t) => {
   const n1 = 7.5625;
   const d1 = 2.75;
   if (t < 1 / d1) return n1 * t * t;
@@ -49,6 +49,10 @@ export class Table {
   active = false;
   pickable = false;
   onPick: ((code: string) => void) | null = null;
+  /** 卓の上に重ねて描く別の場面(対局画面の手牌)。奥行きは卓と別に扱う */
+  overlay: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
+  /** 毎コマ、描く直前に呼ぶ(対局画面の動き) */
+  onFrame: ((now: number) => void) | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -114,6 +118,7 @@ export class Table {
 
   setAssist(on: boolean): void {
     this.assist = on;
+    this.onAssist?.(on);
     const all: TileObj[] = [...this.tiles];
     this.boxGroup.traverse((o) => { if (o.userData.tile) all.push(o.userData.tile as TileObj); });
     this.extra.traverse((o) => { if (o.userData.tile) all.push(o.userData.tile as TileObj); });
@@ -123,6 +128,40 @@ export class Table {
   /** 図柄のキャッシュを消したあと、表示中の牌に描き直した図柄を貼り直す */
   refreshFaces(): void {
     this.setAssist(this.assist);
+  }
+
+  /** 補助表示が切り替わったとき(対局画面が自分の牌を描き直す) */
+  onAssist: ((on: boolean) => void) | null = null;
+
+  get assistOn(): boolean {
+    return this.assist;
+  }
+
+  // ---- 対局画面が使う口 ----
+
+  get scene3d(): THREE.Scene {
+    return this.scene;
+  }
+
+  /** 動きを足す。卓が表示中のときだけ進む */
+  animate(dur: number, fn: (e: number) => void, ease: Ease = easeInOut, delay = 0): Promise<void> {
+    return this.tween(dur, fn, ease, delay);
+  }
+
+  /** 卓だけを出し、箱や演出用の牌を片づける */
+  showBareTable(): void {
+    this.finishAll();
+    this.clearTiles();
+    this.boxGroup.visible = false;
+    this.matGroup.visible = true;
+  }
+
+  /** カメラを置く。shift は画面の中で卓を上へずらす割合 */
+  setView(pos: THREE.Vector3, look: THREE.Vector3, shift: number): void {
+    this.camera.position.copy(pos);
+    this.look.copy(look);
+    this.shift = shift;
+    this.applyShift();
   }
 
   private tween(dur: number, fn: (e: number) => void, ease: Ease = easeInOut, delay = 0): Promise<void> {
@@ -169,8 +208,15 @@ export class Table {
         t.group.position.y = t.home.y + t.glow * (0.24 + 0.07 * Math.sin(time * 5)) + t.hover * 0.16;
       }
     }
+    this.onFrame?.(now);
     this.camera.lookAt(this.look);
     this.renderer.render(this.scene, this.camera);
+    if (this.overlay) {
+      this.renderer.autoClear = false;
+      this.renderer.clearDepth();
+      this.renderer.render(this.overlay.scene, this.overlay.camera);
+      this.renderer.autoClear = true;
+    }
   };
 
   private moveCam(pos: THREE.Vector3, look: THREE.Vector3, dur: number): Promise<void> {
