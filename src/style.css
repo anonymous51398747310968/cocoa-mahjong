@@ -193,14 +193,15 @@ ruby rt.v { opacity: 1; }
 .topbar button:active { transform: translateY(4px); }
 .topbar button.active { background: linear-gradient(180deg, #f9c48c, #ee9d4c); color: #fff; box-shadow: 0 0 0 3px #c9853d, 0 7px 0 1px rgba(107,74,52,.22), inset 0 5px 0 rgba(255,255,255,.35); text-shadow: 0 2px 0 #c9853d; }
 
+/* 牌えらびの問い。牌の並びに重ならないよう、上の帯(ボタンは右側)の左側に置く */
 .pick-banner {
-  position: absolute; top: 116px; left: 50%; transform: translateX(-50%) scale(.7); padding: 18px 64px; border-radius: 60px;
-  background: linear-gradient(180deg, #f9a6bd, var(--pink2)); color: #fff; font-size: 44px; font-weight: 800; border: 6px solid #fff;
+  position: absolute; top: 16px; left: 48px; transform: scale(.7); transform-origin: 0 50%; padding: 9px 46px; border-radius: 60px;
+  background: linear-gradient(180deg, #f9a6bd, var(--pink2)); color: #fff; font-size: 38px; font-weight: 800; border: 5px solid #fff;
   box-shadow: 0 0 0 4px var(--pink2), 0 10px 0 2px rgba(180,60,100,.35), 0 20px 30px rgba(120,40,70,.25), inset 0 6px 0 rgba(255,255,255,.35); text-shadow: 0 3px 0 var(--pink2);
   opacity: 0; transition: opacity .2s, transform .3s cubic-bezier(.3,1.6,.5,1); pointer-events: none; white-space: nowrap;
 }
-.pick-banner.on { opacity: 1; transform: translateX(-50%); animation: bannerBob 1.6s .3s infinite; }
-@keyframes bannerBob { 0%,100% { margin-top: 0; } 50% { margin-top: -8px; } }
+.pick-banner.on { opacity: 1; transform: none; animation: bannerBob 1.6s .3s infinite; }
+@keyframes bannerBob { 0%,100% { margin-top: 0; } 50% { margin-top: -5px; } }
 
 .seats { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; }
 .seats.on { opacity: 1; }
