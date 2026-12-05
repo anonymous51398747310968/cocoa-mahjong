@@ -59,8 +59,9 @@ fs.cpSync(path.join(root, 'static/assets'), path.join(web, 'assets'), { recursiv
 const cdn = `https://cdn.jsdelivr.net/npm/@fontsource/m-plus-1p@${fontVer}`;
 const html = fs
   .readFileSync(path.join(root, 'static/index.html'), 'utf8')
-  .replace('<link rel="stylesheet" href="fonts.css">', `<link rel="stylesheet" href="${cdn}/500.css">\n<link rel="stylesheet" href="${cdn}/800.css">`);
-if (!html.includes(cdn)) throw new Error('index.html のフォント指定が見つからない');
+  .replace('<link rel="stylesheet" href="fonts.css">', `<link rel="stylesheet" href="${cdn}/500.css">\n<link rel="stylesheet" href="${cdn}/800.css">`)
+  .replace('<html lang="ja">', '<html lang="ja" data-build="web">'); // 確認版だけのお試し(文字のかざり)を出す印
+if (!html.includes(cdn) || !html.includes('data-build="web"')) throw new Error('index.html のフォント指定か html タグが見つからない');
 fs.writeFileSync(path.join(web, 'index.html'), html);
 
 console.log('build ok');

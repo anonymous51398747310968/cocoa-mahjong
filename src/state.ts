@@ -7,6 +7,12 @@ export interface Settings {
   tileAssist: boolean; // 牌の補助表示
   cocoaCall: CallSuffix;
   sound: boolean;
+  /** 対局の真ん中の表示で、点数をどちらに向けるか。me:すべて自分向き seat:それぞれの席向き */
+  scoreFacing: 'me' | 'seat';
+  /** 対局の卓の見え方。near:寄せて大きく whole:卓の全体 */
+  tableView: 'near' | 'whole';
+  /** 文字のかざり(お試し)。fonts.ts の FONT_SETS の id */
+  fontSet: string;
 }
 
 export interface SaveData {
@@ -23,7 +29,7 @@ const KEY = 'cocoa-mahjong-save-v1';
 function defaults(): SaveData {
   return {
     name: '',
-    settings: { textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true },
+    settings: { textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', fontSet: 'base' },
     progress: null,
     cleared: [],
     read: {},

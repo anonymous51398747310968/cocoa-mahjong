@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sfx } from '../audio';
+import { canvasFont } from '../fonts';
+import { save } from '../state';
 import { easeBounce, easeInOut, easeOut, type Table } from '../table';
 import { BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileOrder, tileTexture, type TileObj } from '../tiles';
 
@@ -59,6 +61,8 @@ const POND_START = 4.15; // 捨て牌の1列目の中心(真ん中の表示の�
 const PS = 1.12; // 捨て牌は少し大きくして読みやすくする
 const POND_GAP_Z = TH * PS + 0.05;
 const PANEL = 5.6;
+/** 「寄せて大きく」のカメラ。自分の捨て牌の3列目が、手牌と操作のボタンにかからない近さまで寄せる */
+const NEAR = { pos: V(0, 28, 15), look: V(0, 0, 0.4), shift: 0.04 };
 
 const WIND = ['東', '南', '西', '北'];
 
@@ -70,6 +74,14 @@ function yawOf(seat: number): number {
 /** 席から見た位置(右が +x、外側が +z)を、卓の座標に直す */
 function local(seat: number, x: number, y: number, z: number): THREE.Vector3 {
   return V(x, y, z).applyAxisAngle(UP, yawOf(seat));
+}
+
+/** 幅に収まるよう、必要なら文字を小さくして書く(6桁の点数やマイナスの点数のため) */
+function fitText(c: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, font: string, weight: number): void {
+  c.font = `${weight} ${size}px ${font}`;
+  const w = c.measureText(text).width;
+  if (w > maxW) c.font = `${weight} ${Math.floor((size * maxW) / w)}px ${font}`;
+  c.fillText(text, x, y);
 }
 
 // ---- 手牌(画面の下端に重ねて描く) ----
@@ -163,8 +175,24 @@ export class MatchView {
       this.onAssistChanged?.();
     };
     this.handScene.add(this.selfMelds);
-    // 自分の席から斜めに見下ろす。手牌を重ねるぶん、卓を画面の上寄りに置く
-    this.table.setView(V(0, 32, 18), V(0, 0, 0), 0.06);
+    this.applyCamera();
+  }
+
+  /** 設定(卓の見え方)に合わせてカメラを置く。自分の席から斜めに見下ろし、手牌を重ねるぶん卓を上寄りに置く */
+  applyCamera(): void {
+    if (save.settings.tableView === 'near') this.table.setView(NEAR.pos, NEAR.look, NEAR.shift);
+    else this.table.setView(V(0, 32, 18), V(0, 0, 0), 0.06);
+  }
+
+  /** 設定が変わったとき、真ん中の表示とカメラを直す */
+  applyPrefs(): void {
+    this.applyCamera();
+    this.redrawPanel();
+  }
+
+  /** 真ん中の表示を描き直す(字が届いたときなど) */
+  redrawPanel(): void {
+    if (this.panelState) this.updatePanel(this.panelState);
   }
 
   close(): void {
@@ -313,37 +341,68 @@ export class MatchView {
     bg.addColorStop(1, '#3f2a1f');
     c.fillStyle = bg;
     c.fillRect(0, 0, W, W);
-    // 中央
+    // 縁取り: 金の線を二重に、角に小さな菱形
+    const frame = (inset: number, r: number): void => {
+      c.beginPath();
+      c.roundRect(inset, inset, W - inset * 2, W - inset * 2, r);
+    };
+    c.lineWidth = 8;
+    c.strokeStyle = '#c99667';
+    frame(22, 40);
+    c.stroke();
+    c.lineWidth = 3;
+    c.setLineDash([14, 12]);
+    c.strokeStyle = 'rgba(255,226,180,.35)';
+    frame(40, 28);
+    c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = '#e9b97e';
+    for (const [x, y] of [[22, 22], [W - 22, 22], [22, W - 22], [W - 22, W - 22]]) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(Math.PI / 4);
+      c.fillRect(-13, -13, 26, 26);
+      c.restore();
+    }
+    // 中央。点数を自分向きにそろえるときは、左右の辺に点数を立てて置くぶん、中央を小さくする
+    const facingMe = save.settings.scoreFacing === 'me';
+    const k = facingMe ? 0.8 : 1;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = '#fff3dc';
-    c.font = `800 150px ${font}`;
-    c.fillText(p.round, W / 2, W / 2 - 92);
-    c.font = `800 96px ${font}`;
+    c.font = `${canvasFont.decoW} ${150 * k}px ${canvasFont.deco}`;
+    c.fillText(p.round, W / 2, W / 2 - 92 * k);
+    if (canvasFont.decoStroke) {
+      c.strokeStyle = '#fff3dc';
+      c.lineWidth = 150 * k * canvasFont.decoStroke;
+      c.strokeText(p.round, W / 2, W / 2 - 92 * k);
+    }
+    c.font = `800 ${96 * k}px ${font}`;
     c.fillStyle = '#ffd99a';
-    c.fillText(`残り ${p.remaining}`, W / 2, W / 2 + 40);
+    c.fillText(`残り ${p.remaining}`, W / 2, W / 2 + 40 * k);
     // 本場と、場に出ているリーチ棒
-    c.font = `800 62px ${font}`;
+    const hy = W / 2 + 140 * k;
+    c.font = `800 ${62 * k}px ${font}`;
     c.fillStyle = 'rgba(255,243,220,.85)';
-    c.fillText(`${p.honba}本場`, W / 2 - 110, W / 2 + 140);
+    c.fillText(`${p.honba}本場`, W / 2 - 110 * k, hy);
     c.fillStyle = '#fffdf6';
-    c.fillRect(W / 2 + 30, W / 2 + 128, 110, 22);
+    c.fillRect(W / 2 + 30 * k, hy - 12 * k, 110 * k, 22 * k);
     c.fillStyle = '#e2453d';
     c.beginPath();
-    c.arc(W / 2 + 85, W / 2 + 139, 8, 0, Math.PI * 2);
+    c.arc(W / 2 + 85 * k, hy - 1 * k, 8 * k, 0, Math.PI * 2);
     c.fill();
     c.fillStyle = 'rgba(255,243,220,.85)';
     c.textAlign = 'left';
-    c.fillText(`×${p.kyotaku}`, W / 2 + 152, W / 2 + 140);
+    c.fillText(`×${p.kyotaku}`, W / 2 + 152 * k, hy);
     c.textAlign = 'center';
     // 4辺。手番の人の辺を光らせる
     for (let i = 0; i < 4; i++) {
       const s = this.seats[i];
       if (!s) continue;
+      const on = p.turn === i;
       c.save();
       c.translate(W / 2, W / 2);
       c.rotate((-i * Math.PI) / 2);
-      const on = p.turn === i;
       if (on) {
         const gl = c.createLinearGradient(0, 330, 0, 512);
         gl.addColorStop(0, 'rgba(255,214,120,0)');
@@ -353,18 +412,22 @@ export class MatchView {
         c.fillStyle = '#ffd36e';
         c.fillRect(-300, 494, 600, 18);
       }
-      // 風
+      // 自分向きにそろえるときは、辺の場所だけ回して、文字は回さない
+      if (facingMe) c.rotate((i * Math.PI) / 2);
+      const side = facingMe && i % 2 === 1;
+      // 左右の辺は幅が狭いので、風を上、点数を下に積む
+      const sx = i === 1 ? 362 : -362;
+      const wind = side ? { x: sx, y: -100 } : { x: -250, y: facingMe && i === 2 ? -418 : 418 };
+      const score = side ? { x: sx, y: 46, w: 250, size: 100 } : { x: 60, y: wind.y, w: 400, size: 106 };
       c.fillStyle = s.wind === 0 ? '#e2668a' : '#fff3dc';
       c.beginPath();
-      c.arc(-250, 418, 60, 0, Math.PI * 2);
+      c.arc(wind.x, wind.y - 4, 60, 0, Math.PI * 2);
       c.fill();
       c.fillStyle = s.wind === 0 ? '#fff' : '#5d3f2e';
       c.font = `800 80px ${font}`;
-      c.fillText(WIND[s.wind], -250, 422);
-      // 点数
+      c.fillText(WIND[s.wind], wind.x, wind.y);
       c.fillStyle = on ? '#ffe7a8' : '#fff3dc';
-      c.font = `800 106px ${font}`;
-      c.fillText(String(s.score), 60, 422);
+      fitText(c, String(s.score), score.x, score.y, score.w, score.size, canvasFont.num, canvasFont.numW);
       c.restore();
     }
     this.panelTex.needsUpdate = true;
@@ -381,8 +444,9 @@ export class MatchView {
     for (let seat = 0; seat < 4; seat++) {
       const s = this.seats[seat];
       const mg = new THREE.Group();
-      // 鳴いた牌は、その人の右手前に寝かせる。右端から左へ並べる
-      let x = 12.6;
+      // 鳴いた牌は、その人の右手前に寝かせる。右端から左へ並べる。
+      // 左の人の右手前は画面の左下で、自分の手牌に隠れるので、少し内側から並べる
+      let x = seat === 3 ? 8.8 : 12.6;
       // 自分の鳴いた牌は、手牌と同じ場面(画面の右下)に出す
       for (const m of seat === 0 ? [] : [...s.melds].reverse()) {
         for (let i = m.codes.length - 1; i >= 0; i--) {

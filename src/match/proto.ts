@@ -167,6 +167,7 @@ export class MatchProto {
     this.pool = pool;
     this.remaining = pool.length;
 
+    this.root.dataset.view = save.settings.tableView;
     this.view.open();
     this.view.setSeats(this.seats);
     this.view.buildWall(0, 7);
@@ -185,6 +186,17 @@ export class MatchProto {
     await wait(0.6);
     if (run !== this.runId) return;
     this.drawSelf(firstDraw, false);
+  }
+
+  /** 設定(点数の向き、卓の見え方)が変わったとき */
+  applyPrefs(): void {
+    this.root.dataset.view = save.settings.tableView;
+    if (this.active) this.view.applyPrefs();
+  }
+
+  /** 真ん中の表示を描き直す(字が届いたとき) */
+  redrawPanel(): void {
+    if (this.active) this.view.redrawPanel();
   }
 
   stop(): void {

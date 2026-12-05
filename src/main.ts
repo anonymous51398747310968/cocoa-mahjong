@@ -7,6 +7,7 @@ import { CHAPTERS, COMING } from './scenario';
 import { persist, save } from './state';
 import { MatchProto } from './match/proto';
 import { Table } from './table';
+import { FONT_SETS, applyFontSet, isWebBuild, preloadLabels } from './fonts';
 import { clearTileTextures, drawTileFace, preloadTileFont } from './tiles';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -94,18 +95,47 @@ function seg(id: string, options: [string, string][], current: string): string {
   return `<div class="seg" data-seg="${id}">${options.map(([v, l]) => `<button data-v="${v}" class="${v === current ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
 }
 
+const FONT_NOTE = '見出し・名前・ボタン・宣言の字と、点数の数字が変わります(お試しは確認版だけ)';
+function fontRow(current: string): string {
+  preloadLabels();
+  const btns = FONT_SETS.map((f) => {
+    const style = f.deco ? ` style="font-family:'${f.deco.family}','M PLUS 1p',sans-serif;font-weight:${f.deco.weight};font-synthesis:none"` : '';
+    return `<button data-v="${f.id}" class="${f.id === current ? 'sel' : ''}"${style}>${f.label}</button>`;
+  });
+  return `<div class="row wide"><div><div class="label">文字のかざり（お試し）</div><div class="note" id="fontNote">${FONT_NOTE}</div></div><div class="seg" data-seg="font">${btns.join('')}</div></div>`;
+}
+
+let settingsTab: 'basic' | 'match' = 'basic';
 function openSettings(): void {
   const s = save.settings;
   const p = openPanel(`
     <h2>設定</h2>
+    <div class="tabs seg"><button data-tab="basic">全般</button><button data-tab="match">対局・見た目</button></div>
     <div class="body">
-      <div class="row"><div class="label">文字の速さ</div>${seg('speed', [['0', 'おそい'], ['1', 'ふつう'], ['2', 'はやい'], ['3', '一瞬']], String(s.textSpeed))}</div>
-      <div class="row"><div><div class="label">牌の補助表示</div><div class="note">牌に数字や読み方を小さく表示します</div></div>${seg('assist', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
-      <div class="row"><div class="label">ココアからの呼び方</div>${seg('call', [['ちゃん', 'ちゃん'], ['くん', 'くん'], ['さん', 'さん']], s.cocoaCall)}</div>
-      <div class="row"><div class="label">音</div>${seg('sound', [['1', 'オン'], ['0', 'オフ']], s.sound ? '1' : '0')}</div>
-      <div class="row"><div><div class="label">全画面表示</div><div class="note">キーボードの F11 で切り替えできます</div></div></div>
+      <div class="tabpage" data-page="basic">
+        <div class="row"><div class="label">文字の速さ</div>${seg('speed', [['0', 'おそい'], ['1', 'ふつう'], ['2', 'はやい'], ['3', '一瞬']], String(s.textSpeed))}</div>
+        <div class="row"><div><div class="label">牌の補助表示</div><div class="note">牌に数字や読み方を小さく表示します</div></div>${seg('assist', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
+        <div class="row"><div class="label">ココアからの呼び方</div>${seg('call', [['ちゃん', 'ちゃん'], ['くん', 'くん'], ['さん', 'さん']], s.cocoaCall)}</div>
+        <div class="row"><div class="label">音</div>${seg('sound', [['1', 'オン'], ['0', 'オフ']], s.sound ? '1' : '0')}</div>
+        <div class="row"><div><div class="label">全画面表示</div><div class="note">キーボードの F11 で切り替えできます</div></div></div>
+      </div>
+      <div class="tabpage" data-page="match">
+        <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
+        <div class="row"><div><div class="label">真ん中の点数の向き</div><div class="note">「各席向き」は本物の卓と同じく、それぞれの席の方を向きます</div></div>${seg('facing', [['me', '自分向き'], ['seat', '各席向き']], s.scoreFacing)}</div>
+        ${isWebBuild() ? fontRow(s.fontSet) : ''}
+      </div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  const showTab = (t: typeof settingsTab): void => {
+    settingsTab = t;
+    p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === t));
+    p.querySelectorAll<HTMLElement>('.tabpage').forEach((g) => { g.hidden = g.dataset.page !== t; });
+  };
+  showTab(settingsTab);
+  p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+    showTab(b.dataset.tab as typeof settingsTab);
+    sfx('select');
+  }));
   p.querySelectorAll<HTMLElement>('[data-seg]').forEach((g) => {
     g.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
@@ -117,6 +147,21 @@ function openSettings(): void {
         case 'assist': s.tileAssist = v === '1'; table.setAssist(s.tileAssist); break;
         case 'call': s.cocoaCall = v as typeof s.cocoaCall; break;
         case 'sound': s.sound = v === '1'; break;
+        case 'view': s.tableView = v as typeof s.tableView; match.applyPrefs(); break;
+        case 'facing': s.scoreFacing = v as typeof s.scoreFacing; match.applyPrefs(); break;
+        case 'font': {
+          s.fontSet = v;
+          const note = p.querySelector<HTMLElement>('#fontNote')!;
+          note.textContent = '読み込んでいます…';
+          note.classList.remove('warn');
+          void applyFontSet(v).then((ok) => {
+            if (s.fontSet !== v) return;
+            note.textContent = ok ? FONT_NOTE : '字を読み込めませんでした。ネットにつながっているか確かめてください';
+            note.classList.toggle('warn', !ok);
+            match.redrawPanel();
+          });
+          break;
+        }
       }
       persist();
       sfx('select');
@@ -333,11 +378,17 @@ void preloadTileFont().then(() => {
   table.setAssist(save.settings.tileAssist);
   showTitle();
   // 確認版はフォントをネットから読むので、待ち時間を過ぎてから届くことがある。届いたら牌の図柄を描き直す
-  document.fonts.addEventListener('loadingdone', () => {
-    clearTileTextures();
-    table.refreshFaces();
+  document.fonts.addEventListener('loadingdone', (e) => {
+    const faces = (e as FontFaceSetLoadEvent).fontfaces ?? [];
+    if (!faces.length || faces.some((f) => f.family.replace(/["']/g, '') === 'M PLUS 1p')) {
+      clearTileTextures();
+      table.refreshFaces();
+    }
+    match.redrawPanel();
   });
 });
+// 文字のかざり(お試し)。確認版でなければ何もしない
+if (save.settings.fontSet !== 'base') void applyFontSet(save.settings.fontSet).then(() => match.redrawPanel());
 
 // 動作確認用
 (window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch };

@@ -94,7 +94,12 @@ export class MatchHud {
   /** 「リーチ」などの宣言を、画面の真ん中に大きく出す */
   flash(text: string, color: string): void {
     const el = $(this.root, '#mtFlash');
-    el.innerHTML = `<span style="--c:${color}">${text}</span>`;
+    // 後ろに光の筋と帯、まわりに星を散らす
+    const stars = [[-520, -120, 0], [500, -150, 0.06], [-430, 140, 0.12], [560, 110, 0.04], [-90, -200, 0.1], [120, 190, 0.16]]
+      .map(([x, y, d]) => `<i style="--x:${x}px;--y:${y}px;animation-delay:${d}s">✦</i>`)
+      .join('');
+    el.style.setProperty('--c', color);
+    el.innerHTML = `<div class="burst"></div><div class="band"></div>${stars}<span>${text}</span>`;
     el.classList.remove('on');
     void el.offsetWidth;
     el.classList.add('on');
