@@ -1,7 +1,7 @@
 // ノベルパートの進行役。シナリオの命令を順に実行し、画面に反映する。
 import { playBgm, sfx } from './audio';
 import { CAFE_BACK, CAFE_FRONT, svgUrl } from './art';
-import { CHARS, bgImage, callName, charIcon, charImage, placeholderSvg } from './chars';
+import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
@@ -10,14 +10,21 @@ import type { Table } from './table';
 
 class Abort extends Error {}
 
+/**
+ * 漫符から、そのセリフのあいだだけの顔(顔枠のアイコン用)。表情の指定(face)があれば、そちらが優先。
+ * 指定の無い漫符(？や…)は、今の顔のまま。
+ */
+const EMOTE_FACE: Partial<Record<Emote, Face>> = { heart: 'smile', note: 'smile', sparkle: 'smile', sweat: 'trouble', bang: 'surprise' };
+
 /** 章で使う字を、本文の字(body)と、かざりの字(deco)に分けて集める。先読みに使う */
-function chapterGlyphs(script: Cmd[]): { body: string; deco: string } {
+function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: Set<Who> } {
+  const speakers = new Set<Who>();
   let body = '';
   let deco = '用語集に「」を追加';
   const walk = (list: Cmd[]): void => {
     for (const c of list) {
       switch (c.t) {
-        case 'say': body += c.text; if (c.who !== 'narr') deco += CHARS[c.who].name; break;
+        case 'say': body += c.text; if (c.who !== 'narr') { deco += CHARS[c.who].name; speakers.add(c.who); } break;
         case 'choice': c.options.forEach((o) => { body += o.label; walk(o.then); }); break;
         case 'quiz': c.options.forEach((o) => { body += o.label; }); walk(c.hint); break;
         case 'pick': deco += c.prompt; walk(c.hint); break;
@@ -28,7 +35,7 @@ function chapterGlyphs(script: Cmd[]): { body: string; deco: string } {
     }
   };
   walk(script);
-  return { body: body + Object.values(CHARS).map((ch) => ch.name).join(''), deco };
+  return { body: body + Object.values(CHARS).map((ch) => ch.name).join(''), deco, speakers };
 }
 
 const SPEED = [58, 32, 15, 0];
@@ -103,6 +110,10 @@ export function formatText(raw: string, who: Who): { html: string; plain: string
 export class Novel {
   private runId = 0;
   private slots = new Map<Who, Slot>();
+  /** キャラの今の顔。立ち絵が出ていない(卓の場面)ときも覚えておき、顔枠のアイコンに使う */
+  private faces = new Map<Who, Face>();
+  /** 卓のまわりの顔枠に、いま出している顔 */
+  private seatFaces = new Map<Who, Face>();
   private advance: (() => void) | null = null;
   private finishTyping: (() => void) | null = null;
   private curRead = false;
@@ -211,6 +222,8 @@ export class Novel {
   private resetStage(): void {
     this.slots.forEach((s) => s.el.remove());
     this.slots.clear();
+    this.faces.clear();
+    this.seatFaces.clear();
     $('prop').innerHTML = '';
     $('choices').innerHTML = '';
     $('pickBanner').classList.remove('on');
@@ -238,6 +251,8 @@ export class Novel {
     // 章で使う字を先に読ませておく(文を出すたびの待ちを減らす)
     const g = chapterGlyphs(ch.script);
     warmGlyphs(g.body, g.deco);
+    // 顔枠の表情の絵も先に読んでおく(セリフのたびに読むと、一瞬空になる)
+    for (const who of g.speakers) for (const f of ['normal', 'smile', 'surprise', 'trouble', 'proud'] as Face[]) void charIcon(who, f);
     let start = 0;
     let setup: Cmd[] = [];
     if (fromScene) {
@@ -421,6 +436,8 @@ export class Novel {
   setMode3d(on: boolean): void {
     $('world').classList.toggle('mode3d', on);
     this.table.active = on;
+    // 卓に移ったら、顔はふつうに戻す(途中の場面から再開したときと同じ顔で始まるように)
+    if (on) for (const who of [...this.faces.keys(), ...this.slots.keys()]) void this.setFace(who, 'normal');
   }
 
   private async setSeats(on: boolean): Promise<void> {
@@ -430,8 +447,10 @@ export class Novel {
       return;
     }
     const seat = async (cls: string, who: Who | null, name: string): Promise<string> => {
-      const icon = who ? await this.iconHtml(who) : `<div class="icon you">${Array.from(name)[0] ?? '★'}</div>`;
-      return `<div class="seat ${cls}">${icon}<div class="seat-name">${name}</div></div>`;
+      const face = who ? this.faces.get(who) ?? 'normal' : 'normal';
+      if (who) this.seatFaces.set(who, face);
+      const icon = who ? await iconHtml(who, face) : `<div class="icon you">${Array.from(name)[0] ?? '★'}</div>`;
+      return `<div class="seat ${cls}" ${who ? `data-who="${who}"` : ''}>${icon}<div class="seat-name">${name}</div></div>`;
     };
     el.innerHTML =
       (await seat('top', 'cocoa', CHARS.cocoa.name)) +
@@ -441,14 +460,20 @@ export class Novel {
     el.classList.add('on');
   }
 
-  private async iconHtml(who: Who): Promise<string> {
-    if (who === 'narr') return '';
-    const c = CHARS[who];
-    const ic = await charIcon(who);
-    if (ic) {
-      return `<div class="icon ${ic.crop ? 'crop' : ''}" style="background-color:${c.color};border-color:${c.dark}"><img src="${ic.url}" alt=""></div>`;
+  /** 卓のまわりの顔枠を、話している人は face に、ほかの人は今の顔にそろえる */
+  private async updateSeatFaces(speaker: Who, face: Face): Promise<void> {
+    const host = $('seats');
+    if (!host.classList.contains('on')) return;
+    for (const el of host.querySelectorAll<HTMLElement>('.seat[data-who]')) {
+      const who = el.dataset.who as Who;
+      const want = who === speaker ? face : this.faces.get(who) ?? 'normal';
+      if (this.seatFaces.get(who) === want) continue;
+      this.seatFaces.set(who, want);
+      const html = await iconHtml(who, want);
+      if (this.seatFaces.get(who) !== want) continue;
+      el.querySelector('.icon')?.remove();
+      el.insertAdjacentHTML('afterbegin', html);
     }
-    return `<div class="icon" style="background-color:${c.color};border-color:${c.dark};color:#fff">${Array.from(c.name)[0]}</div>`;
   }
 
   // ---- キャラクター ----
@@ -474,6 +499,7 @@ export class Novel {
   }
 
   private async setFace(who: Who, face: Face, force = false): Promise<void> {
+    this.faces.set(who, face);
     const s = this.slots.get(who);
     if (!s || (!force && s.face === face)) return;
     s.face = face;
@@ -517,12 +543,28 @@ export class Novel {
       name.style.display = 'none';
       $('msgIcon').innerHTML = '';
     } else {
+      // 話す人が替わったら(地の文のあとも)、名札に光を走らせる
+      const fresh = name.textContent !== CHARS[who].name || name.style.display === 'none';
       name.style.display = '';
+      if (fresh) {
+        name.classList.remove('shine');
+        void name.offsetWidth;
+        name.classList.add('shine');
+      }
       name.textContent = CHARS[who].name;
       name.style.setProperty('--c1', CHARS[who].color);
       name.style.setProperty('--c2', CHARS[who].dark);
-      $('msgIcon').innerHTML = await this.iconHtml(who);
+      // 顔枠は、表情の指定 → 漫符から決まる顔 → 今の顔 の順に選ぶ
+      const face = c.face ?? (c.emote ? EMOTE_FACE[c.emote] : undefined) ?? this.faces.get(who) ?? 'normal';
+      const html = await iconHtml(who, face);
       this.check(id);
+      // 同じ人の顔が変わったときだけ、顔枠を弾ませる
+      const box = $('msgIcon');
+      const pop = box.dataset.who === who && box.dataset.face !== face;
+      box.innerHTML = pop ? html.replace('class="icon', 'class="icon pop') : html;
+      box.dataset.who = who;
+      box.dataset.face = face;
+      void this.updateSeatFaces(who, face);
     }
     this.slots.forEach((s, w) => {
       s.el.classList.toggle('speaking', w === who);

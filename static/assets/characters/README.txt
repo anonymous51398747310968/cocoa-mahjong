@@ -28,7 +28,15 @@
 
 ■ 顔アイコン(任意)
   cocoa_icon.png など。512 × 512 px くらいの正方形で、顔を中央に。
-  無い場合は、立ち絵の上半分を丸く切り抜いて使います。
+  無い場合は、立ち絵の顔のあたりを丸く切り抜いて使います。
+
+  顔アイコンも、場面に合わせて表情が変わります。表情の顔アイコンは、
+  ふだんは表情差分の立ち絵(cocoa_smile.png など)から切り抜きます。
+  専用の絵を使いたいときは、名前のあとに _icon_表情名 を付けて置いてください。
+  cocoa_icon_smile.png     …… 笑顔
+  cocoa_icon_surprise.png  …… 驚き
+  cocoa_icon_trouble.png   …… 困り
+  cocoa_icon_proud.png     …… 得意げ
 
 ■ 背景(assets/bg/ に置きます。すべて任意、1920 × 1080 px、人物なし)
   rabbithouse.png        …… 会話シーンの背景(喫茶店の店内)

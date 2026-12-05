@@ -7,6 +7,7 @@ import { CHAPTERS, COMING } from './scenario';
 import { persist, save } from './state';
 import { MatchProto } from './match/proto';
 import { Table } from './table';
+import { openCropTool } from './croptool';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { clearTileTextures, drawTileFace, preloadTileFont, tileFontReady } from './tiles';
 
@@ -248,11 +249,14 @@ function showTitle(): void {
     return `<div class="ft" style="left:${left}%;--w:${w}px;--d:${d}s;--dl:${dl}s;--r0:${r0}deg;--r1:${r0 + (i % 2 ? 50 : -50)}deg"><img src="${face(c)}" alt=""></div>`;
   }).join('');
   const letters = Array.from('まーじゃん教室').map((c) => `<span>${c}</span>`).join('');
+  // ロゴのまわりの星: [横, 縦, 大きさ, 色, 出る時間]
+  const twinkles = ([[-650, -40, 64, '#f48aa8', 0.7], [-560, 120, 40, '#f0b429', 0.85], [640, -70, 54, '#f0b429', 0.75], [700, 90, 38, '#f48aa8', 0.9], [-300, -150, 34, '#9fdcb4', 0.95], [330, -150, 40, '#9fdcb4', 1.0]] as const)
+    .map(([x, y, sz, c, d]) => `<i class="tw" style="--x:${x}px;--y:${y}px;--s:${sz}px;--c:${c};--d:${d}s">✦</i>`).join('');
   const ic = (d: string): string => `<svg viewBox="0 0 32 32">${d}</svg>`;
   const html = `
     <div class="rays"></div>
     <div class="float-tiles">${floats}</div>
-    <div class="logo"><div class="small">ココア先生の</div><div class="big">${letters}</div><div class="tag">はじめての麻雀レッスン</div></div>
+    <div class="logo">${twinkles}<div class="small">ココア先生の</div><div class="big">${letters}</div><div class="tag">はじめての麻雀レッスン</div></div>
     <div class="menu">
       <button class="main" id="tNew">${ic('<path d="M10 6l16 10-16 10z"/>')}はじめから</button>
       <button id="tCont" ${save.progress ? '' : 'disabled'}>${ic('<path d="M9 4h14v24l-7-6-7 6z"/>')}つづきから</button>
@@ -261,12 +265,13 @@ function showTitle(): void {
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">確認版　オープニングと第1章、フリー対局の試作を遊べます</div>`;
+    <div class="foot">確認版　オープニングと第1章、フリー対局の試作を遊べます</div>
+    ${document.documentElement.dataset.build === 'web' ? '<button class="tool-btn" id="tCrop">顔枠の調整</button>' : ''}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
   probe.innerHTML = html;
   const deco = (probe.querySelector('.logo')?.textContent ?? '') + (probe.querySelector('.menu')?.textContent ?? '');
-  void waitGlyphs(probe.querySelector('.foot')?.textContent ?? '', deco).then(() => showTitleNow(t, html));
+  void waitGlyphs((probe.querySelector('.foot')?.textContent ?? '') + (probe.querySelector('.tool-btn')?.textContent ?? ''), deco).then(() => showTitleNow(t, html));
 }
 
 function showTitleNow(t: HTMLElement, html: string): void {
@@ -293,6 +298,13 @@ function showTitleNow(t: HTMLElement, html: string): void {
   t.querySelector('#tFree')!.addEventListener('click', () => { sfx('select'); startMatch(); });
   t.querySelector('#tGloss')!.addEventListener('click', () => { sfx('select'); openGlossary(); });
   t.querySelector('#tSet')!.addEventListener('click', () => { sfx('select'); openSettings(); });
+  t.querySelector('#tCrop')?.addEventListener('click', () => { sfx('select'); openCrop(); });
+}
+
+/** 顔枠の調整(作者用。確認版のタイトルから開く) */
+function openCrop(): void {
+  const p = openPanel('<h2>顔枠の調整</h2><div class="body center">絵を読み込んでいます…</div>');
+  void openCropTool(p, closePanel);
 }
 
 // ---- 対局(試作) ----
@@ -386,4 +398,4 @@ void preloadTileFont().then(() => {
 });
 
 // 動作確認用
-(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch };
+(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch, openCrop };

@@ -183,6 +183,8 @@ export class MatchProto {
     this.view.setHand(this.hand, null, false);
     this.updateKeys();
     this.setTurn(0);
+    // リーチをかけているココアは、得意げな顔で始まる
+    this.hud.setFace(2, 'proud', 2600);
     await wait(0.6);
     if (run !== this.runId) return;
     this.drawSelf(firstDraw, false);
@@ -281,9 +283,10 @@ export class MatchProto {
       const ok = new Set(this.riichiChoices());
       for (const s of this.view.handSlots()) s.locked = !ok.has(s.code);
       this.hud.flash('リーチ', '#e2668a');
+      for (const seat of [1, 2, 3]) this.hud.setFace(seat, 'surprise', 1600);
       this.refreshActs();
     } else if (id === 'tsumo') {
-      this.finishWin('ツモ', '#ee9d4c');
+      this.finishWin('ツモ', '#ee9d4c', null);
     } else if (id === 'pon' || id === 'ron' || id === 'pass') {
       const c = this.choose;
       this.choose = null;
@@ -292,7 +295,10 @@ export class MatchProto {
     }
   }
 
-  private finishWin(word: string, color: string): void {
+  /** from は振り込んだ席(ツモなら null) */
+  private finishWin(word: string, color: string, from: number | null): void {
+    // 振り込んだ人は困り顔、ほかの人はびっくり。先生のココアは、振り込んでいなければ笑顔でほめる
+    for (const seat of [1, 2, 3]) this.hud.setFace(seat, seat === from ? 'trouble' : seat === 2 ? 'smile' : 'surprise');
     this.myTurn = false;
     this.view.handEnabled = false;
     this.hud.setActs([], () => undefined);
@@ -365,7 +371,7 @@ export class MatchProto {
       if (run !== this.runId) return;
       const c = await this.offerCall(seat, code);
       if (run !== this.runId) return;
-      if (c === 'ron') return this.finishWin('ロン', '#ee9d4c');
+      if (c === 'ron') return this.finishWin('ロン', '#ee9d4c', seat);
       if (c === 'pon') return this.pon(seat, code);
     }
     if (!this.pool.length) return this.ryukyoku();
@@ -410,6 +416,7 @@ export class MatchProto {
   private async pon(seat: number, code: string): Promise<void> {
     sfx('select');
     this.hud.flash('ポン', '#3f9a62');
+    this.hud.setFace(seat, 'surprise', 1800);
     this.seats[seat].discards.pop();
     this.view.popDiscard(seat);
     // 手から同じ牌を2枚。赤い5は残せるなら残す

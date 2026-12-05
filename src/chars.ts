@@ -1,5 +1,6 @@
 // キャラクターの定義と画像の読み込み。
 // 画像は assets/characters/ に置かれたものを使い、無ければ仮表示にする。
+import { DEFAULT_CROP, cropOf, type Crop } from './icon-crops';
 import type { Face, Who } from './script';
 import { save } from './state';
 
@@ -40,7 +41,8 @@ function probe(url: string): Promise<string | null> {
   if (!p) {
     p = new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => resolve(url);
+      // 絵をほどき終えてから使う(差し替えたときに一瞬空になるのを防ぐ)
+      img.onload = () => void img.decode().catch(() => undefined).then(() => resolve(url));
       img.onerror = () => resolve(null);
       img.src = url;
     });
@@ -60,13 +62,50 @@ export async function charImage(who: Who, face: Face): Promise<string | null> {
   return probe(`${base}.png`);
 }
 
-/** 卓上の顔枠用。専用アイコンがあれば優先 */
-export async function charIcon(who: Who): Promise<{ url: string; crop: boolean } | null> {
+/** 顔枠に使える絵の住所。src は 'icon'(顔アイコン)か 'sprite'(立ち絵) */
+export function iconUrl(who: Exclude<Who, 'narr'>, face: Face, src: Crop['src']): string {
+  const base = `assets/characters/${who}`;
+  const suf = face === 'normal' ? '' : `_${face}`;
+  return src === 'icon' ? `${base}_icon${suf}.png` : `${base}${suf}.png`;
+}
+
+/** その絵が置かれているか */
+export async function hasImage(url: string): Promise<boolean> {
+  return !!(await probe(url));
+}
+
+/**
+ * 顔枠(丸いアイコン)用の絵と、切り抜き位置。
+ * 作者が調整ツールで決めた値があれば、それを使う(icon-crops.ts)。
+ * 無ければ、顔アイコン({who}_icon.png、表情は {who}_icon_{face}.png)→ 立ち絵({who}.png、{who}_{face}.png)の順に探す。
+ * その表情の絵が無ければ、ふつうの顔にする。
+ */
+export async function charIcon(who: Who, face: Face = 'normal'): Promise<{ url: string; crop: Omit<Crop, 'src'> } | null> {
   if (who === 'narr') return null;
-  const icon = await probe(`assets/characters/${who}_icon.png`);
-  if (icon) return { url: icon, crop: false };
-  const body = await probe(`assets/characters/${who}.png`);
-  return body ? { url: body, crop: true } : null;
+  const set = cropOf(who, face);
+  if (set) {
+    const url = await probe(iconUrl(who, face, set.src));
+    if (url) return { url, crop: set };
+  }
+  for (const src of ['icon', 'sprite'] as const) {
+    const url = await probe(iconUrl(who, face, src));
+    if (url) return { url, crop: DEFAULT_CROP[src] };
+  }
+  return face === 'normal' ? null : charIcon(who, 'normal');
+}
+
+/** 切り抜いた絵の img */
+export function cropImg(url: string, c: Omit<Crop, 'src'>): string {
+  return `<img src="${url}" alt="" style="width:${c.w}%;left:${c.l}%;top:${c.t}%">`;
+}
+
+/** 顔枠の中身(HTML)。絵が無ければ名前の1文字目 */
+export async function iconHtml(who: Who, face: Face = 'normal'): Promise<string> {
+  if (who === 'narr') return '';
+  const c = CHARS[who];
+  const ic = await charIcon(who, face);
+  if (ic) return `<div class="icon crop" style="background-color:${c.color};border-color:${c.dark}">${cropImg(ic.url, ic.crop)}</div>`;
+  return `<div class="icon" style="background-color:${c.color};border-color:${c.dark};color:#fff">${Array.from(c.name)[0]}</div>`;
 }
 
 export function bgImage(name: string): Promise<string | null> {

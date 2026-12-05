@@ -1,6 +1,6 @@
 // 対局画面の、3Dの上に重ねる表示(ドラ表示、顔枠、ボタン、キーの案内、宣言の文字)。
-import { CHARS, charIcon } from '../chars';
-import type { Who } from '../script';
+import { CHARS, iconHtml } from '../chars';
+import type { Face, Who } from '../script';
 import { drawTileFace } from '../tiles';
 
 const WIND = ['東', '南', '西', '北'];
@@ -27,7 +27,16 @@ function tileImg(code: string | null, assist: boolean): string {
 export class MatchHud {
   constructor(private root: HTMLElement) {}
 
+  private seats: SeatInfo[] = [];
+  /** 顔枠にいま出している顔と、ふつうの顔に戻すタイマー */
+  private shown: Face[] = [];
+  private timers: number[] = [];
+
   async build(seats: SeatInfo[], note: string): Promise<void> {
+    this.timers.forEach((t) => clearTimeout(t));
+    this.seats = seats;
+    this.shown = seats.map(() => 'normal');
+    this.timers = [];
     const frames = await Promise.all(seats.map((s, i) => this.seatHtml(s, i)));
     this.root.innerHTML = `
       <div class="mt-dora"><div class="lbl">ドラ表示</div><div class="tiles" id="mtDora"></div></div>
@@ -44,16 +53,7 @@ export class MatchHud {
   }
 
   private async seatHtml(s: SeatInfo, i: number): Promise<string> {
-    let icon: string;
-    if (!s.who || s.who === 'narr') {
-      icon = `<div class="icon you">${Array.from(s.name)[0] ?? '★'}</div>`;
-    } else {
-      const c = CHARS[s.who];
-      const ic = await charIcon(s.who);
-      icon = ic
-        ? `<div class="icon ${ic.crop ? 'crop' : ''}" style="background-color:${c.color};border-color:${c.dark}"><img src="${ic.url}" alt=""></div>`
-        : `<div class="icon" style="background-color:${c.color};border-color:${c.dark}">${Array.from(c.name)[0]}</div>`;
-    }
+    const icon = !s.who || s.who === 'narr' ? `<div class="icon you">${Array.from(s.name)[0] ?? '★'}</div>` : await iconHtml(s.who);
     const color = s.who && s.who !== 'narr' ? CHARS[s.who].dark : '#d9822b';
     return `<div class="mt-seat s${i}" id="mtSeat${i}" style="--c:${color}">
       <div class="face">${icon}<div class="wind ${s.wind === 0 ? 'oya' : ''}">${WIND[s.wind]}</div><div class="rii">リーチ</div></div>
@@ -68,6 +68,26 @@ export class MatchHud {
 
   setTurn(seat: number): void {
     this.root.querySelectorAll('.mt-seat').forEach((el, i) => el.classList.toggle('turn', i === seat));
+  }
+
+  /** 顔枠の表情を変える。holdMs を渡すと、その時間のあとふつうの顔に戻す */
+  setFace(seat: number, face: Face, holdMs = 0): void {
+    const who = this.seats[seat]?.who;
+    if (!who || who === 'narr') return;
+    clearTimeout(this.timers[seat]);
+    if (holdMs > 0) this.timers[seat] = window.setTimeout(() => this.setFace(seat, 'normal'), holdMs);
+    if (this.shown[seat] === face) return;
+    this.shown[seat] = face;
+    void iconHtml(who, face).then((html) => {
+      if (this.shown[seat] !== face) return;
+      const old = this.root.querySelector(`#mtSeat${seat} .face .icon`);
+      if (!old) return;
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const icon = tmp.firstElementChild!;
+      icon.classList.add('pop');
+      old.replaceWith(icon);
+    });
   }
 
   setRiichi(seat: number, on: boolean): void {
