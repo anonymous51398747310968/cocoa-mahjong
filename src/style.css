@@ -28,9 +28,10 @@ button { font-family: inherit; cursor: pointer; }
 .nogl { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 24px; background: var(--cream); color: var(--brown); font-size: 18px; line-height: 1.7; text-align: center; }
 .nogl b { font-size: 22px; }
 .nogl p { margin: 0; max-width: 34em; }
+/* 舞台は clip にして、はみ出した飾り(章の帯など)で舞台がずれて見えないようにする(hidden だとスクロールできてしまい、対局中に左へ 46px ずれた) */
 #stage {
   position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
-  transform-origin: 0 0; overflow: hidden; background: var(--cream); color: var(--brown);
+  transform-origin: 0 0; overflow: hidden; overflow: clip; background: var(--cream); color: var(--brown);
 }
 #world, #shaker { position: absolute; inset: 0; }
 
@@ -458,6 +459,8 @@ ruby rt.v { opacity: 1; }
 /* 鳴いた牌は横にする(箱ごと横長にして、絵を回す) */
 .mt-tile.side { width: 71px; height: 54px; }
 .mt-tile.side img { width: 54px; height: 71px; transform-origin: 0 0; transform: translateY(54px) rotate(-90deg); }
+/* 加槓: 横にした牌の上に、足した牌を重ねる */
+.mt-res .stack { display: flex; flex-direction: column; gap: 3px; }
 .mt-res .dora { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 16px; font-size: 24px; font-weight: 800; color: var(--brown2); }
 .mt-res .dora span { margin: 0 8px 0 22px; }
 .mt-res .dora span:first-child { margin-left: 0; }

@@ -572,7 +572,12 @@ export class MatchGame {
     const last = winTile ? t.pop() : undefined;
     const meldHtml = melds.filter(Boolean).map((m) => {
       const md = toMeld(m);
-      return `<span class="meld">${md.codes.map((c, i) => tileImg(md.down?.includes(i) ? null : c, this.table.assistOn, i === md.sideways ? 'side' : '')).join('')}</span>`;
+      const one = (c: string, i: number): string => {
+        const t = tileImg(md.down?.includes(i) ? null : c, this.table.assistOn, i === md.sideways ? 'side' : '');
+        // 加槓は、横にした牌の上に足した牌を重ねる
+        return i === md.sideways && md.added ? `<span class="stack">${tileImg(md.added, this.table.assistOn, 'side')}${t}</span>` : t;
+      };
+      return `<span class="meld">${md.codes.map(one).join('')}</span>`;
     });
     return `<div class="hand">${this.tiles(t)}${last ? `<span class="win">${this.tiles([last])}</span>` : ''}${meldHtml.join('')}</div>`;
   }
