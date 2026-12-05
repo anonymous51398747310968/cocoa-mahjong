@@ -16,6 +16,7 @@ npm run verify       # 型チェック → シナリオの行長チェック →
 npm run build        # dist/ と dist-web/ を作る。dist/index.html をダブルクリックすると遊べる
 npm run play:full    # ブラウザを自動操作して最後まで通す(要 playwright と Chrome。下の「動作確認」参照)
 npm run play:panels  # 設定やメニューなど、重ねて出る画面を一通り撮る
+npm run sim          # 進行役と相手の打ち方を、画面なしで1000局打たせて確かめる(引数: 局数 乱数の種)
 ```
 
 ## 作者に見せる(確認版)
@@ -62,13 +63,15 @@ src/art.ts         画像が無いときに使う付属の背景(SVG)
 src/chars.ts       キャラの定義、呼び方、画像の探し方、画像が無いときの仮の人形
 src/audio.ts       効果音(WebAudioで合成)と、任意のBGM
 src/glossary.ts    用語集の中身
-src/match/         対局画面。view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン)、proto.ts(試作の進行)
+src/match/         対局画面。view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン)、proto.ts(試作の進行)、cpu.ts(相手キャラの打ち方)
 src/majiang.d.ts   計算用ライブラリ @kobalab/majiang-core の、使う部分だけの型
 src/state.ts       セーブデータと設定(localStorage)
-src/fonts.ts       文字のかざり(見出し・名前・ボタンの字と点数の数字)。お試しの組は確認版だけで選べる
+src/fonts.ts       字の決まりごと。文を出す前に、その字を読み終えるのを待つ(waitGlyphs)
+src/icon-crops.ts  顔枠の切り抜き位置。作者が「顔枠の調整」で決めた値を書き込む
+src/croptool.ts    顔枠の調整(作者用。確認版のタイトルから開く)
 src/style.css      見た目すべて。舞台は 1920×1080 で作り、ウィンドウに合わせて拡縮する
 static/            そのまま dist/ にコピーされるもの(index.html、README、assets/)
-scripts/           行長チェックと、ブラウザ自動操作の動作確認
+scripts/           行長チェック、ブラウザ自動操作の動作確認、画面なしの自動対局(sim.ts)
 build.mjs          esbuild でまとめ、フォント(woff2)を同梱する
 ```
 
