@@ -467,6 +467,18 @@ export class MatchGame {
       this.view.handEnabled = true;
       this.updateKeys();
       this.turnButtons();
+      // リーチのあとは、引いた牌を自動で捨てる(設定)。ツモやカンができるときは止まって待つ
+      if (save.settings.riichiAuto && this.human?.shoupai.lizhi && !opts.tsumo && !opts.gang.length && opts.dapai.length === 1) {
+        const w = this.turnWait;
+        const run = this.run;
+        void (async () => {
+          await this.pause(500);
+          while (document.querySelector('.overlay.on') && run === this.run) await wait(150);
+          if (this.turnWait !== w || run !== this.run) return;
+          const d = this.view.drawnSlot;
+          if (d) this.clickSlot(d);
+        })();
+      }
     });
   }
 

@@ -13,6 +13,26 @@ export interface Settings {
   tableView: 'near' | 'whole';
   /** 相手の打牌の速さ。normal:1手0.8秒ほど fast:0.4秒ほど */
   cpuSpeed: 'normal' | 'fast';
+  /** リーチのあと、引いた牌を自動で捨てるか(ツモやカンができるときは止まる) */
+  riichiAuto: boolean;
+  /** 対局中の補助の段階。full:フル light:ひかえめ none:なし */
+  assistLevel: AssistLevel;
+  /** カットインを出す場面。always:リーチとあがり win:あがりだけ off:出さない */
+  cutin: 'always' | 'win' | 'off';
+}
+
+export type AssistLevel = 'full' | 'light' | 'none';
+
+/** フリー対局の記録 */
+export interface Records {
+  /** 最後まで打った対局の数 */
+  games: number;
+  /** 順位ごとの回数(1位〜4位) */
+  ranks: [number, number, number, number];
+  /** あがった役と回数。キーは計算用ライブラリの役の名前(「立直」など) */
+  yaku: Record<string, number>;
+  /** あがった回数 */
+  wins: number;
 }
 
 /** フリー対局で、前回選んだもの(次に開いたときの初期値) */
@@ -30,6 +50,7 @@ export interface SaveData {
   read: Record<string, 1>;
   terms: string[];
   free: FreeSetup;
+  records: Records;
 }
 
 const KEY = 'cocoa-mahjong-save-v1';
@@ -37,12 +58,16 @@ const KEY = 'cocoa-mahjong-save-v1';
 function defaults(): SaveData {
   return {
     name: '',
-    settings: { textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', cpuSpeed: 'normal' },
+    settings: {
+      textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', cpuSpeed: 'normal',
+      riichiAuto: true, assistLevel: 'full', cutin: 'always',
+    },
     progress: null,
     cleared: [],
     read: {},
     terms: [],
     free: { opponents: ['cocoa', 'chino', 'rize'], length: 'tonpu', level: 'easy' },
+    records: { games: 0, ranks: [0, 0, 0, 0], yaku: {}, wins: 0 },
   };
 }
 
@@ -62,6 +87,7 @@ function load(): SaveData {
       cleared: p.cleared ?? [],
       terms: p.terms ?? [],
       free: { ...d.free, ...(p.free ?? {}) },
+      records: { ...d.records, ...(p.records ?? {}), yaku: { ...(p.records?.yaku ?? {}) } },
     };
   } catch {
     return d;

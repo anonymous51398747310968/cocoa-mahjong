@@ -115,6 +115,9 @@ function openSettings(): void {
         <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
         <div class="row"><div><div class="label">真ん中の点数の向き</div><div class="note">「各席向き」は本物の卓と同じく、それぞれの席の方を向きます</div></div>${seg('facing', [['me', '自分向き'], ['seat', '各席向き']], s.scoreFacing)}</div>
         <div class="row"><div><div class="label">相手の打牌の速さ</div><div class="note">「ふつう」は1手0.8秒ほど、「はやい」は0.4秒ほどです</div></div>${seg('cpu', [['normal', 'ふつう'], ['fast', 'はやい']], s.cpuSpeed)}</div>
+        <div class="row"><div><div class="label">リーチ後の打牌</div><div class="note">「自動」でも、ツモやカンができるときは止まります</div></div>${seg('rauto', [['1', '自動'], ['0', '自分で']], s.riichiAuto ? '1' : '0')}</div>
+        <div class="row"><div><div class="label">対局中の補助</div><div class="note">「ひかえめ」は、注意と「ココアに聞く」だけ出します</div></div>${seg('alevel', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], s.assistLevel)}</div>
+        <div class="row"><div><div class="label">カットイン</div><div class="note">「あがりだけ」は、リーチのカットインを出しません</div></div>${seg('cutin', [['always', 'いつも'], ['win', 'あがりだけ'], ['off', 'なし']], s.cutin)}</div>
       </div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
@@ -142,6 +145,9 @@ function openSettings(): void {
         case 'view': s.tableView = v as typeof s.tableView; match.applyPrefs(); break;
         case 'facing': s.scoreFacing = v as typeof s.scoreFacing; match.applyPrefs(); break;
         case 'cpu': s.cpuSpeed = v as typeof s.cpuSpeed; break;
+        case 'rauto': s.riichiAuto = v === '1'; break;
+        case 'alevel': s.assistLevel = v as typeof s.assistLevel; match.applyPrefs(); break;
+        case 'cutin': s.cutin = v as typeof s.cutin; break;
       }
       persist();
       sfx('select');
