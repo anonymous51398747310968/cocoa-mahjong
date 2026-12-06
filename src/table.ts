@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { sfx } from './audio';
 import { Field } from './field';
 import { canvasFont, waitGlyphs } from './fonts';
+import { fastTest } from './testmode';
 import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileTexture, type TileObj } from './tiles';
 
 export type Ease = (t: number) => number;
@@ -235,6 +236,13 @@ export class Table {
     });
   }
 
+  private drawAsked = false;
+
+  /** 次のコマで描く(動作確認の速い進行で、スクリーンショットを撮る前に呼ぶ) */
+  drawNext(): void {
+    this.drawAsked = true;
+  }
+
   /** 進行中の動きをすべて終わりの状態にする */
   finishAll(): void {
     const list = this.tweens;
@@ -274,7 +282,15 @@ export class Table {
       }
     }
     this.onFrame?.(now);
+    // 動作確認の速い進行では、頼まれたときだけ描く(ソフトウェア描画では1コマに0.3秒以上かかり、ほかの処理が止まるため)
     this.camera.lookAt(this.look);
+    if (fastTest() && !this.drawAsked) {
+      // 描かなくても、牌をクリックで選べるように、牌とカメラの位置は毎コマ合わせる(ふだんは描くときに合う)
+      this.scene.updateMatrixWorld();
+      this.camera.updateMatrixWorld();
+      return;
+    }
+    this.drawAsked = false;
     this.renderer.render(this.scene, this.camera);
     if (this.overlay) {
       this.renderer.autoClear = false;

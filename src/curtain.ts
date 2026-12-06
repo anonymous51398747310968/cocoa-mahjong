@@ -2,6 +2,8 @@
 // 幕が閉じているあいだ(絵を読んでいるあいだ)は、右下でうさぎが跳ねる。
 // 舞台(1920×1080)の中に置く。タイトルより前、設定などの画面より後ろ。
 
+import { fastTest } from './testmode';
+
 const W = 1920;
 const H = 1080;
 /** 穴の大きさ。この倍率で、うさぎの穴が画面をすっかり覆いきる(顔の楕円が画面の四すみを含む) */
@@ -23,7 +25,7 @@ let run = 0;
 
 const easeOut = (t: number): number => 1 - Math.pow(1 - t, 3);
 const easeIn = (t: number): number => t * t * t;
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, fastTest() ? 0 : ms));
 
 /** 幕を舞台に置く(最初に1回) */
 export function mountCurtain(stage: HTMLElement, before: HTMLElement): void {
@@ -66,6 +68,10 @@ function setScale(v: number): void {
 }
 
 function tween(to: number, ms: number, ease: (t: number) => number, id: number): Promise<void> {
+  if (fastTest()) {
+    setScale(to);
+    return Promise.resolve();
+  }
   const from = scale;
   const t0 = performance.now();
   return new Promise((done) => {

@@ -3,6 +3,8 @@
 //   例:   node scripts/shot.mjs dist/index.html x ./flow-full.mjs
 // 必要なもの: playwright (npm i -D playwright) と Chrome。Chrome の場所は CHROME_PATH で指定できる。
 // スクリーンショットの保存先は SHOT_DIR (既定は OS の一時フォルダ内の shots)。
+// ふだんは速い進行で動かす(window.__fastTest。演出の待ちをなくし、3Dは撮るときだけ描く)。
+// 間や動きの長さそのものを確かめたいときだけ SLOW=1 で、遊ぶときと同じ速さにする。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,6 +27,8 @@ else if (fs.existsSync('/usr/bin/google-chrome')) launch.executablePath = '/usr/
 else launch.channel = 'chrome';
 const browser = await chromium.launch(launch);
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+const fast = !process.env.SLOW;
+if (fast) await page.addInitScript(() => { window.__fastTest = true; });
 const errors = [];
 // 画像やBGMが置かれていないときの「ファイルが無い」は想定どおりなので数えない
 const expected = (t) => t.includes('ERR_FILE_NOT_FOUND') || t.includes('ReadPixels');
@@ -40,10 +44,22 @@ await page.route('https://cdn.jsdelivr.net/npm/@fontsource/**', async (route) =>
 });
 await page.goto(url);
 await page.waitForSelector('#title.on', { timeout: 15000 });
-await page.waitForTimeout(800);
-const shot = (n) => page.screenshot({ path: path.join(shotDir, `${n}.png`) });
+await page.waitForTimeout(fast ? 100 : 800);
+// 2コマ待つ(速い進行では、その前に3Dを描かせる)
+const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+const shot = async (n) => {
+  if (fast) {
+    await page.evaluate(() => window.__game?.table.drawNext());
+    await frames();
+  }
+  await page.screenshot({ path: path.join(shotDir, `${n}.png`) });
+};
+// 流れの中の「少し待つ」。速い進行では2コマだけ待つ
+const settle = (ms) => (fast ? frames() : page.waitForTimeout(ms));
 const mod = await import(process.argv[4] ?? './flow-title.mjs');
-await mod.default(page, shot);
+const t0 = Date.now();
+await mod.default(page, shot, { fast, settle });
+console.log(`time: ${((Date.now() - t0) / 1000).toFixed(1)}s${fast ? '' : ' (SLOW)'}`);
 console.log('errors:', errors.length ? errors.join('\n') : 'none');
 console.log('screenshots:', shotDir);
 await browser.close();

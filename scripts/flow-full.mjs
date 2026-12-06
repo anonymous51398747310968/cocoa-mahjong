@@ -24,9 +24,11 @@ const KEYS = [
 ];
 // 第1章の問題(この3つは、わざとまちがえてヒントと光り方を確かめる)
 // 答えは進行役が出している window.__game.novel.answer を使う。
-// 環境変数 FULL_START=ch2 か ch2:scene で、その章(場面)から始める
-export default async function (page, shot) {
-  const start = process.env.FULL_START;
+// 環境変数 FULL_START=ch2 か ch2:scene で、その章(場面)から始める。
+// CHAPTER=ch4 なら、その章だけを頭から終わりまで通す(npm run play:chapter)
+export default async function (page, shot, { settle = (ms) => page.waitForTimeout(ms) } = {}) {
+  const only = process.env.CHAPTER;
+  const start = only ?? process.env.FULL_START;
   if (start) {
     await page.evaluate(([ch, sc]) => {
       const g = window.__game;
@@ -48,6 +50,7 @@ export default async function (page, shot) {
   for (let i = 0; i < 9000; i++) {
     const st = await page.evaluate(() => ({
       // 章の切り替えの幕が動いているあいだは、タイトルが出ていても、まだ遊んでいる途中
+      cleared: window.__game.save.cleared.slice(),
       title: document.getElementById('title').classList.contains('on') && !document.getElementById('curtain')?.classList.contains('on'),
       overlay: document.getElementById('overlay').classList.contains('on'),
       choices: Array.from(document.querySelectorAll('#choices .choice')).map((b) => b.textContent),
@@ -57,9 +60,10 @@ export default async function (page, shot) {
       next: document.getElementById('msgNext').classList.contains('on'),
     }));
     if (st.title) { console.log('reached title at step', i); break; }
+    if (only && st.cleared.includes(only)) { console.log('chapter cleared at step', i); break; }
     if (st.text !== last) { last = st.text; msgs++; }
     for (const [k, name] of KEYS) {
-      if (!seen.has(name) && st.text.includes(k) && st.next) { seen.add(name); await page.waitForTimeout(700); await shot(name); }
+      if (!seen.has(name) && st.text.includes(k) && st.next) { seen.add(name); await settle(700); await shot(name); }
     }
     if (st.choices.length) {
       const ans = await page.evaluate(() => window.__game.novel.answer);
@@ -72,10 +76,10 @@ export default async function (page, shot) {
           wrongQuizDone = true;
           const wi = ci === 0 ? 1 : 0;
           await page.click(`#choices .choice:nth-child(${wi + 1})`);
-          await page.waitForTimeout(300); await shot('x-quiz-hint');
-          await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+          await settle(300); await shot('x-quiz-hint');
+          await page.keyboard.press('Enter'); await settle(300);
           await page.click(`#choices .choice:nth-child(${wi + 1})`);
-          await page.waitForTimeout(400); await shot('x-quiz-glow');
+          await settle(400); await shot('x-quiz-glow');
           const g = await page.evaluate(() => document.querySelectorAll('#choices .choice.glow').length);
           console.log('quiz glow after 2 wrong:', g);
         }
@@ -83,12 +87,12 @@ export default async function (page, shot) {
       } else {
         await page.click('#choices .choice:nth-child(1)');
       }
-      await page.waitForTimeout(150);
+      await settle(150);
       continue;
     }
     if (st.pick) {
       picks++;
-      await page.waitForTimeout(900);
+      await settle(900);
       // 最初の牌えらびと、最初の「組で答える」牌えらびでは、わざと2回まちがえてヒントと光り方を確かめる
       const byAt = await page.evaluate(() => !!window.__game.novel.answer?.pick?.at);
       if (!wrongPickDone || (byAt && !wrongAtDone)) {
@@ -103,11 +107,11 @@ export default async function (page, shot) {
         });
         let w = await wrongTile();
         await page.mouse.click(w.x, w.y);
-        await page.waitForTimeout(400); await shot(`${tag}-hint`);
-        await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+        await settle(400); await shot(`${tag}-hint`);
+        await page.keyboard.press('Enter'); await settle(500);
         w = await wrongTile();
         await page.mouse.click(w.x, w.y);
-        await page.waitForTimeout(700); await shot(`${tag}-glow`);
+        await settle(700); await shot(`${tag}-glow`);
         const lit = await page.evaluate(() => window.__game.table.tiles.filter((t) => t.glow > 0.5).length);
         console.log(`${tag}: 2回まちがえたあとに光っている牌`, lit);
       }
@@ -117,13 +121,13 @@ export default async function (page, shot) {
       });
       if (!p) throw new Error('答えの牌が見つからない: ' + st.pick);
       await page.mouse.click(p.x, p.y);
-      await page.waitForTimeout(300);
+      await settle(300);
       continue;
     }
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(90);
+    await settle(90);
   }
-  await page.waitForTimeout(500);
+  await settle(500);
   await shot('z-final');
   const sv = await page.evaluate(() => JSON.parse(localStorage.getItem('cocoa-mahjong-save-v1')));
   console.log('messages:', msgs, 'picks:', picks, 'quizzes:', quizzes, 'shots:', [...seen].length + '/' + KEYS.length);

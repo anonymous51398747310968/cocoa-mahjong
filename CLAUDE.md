@@ -14,7 +14,9 @@
 npm install          # 初回のみ
 npm run verify       # 型チェック → シナリオの行長チェック → ビルド。変更のたびに通す
 npm run build        # dist/ と dist-web/ を作る。dist/index.html をダブルクリックすると遊べる
-npm run play:full    # ブラウザを自動操作して最後まで通す(要 playwright と Chrome。下の「動作確認」参照)
+npm run play:full    # ブラウザを自動操作して最後まで通す(要 playwright と Chrome。下の「動作確認」参照。約2分半)
+npm run play:chapter # CHAPTER=ch4 を付けて、その章だけ通す(約45秒)
+npm run play:resume  # CASES='ch4:riichi:3,...' の場所でやめて「つづきから」を押し、やめたときと同じ画面に戻るかを比べる
 npm run play:panels  # 設定やメニューなど、重ねて出る画面を一通り撮る
 npm run sim          # 進行役と相手の打ち方を、画面なしで1000局打たせて確かめる(引数: 局数 乱数の種)
 npm run seattest     # 主人公の席を、でたらめに操作する打ち手で300局打たせ、返事が正しく使われるかを確かめる
@@ -76,6 +78,7 @@ src/state.ts       セーブデータと設定(localStorage)
 src/fonts.ts       字の決まりごと。文を出す前に、その字を読み終えるのを待つ(waitGlyphs)
 src/icon-crops.ts  顔枠の切り抜き位置。作者が「顔枠の調整」で決めた値を書き込む
 src/croptool.ts    顔枠の調整(作者用。確認版のタイトルから開く)
+src/testmode.ts    動作確認の速い進行(window.__fastTest)。自動操作だけが使う
 src/style.css      見た目すべて。舞台は 1920×1080 で作り、ウィンドウに合わせて拡縮する
 static/            そのまま dist/ にコピーされるもの(index.html、README、assets/、props/)。props/ は生成した小物の絵(作者のものではない)
 scripts/           行長チェック、ブラウザ自動操作の動作確認、画面なしの自動対局(sim.ts)
@@ -84,7 +87,22 @@ build.mjs          esbuild でまとめ、フォント(woff2)を同梱する
 
 ## 動作確認
 
-- 変更したら `npm run verify`。見た目に関わる変更は、`dist/index.html` を実際に開いて確かめる。
-- 自動の通しプレイは `npm i -D playwright` を入れてから `npm run play:full`。Chrome の場所は環境変数 `CHROME_PATH`、スクリーンショットの保存先は `SHOT_DIR` で変えられる。
-- 動作確認用に `window.__game`(`novel`、`table`、`save`、`startChapter(章ID, シーンID)`)を出してある。好きな場面へ直接飛べる。
-- GPU の無い環境(ヘッドレスのソフトウェア描画)では 3D が1コマ0.5秒ほどかかり、通しプレイに15分前後かかる。固まったわけではない。
+ブラウザの自動操作(`scripts/shot.mjs` で動かすもの)は、ふだん**速い進行**で動く。`window.__fastTest` を置いて、演出の待ち(間、3Dの動き、章の切り替えの幕)をなくし、3Dは撮るときだけ描く。GPU の無いこの環境では、3Dを1コマ描くのに0.3秒以上かかり、それが遅さのほとんどだったため。遊ぶ速さで動かしたいときだけ `SLOW=1` を付ける(とても遅い。章1つで10分以上)。
+
+変えたものに合わせて、必要なものだけ回す。
+
+- 毎回: `npm run verify`(数秒)
+- 文や問題だけを変えた: その章の `CHAPTER=ch4 npm run play:chapter`
+- 見た目(CSS)だけを変えた: その場面を `startChapter(章ID, シーンID)` で開いて、1〜3枚撮る。通しは回さない
+- 進行役、卓、場、場面の準備を変えた: その章の `play:chapter` と、変えた場面の `play:resume`
+- 作者に見せる節目: `npm run play:full`
+- 対局のコードを変えたときだけ: `sim`、`seattest`、`play:match`
+- 間や動きの長さ(幕、絵の先読み、見せ方)そのものを確かめるときだけ `SLOW=1`
+
+ほかに守ること。
+
+- 見た目に関わる変更は、`dist/index.html` を実際に開いて確かめる
+- ブラウザを2つ同時に動かさない(4コアなので、互いに遅くなる)。ブラウザで確かめているあいだは、`dist/` を作り直さない(作業用のフォルダに写してから開く)
+- 自動操作には `npm i -D playwright` が要る。Chrome の場所は環境変数 `CHROME_PATH`、スクリーンショットの保存先は `SHOT_DIR` で変えられる
+- 動作確認用に `window.__game`(`novel`、`table`、`save`、`startChapter(章ID, シーンID)`)を出してある。好きな場面へ直接飛べる
+- 流れのファイル(`scripts/flow-*.mjs`)は `(page, shot, { fast, settle })` を受け取る。「少し待つ」は `settle(ms)` を使う(速い進行では2コマだけ待つ)

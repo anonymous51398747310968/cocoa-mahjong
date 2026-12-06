@@ -2,6 +2,7 @@
 import { muteSfx, playBgm, sfx } from './audio';
 import { CAFE_BACK, CAFE_FRONT, svgUrl } from './art';
 import { winVars } from './deco';
+import { fastTest } from './testmode';
 import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg, propImage } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
@@ -522,8 +523,8 @@ export class Novel {
         let done = false;
         void p.then(() => { done = true; });
         while (!done) {
-          if (this.skip) this.table.finishAll();
-          await sleep(30);
+          if (this.skip || fastTest()) this.table.finishAll();
+          await sleep(fastTest() ? 0 : 30);
           this.check(id);
         }
         return;
@@ -632,7 +633,7 @@ export class Novel {
   }
 
   private async pause(ms: number, id: number): Promise<void> {
-    await sleep(ms);
+    await sleep(fastTest() ? 0 : ms);
     this.check(id);
   }
 
