@@ -105,17 +105,41 @@ export class MatchHud {
     window.setTimeout(() => b.remove(), 1500);
   }
 
-  /** 顔枠の横に、キャラの一言(吹き出し)。ms のあいだ出す */
+  /** 顔枠の横に、キャラの一言(吹き出し)。ms のあいだ出す。考えている吹き出しは消す */
   say(seat: number, text: string, ms = 2600): void {
     const seatEl = this.root.querySelector(`#mtSeat${seat}`);
     if (!seatEl) return;
     seatEl.querySelector('.mt-say')?.remove();
+    seatEl.querySelector('.mt-think')?.remove();
     const b = document.createElement('div');
     b.className = 'mt-say';
     b.textContent = text;
     b.style.setProperty('--life', `${ms}ms`);
     seatEl.appendChild(b);
     window.setTimeout(() => b.remove(), ms);
+  }
+
+  /**
+   * 考えている吹き出し(雲の形)。text が無ければ「・・・」が動く。stopThink で消すまで出しておく
+   */
+  think(seat: number, text: string | null): void {
+    const seatEl = this.root.querySelector(`#mtSeat${seat}`);
+    if (!seatEl) return;
+    seatEl.querySelector('.mt-think')?.remove();
+    const b = document.createElement('div');
+    b.className = 'mt-think';
+    if (text) b.textContent = text;
+    else b.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+    seatEl.appendChild(b);
+  }
+
+  stopThink(seat: number): void {
+    this.root.querySelector(`#mtSeat${seat} .mt-think`)?.remove();
+  }
+
+  /** その席に一言の吹き出しが出ているか、カットインが出ているか(重ねて出さないため) */
+  busy(seat: number): boolean {
+    return !!this.root.querySelector(`#mtSeat${seat} .mt-say, #mtCut.on`);
   }
 
   /**

@@ -15,6 +15,7 @@
 //   MATCH_AGAIN   1 にすると、終局の箱で「もう一度」を押し、2回目の対局を1局打ってから止める
 //   MATCH_RAUTO   0 にすると、設定の「リーチ後の打牌」を「自分で」にする
 //   MATCH_CUTIN   設定のカットインの頻度(always / win / off)
+//   MATCH_PACE    演出の待ち時間の倍率(既定 0.15)。1 にすると、実際に遊ぶときと同じ間で進む
 import Majiang from '@kobalab/majiang-core';
 
 const POLICY = process.env.MATCH_POLICY ?? 'accept';
@@ -25,6 +26,7 @@ const RIG = process.env.MATCH_RIG === '1' || process.env.MATCH_RIG === 'kan' ? p
 const AGAIN = process.env.MATCH_AGAIN === '1';
 // 設定「リーチ後の打牌」が「自動」(既定)か
 const RAUTO = process.env.MATCH_RAUTO !== '0';
+const PACE = Number(process.env.MATCH_PACE ?? 0.15);
 
 /** 進行役に、仕込んだ山を使わせる(ページの中で動かす)。主人公の配牌とツモ、相手の配牌、王牌を決め、残りはでたらめ */
 export const INSTALL_RIG = (set) => {
@@ -199,7 +201,7 @@ export default async function (page, shot) {
     if (snap) console.log(JSON.stringify(snap).slice(0, 3000));
     throw new Error(msg);
   };
-  await page.evaluate(([seed, length, rauto, cutin]) => {
+  await page.evaluate(([seed, length, rauto, cutin, pace]) => {
     // 進行役の山の並びも Math.random で決まるので、種を固定すると同じ対局になる
     let a = seed >>> 0;
     Math.random = () => {
@@ -212,10 +214,10 @@ export default async function (page, shot) {
     const g = window.__game;
     g.save.name = 'ゆうき';
     g.save.free.length = length;
-    g.match.pace = 0.15;
+    g.match.pace = pace;
     if (rauto === '0') g.save.settings.riichiAuto = false;
     if (cutin) g.save.settings.cutin = cutin;
-  }, [SEED, LENGTH, process.env.MATCH_RAUTO ?? '', process.env.MATCH_CUTIN ?? '']);
+  }, [SEED, LENGTH, process.env.MATCH_RAUTO ?? '', process.env.MATCH_CUTIN ?? '', PACE]);
 
   if (RIG) {
     // 1回目は、始めてすぐメニューからやめる。そのあいだに山を仕込む

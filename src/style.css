@@ -585,6 +585,21 @@ ruby rt.v { opacity: 1; }
 .mt-seat.s1 .mt-say, .mt-seat.s2 .mt-say { left: auto; right: calc(100% + 14px); }
 .mt-seat.s1 .mt-say::before, .mt-seat.s2 .mt-say::before { left: auto; right: -17px; border-right-color: transparent; border-left: 11px solid var(--c); }
 @keyframes sayIn { 0% { opacity: 0; transform: translateY(8px) scale(.85); } 8% { opacity: 1; transform: none; } 88% { opacity: 1; } 100% { opacity: 0; } }
+/* 考えている吹き出し(雲の形。点線の縁と、顔へ向かう小さな丸) */
+.mt-think { position: absolute; left: calc(100% + 34px); top: 22px; width: max-content; max-width: 380px; padding: 10px 24px; border-radius: 34px; background: rgba(255,253,248,.95); border: 3px dashed var(--c);
+  box-shadow: 0 5px 12px rgba(70,45,20,.18); font-size: 22px; line-height: 1.45; font-weight: 700; color: #806552; animation: thinkIn .3s ease-out both; z-index: 3; }
+.mt-think::before, .mt-think::after { content: ""; position: absolute; border-radius: 50%; background: #fffdf8; border: 3px solid var(--c); }
+.mt-think::before { width: 18px; height: 18px; left: -24px; top: 34px; }
+.mt-think::after { width: 11px; height: 11px; left: -38px; top: 52px; }
+.mt-seat.s1 .mt-think, .mt-seat.s2 .mt-think { left: auto; right: calc(100% + 34px); }
+.mt-seat.s1 .mt-think::before, .mt-seat.s2 .mt-think::before { left: auto; right: -24px; }
+.mt-seat.s1 .mt-think::after, .mt-seat.s2 .mt-think::after { left: auto; right: -38px; }
+.mt-think .dots { display: inline-flex; gap: 9px; padding: 8px 2px; }
+.mt-think .dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--c); animation: dotHop 1s ease-in-out infinite; }
+.mt-think .dots i:nth-child(2) { animation-delay: .15s; }
+.mt-think .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dotHop { 0%, 60%, 100% { transform: none; opacity: .45; } 30% { transform: translateY(-7px); opacity: 1; } }
+@keyframes thinkIn { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: none; } }
 
 /* カットイン */
 .mt-cut { position: absolute; inset: 0; display: none; overflow: hidden; z-index: 20; cursor: pointer; }

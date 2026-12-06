@@ -2,6 +2,7 @@
 import { TERMS } from '../src/glossary';
 import { CHAPTERS } from '../src/scenario';
 import type { Cmd } from '../src/script';
+import { BANTER_TABLE, LINE_TABLE } from '../src/match/lines';
 
 declare const process: { exit(code: number): never };
 
@@ -42,5 +43,31 @@ function walk(cmds: Cmd[], where: string): void {
   });
 }
 for (const ch of CHAPTERS) walk(ch.script, ch.id);
+
+// フリー対局の一言: どのキャラのどの場面にもセリフがあり、同じ場面に同じセリフが無く、
+// 吹き出しで2行に収まる長さ(呼び名は最長の「6文字+ちゃん」で数える)
+const BUBBLE = 20;
+let lineCount = 0;
+const scenes = new Set(Object.values(LINE_TABLE).flatMap((t) => Object.keys(t)));
+for (const [who, table] of Object.entries(LINE_TABLE)) {
+  for (const sc of scenes) {
+    const list = (table as Record<string, string[]>)[sc] ?? [];
+    if (!list.length) { bad++; console.log(`一言が無い ${who}/${sc}`); }
+    if (new Set(list).size !== list.length) { bad++; console.log(`一言が重複 ${who}/${sc}`); }
+    for (const t of list) {
+      lineCount++;
+      const len = Array.from(plain(t)).length;
+      if (len > BUBBLE) { bad++; console.log(`一言が長い(${len}文字) ${who}/${sc}: ${t}`); }
+    }
+  }
+}
+for (const b of BANTER_TABLE) {
+  for (const t of [...b.lines, ...(b.dealin ?? []), ...(b.reply ?? []), ...(b.dealinReply ?? [])]) {
+    lineCount++;
+    const len = Array.from(plain(t)).length;
+    if (len > BUBBLE) { bad++; console.log(`掛け合いが長い(${len}文字) ${b.winner}/${b.by}: ${t}`); }
+  }
+}
+console.log(`対局の一言 ${lineCount} 件(${scenes.size} 場面)`);
 console.log(`メッセージ ${count} 件、問題 ${bad} 件`);
 process.exit(bad ? 1 : 0);

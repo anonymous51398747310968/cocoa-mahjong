@@ -7,7 +7,7 @@
 //
 // 席の番号: 画面の席 v は 0:自分 1:右(下家) 2:向かい(対面) 3:左(上家)。プレイヤーの番号(id)も
 // 自分を 0 にして左回りに 1,2,3 と振るので、画面の席 v と id はいつも同じ。進行役の席 l(0 が東=親)は局ごとに回る。
-import { Game, type HuleMsg, type Msg, type Paipu, type Reply } from '@kobalab/majiang-core';
+import { Game, Util, type HuleMsg, type Msg, type Paipu, type Reply } from '@kobalab/majiang-core';
 import { sfx } from '../audio';
 import { CHARS, iconHtml } from '../chars';
 import { persist, save, type AssistLevel } from '../state';
@@ -32,6 +32,60 @@ export interface MatchSetup {
 }
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * 打っているあいだの、考える時間と一言の出し方。作者が調整しやすいよう、ここにまとめる。
+ * 割合は 0〜1、時間はミリ秒(動作確認の pace をかける前)
+ */
+const CHAT = {
+  /** ふつうの速さで1手に置く時間(この間でばらつく)。はやいは fastMs */
+  baseMs: [350, 650] as const,
+  fastMs: 100,
+  /** 考えこむ割合と、足す時間。はやいでは割合も時間も半分 */
+  ponder: 0.22,
+  ponderMs: [900, 1700] as const,
+  /** 考えこんだとき、唸り声を吹き出しに出す割合(出さなければ「・・・」が動くだけ) */
+  mumble: 0.65,
+  /** ほかの人がリーチしているとき、迷う割合と足す時間(困り顔になる) */
+  danger: 0.6,
+  dangerMs: [700, 1500] as const,
+  /** 迷って捨てた牌が当たらなかったときの、ほっとした一言 */
+  relief: 0.45,
+  /** 引いた牌であがりに近づいたとき、笑顔になる割合と、一言を言う割合 */
+  goodFace: 0.6,
+  goodLine: 0.35,
+  /** 捨てたあとの一言 */
+  afterDiscard: 0.13,
+  /** リーチの前のひと呼吸と、つぶやく割合 */
+  preRiichiMs: [600, 1000] as const,
+  preRiichiLine: 0.6,
+  /** リーチのあと、あがれない牌を引いたときの一言 */
+  waiting: 0.2,
+  /** ほかの人の出来事への一言: 相手のリーチ、鳴かれた、主人公が鳴いた、ドラが増えた、山が残り少ない */
+  otherRiichi: 0.6,
+  calledFrom: 0.4,
+  playerCall: 0.5,
+  dora: 0.6,
+  late: 0.7,
+  /** 山の残りがこの枚数になったら「残り少ない」 */
+  lateAt: 12,
+  /** 主人公がこの時間(ミリ秒、実時間)考えていたら、急かさない一言(1局に1回まで) */
+  playerWaitMs: 20000,
+  /** 一言どうしの間: 同じ人は seatGap、誰かが話したあとはほかの人も anyGap あける */
+  seatGap: 6000,
+  anyGap: 1800,
+};
+
+/** 一言に使う乱数。進行役と相手の打ち方は Math.random を使うので、それとは分けて、対局の流れを変えない */
+let chatSeed = (Date.now() ^ 0x9e3779b9) >>> 0;
+function chatRand(): number {
+  chatSeed = (chatSeed + 0x6d2b79f5) >>> 0;
+  let t = chatSeed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const between = ([a, b]: readonly [number, number]): number => a + chatRand() * (b - a);
 const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
 const WIND = ['東', '南', '西', '北'];
 
@@ -80,19 +134,59 @@ function handTilesOf(m: string): string[] {
   return (m.slice(1).match(/\d[+=-]?/g) ?? []).filter((i) => i.length === 1).map((i) => s + i);
 }
 
-/** 自分の番だけ、考える時間を置いてから返事をする相手キャラ */
+/** 相手キャラが自分の番に何をするか(考える演出に使う) */
+export interface ThinkInfo {
+  /** 牌を引いたあとか、鳴いたあとか */
+  from: 'draw' | 'call';
+  act: 'discard' | 'riichi' | 'tsumo' | 'gang';
+  /** 前に捨てたあとの向聴数(あがりまでの距離。0 がテンパイ) */
+  before: number;
+  /** いまの手(捨てる前)で、いちばん良い向聴数 */
+  best: number;
+  /** もうリーチしている */
+  inRiichi: boolean;
+}
+
+/** 自分の番だけ、考える時間(と演出)を置いてから返事をする相手キャラ */
 class PacedCpu extends CpuPlayer {
-  constructor(who: CpuStyle, level: CpuLevel, private think: () => number) {
+  /** 前に捨てたあとの向聴数 */
+  private x = 8;
+
+  constructor(who: CpuStyle, level: CpuLevel, private think: (info: ThinkInfo | null) => Promise<void>) {
     super(who, level);
   }
 
   action(msg: Msg, callback?: (reply?: Reply) => void): void {
     if (!callback) return super.action(msg);
     super.action(msg, (r) => {
+      if (msg.qipai) this.x = Util.xiangting(this.shoupai);
       const own = !!r && !!(r.dapai || r.gang || (r.hule && (msg.zimo || msg.gangzimo)));
-      if (own) void wait(this.think()).then(() => callback(r));
-      else callback(r);
+      if (!own) return callback(r);
+      let info: ThinkInfo | null = null;
+      try {
+        info = this.info(msg, r);
+      } catch {
+        info = null;
+      }
+      // 演出でエラーが起きても、返事は必ずする(進行役を止めない)
+      void Promise.resolve()
+        .then(() => this.think(info))
+        .catch(() => undefined)
+        .then(() => callback(r));
     });
+  }
+
+  private info(msg: Msg, r: Reply): ThinkInfo {
+    const sp = this.shoupai;
+    const before = this.x;
+    if (r.dapai) this.x = Util.xiangting(sp.clone().dapai(r.dapai.replace('*', '')));
+    return {
+      from: msg.fulou ? 'call' : 'draw',
+      act: r.hule ? 'tsumo' : r.gang ? 'gang' : r.dapai?.endsWith('*') ? 'riichi' : 'discard',
+      before,
+      best: Util.xiangting(sp),
+      inRiichi: sp.lizhi,
+    };
   }
 }
 
@@ -126,6 +220,20 @@ export class MatchGame {
   private assist: AssistUi;
   /** 対局の最初の局を配ったか(開局のあいさつを1回だけ出す) */
   private opened = false;
+  /** 局の番号(配るたびに増える)。遅れて出す一言が、次の局に出ないようにする */
+  private hand = 0;
+  /** 局が終わってから次を配るまでは、打っているあいだの一言を出さない */
+  private quiet = true;
+  /** 一言の間: 画面の席ごとに最後に話した時刻と、誰かが最後に話した時刻 */
+  private chatAt = [0, 0, 0, 0];
+  private chatAny = 0;
+  /** 迷って捨てた人(画面の席)。次に誰かが牌を引いたら(当たらなかったので)ほっとする */
+  private relieved = -1;
+  /** 捨てたあとに一言を言う人 */
+  private afterLine = new Set<number>();
+  /** この局で「残り少ない」と、主人公への声かけを言ったか */
+  private saidLate = false;
+  private saidWait = false;
 
   constructor(private table: Table, private root: HTMLElement) {
     this.view = new MatchView(table);
@@ -224,7 +332,7 @@ export class MatchGame {
     const human = new HumanSeat((ev) => this.handle(ev, run));
     human.onError = (e) => { this.errors.push(String((e as Error)?.stack ?? e)); };
     this.human = human;
-    const cpus = opp.map((w) => new PacedCpu(w, setup.level, () => (save.settings.cpuSpeed === 'fast' ? 100 : 500) * this.pace));
+    const cpus = opp.map((w) => new PacedCpu(w, setup.level, (info) => this.cpuThink(w, info, run)));
     const game = new Game([human, ...cpus], () => undefined, matchRule(setup.length), 'フリー対局');
     this.game = game;
     game.kaiju();
@@ -238,6 +346,9 @@ export class MatchGame {
 
   private teardown(): void {
     this.run++;
+    this.quiet = true;
+    this.relieved = -1;
+    this.afterLine.clear();
     this.seats = [];
     this.human?.stop();
     this.human = null;
@@ -358,13 +469,109 @@ export class MatchGame {
     if (v !== 0) this.hud.setFace(v, face, holdMs);
   }
 
-  /** 相手キャラ(画面の席 v)の一言。主人公の席には出さない */
+  /** 相手キャラ(画面の席 v)の、出来事への一言。ほかの吹き出しがあっても入れ替える。主人公の席には出さない */
   private say(v: number, scene: Scene, delay = 0): void {
     const who = this.whoById[v];
     if (!who) return;
-    const t = line(who, scene);
-    if (delay) window.setTimeout(() => this.hud.say(v, t), delay * this.pace);
-    else this.hud.say(v, t);
+    this.speak(v, line(who, scene), delay);
+  }
+
+  /** 吹き出しを出す。遅らせるときは、そのあいだに対局や局が変わったら出さない */
+  private speak(v: number, text: string, delay = 0): void {
+    const now = performance.now() + delay * this.pace;
+    this.chatAt[v] = Math.max(this.chatAt[v], now);
+    if (!delay) return this.hud.say(v, text);
+    const run = this.run;
+    const hand = this.hand;
+    window.setTimeout(() => {
+      if (run === this.run && hand === this.hand) this.hud.say(v, text);
+    }, delay * this.pace);
+  }
+
+  /**
+   * 打っているあいだの一言。割合 p で言う。ほかの吹き出しが出ているとき、局の終わり、話したばかりのときは言わない。
+   * thought は考えている吹き出しにする(stopThink で消す)。言ったら true
+   */
+  private chat(v: number, scene: Scene, p: number, o: { delay?: number; thought?: boolean } = {}): boolean {
+    const who = this.whoById[v];
+    if (!who || this.quiet || this.hud.busy(v) || chatRand() >= p) return false;
+    const now = performance.now();
+    if (now < this.chatAt[v] + CHAT.seatGap * this.pace || now < this.chatAny + CHAT.anyGap * this.pace) return false;
+    this.chatAt[v] = now;
+    this.chatAny = now;
+    const text = line(who, scene, chatRand);
+    if (o.thought) this.hud.think(v, text);
+    else if (o.delay) {
+      const run = this.run;
+      const hand = this.hand;
+      window.setTimeout(() => {
+        if (run === this.run && hand === this.hand && !this.quiet && !this.hud.busy(v)) this.hud.say(v, text);
+      }, o.delay * this.pace);
+    } else this.hud.say(v, text);
+    return true;
+  }
+
+  /** 考えている吹き出し(「・・・」が動くだけ)。ほかの吹き出しが出ていれば出さない */
+  private dots(v: number): boolean {
+    if (this.quiet || this.hud.busy(v)) return false;
+    this.hud.think(v, null);
+    return true;
+  }
+
+  /** 相手キャラのうち、でたらめに1人(一言用の乱数を使う) */
+  private anyCpu(except: number[] = []): number | null {
+    const c = [1, 2, 3].filter((v) => !except.includes(v));
+    return c.length ? c[Math.floor(chatRand() * c.length)] : null;
+  }
+
+  /**
+   * 相手キャラが自分の番で考える。考える時間を置き、そのあいだ迷う様子や唸り声、表情を見せる。
+   * ここで起きたエラーは errors に入れ、時間だけ置いて先へ進める
+   */
+  private async cpuThink(who: CpuStyle, info: ThinkInfo | null, run: number): Promise<void> {
+    const fast = save.settings.cpuSpeed === 'fast';
+    const base = fast ? CHAT.fastMs : between(CHAT.baseMs);
+    const v = this.whoById.indexOf(who);
+    if (run !== this.run || v < 1 || !info) return wait(base * this.pace);
+    let extra = 0;
+    let face: Face | null = null;
+    let bubble = false;
+    try {
+      const half = fast ? 0.5 : 1;
+      const risky = !info.inRiichi && this.seats.some((s, o) => o !== v && s.riichi);
+      if (info.from === 'call' || info.act === 'tsumo' || info.act === 'gang') {
+        // 鳴いたあとは「もらうぞ」の一言が出ているので、間だけ置く。ツモとカンは、すぐ宣言を見せる
+      } else if (info.inRiichi) {
+        // リーチのあとは、引いた牌をすぐ捨てる
+        extra = -base * 0.4;
+        this.chat(v, 'waiting', CHAT.waiting);
+      } else if (info.act === 'riichi') {
+        extra = between(CHAT.preRiichiMs) * half;
+        bubble = this.chat(v, 'preRiichi', CHAT.preRiichiLine, { thought: true });
+      } else if (risky && chatRand() < CHAT.danger) {
+        extra = between(CHAT.dangerMs) * half;
+        face = 'trouble';
+        bubble = this.chat(v, 'danger', CHAT.mumble, { thought: true }) || this.dots(v);
+        this.relieved = v;
+      } else {
+        if (info.best < info.before && chatRand() < CHAT.goodFace) {
+          face = 'smile';
+          this.chat(v, 'goodDraw', CHAT.goodLine);
+        } else if (chatRand() < CHAT.ponder * half) {
+          extra = between(CHAT.ponderMs) * half;
+          bubble = this.chat(v, 'think', CHAT.mumble, { thought: true }) || this.dots(v);
+        }
+        if (chatRand() < CHAT.afterDiscard) this.afterLine.add(v);
+      }
+      if (face === 'smile') this.face(v, 'smile', (base + extra + 1400) * this.pace);
+      else if (face) this.face(v, face);
+    } catch (e) {
+      this.errors.push(String((e as Error)?.stack ?? e));
+    }
+    await wait(Math.max(60, base + extra) * this.pace);
+    if (run !== this.run) return;
+    if (bubble) this.hud.stopThink(v);
+    if (face === 'trouble') this.face(v, 'normal');
   }
 
   /** 相手3人のうち、でたらめに1人 */
@@ -395,6 +602,12 @@ export class MatchGame {
   private async onQipai(): Promise<void> {
     const h = this.human!;
     const b = this.board;
+    this.hand++;
+    this.quiet = true;
+    this.relieved = -1;
+    this.afterLine.clear();
+    this.saidLate = false;
+    this.saidWait = false;
     this.endScores = null;
     this.dora = [b.shan.baopai[0]];
     this.lastDiscard = -1;
@@ -433,6 +646,7 @@ export class MatchGame {
       [1, 2, 3].forEach((v, i) => this.say(v, 'start', 500 + i * 450));
       await this.pause(1900);
     } else await this.pause(1300);
+    this.quiet = false;
   }
 
   private async onZimo(z: { l: number; p: string }, rinshan: boolean, turn?: TurnOptions): Promise<Reply | undefined> {
@@ -440,6 +654,17 @@ export class MatchGame {
     if (rinshan) this.view.drawRinshan();
     else this.view.drawFromWall();
     this.refreshPanel(v);
+    // 迷って捨てた牌に、誰もロンしなかった
+    if (this.relieved > 0) {
+      const o = this.relieved;
+      this.relieved = -1;
+      this.chat(o, 'relief', CHAT.relief, { delay: 120 });
+    }
+    if (!this.saidLate && this.board.shan.paishu <= CHAT.lateAt) {
+      this.saidLate = true;
+      const o = this.anyCpu([v]);
+      if (o !== null) this.chat(o, 'late', CHAT.late, { delay: 200 });
+    }
     if (v === 0) {
       this.view.setHand(this.concealed(z.p), z.p);
       sfx('tile');
@@ -464,6 +689,7 @@ export class MatchGame {
     } else {
       this.seats[v].drawn = false;
       this.view.setOppDrawn(v, false);
+      if (this.afterLine.delete(v) && !riichi) this.chat(v, 'afterDiscard', 1, { delay: 150 });
     }
     await this.view.addDiscard(v, disc);
     if (riichi) {
@@ -481,6 +707,9 @@ export class MatchGame {
       } else {
         this.face(v, 'proud', 2400);
         await this.declare(v, 'リーチ', 'riichi', 'proud', '#e2668a');
+        // ほかの相手キャラ(リーチしていない人)が1人、驚いて一言
+        const o = this.anyCpu([v, ...[1, 2, 3].filter((x) => this.seats[x].riichi)]);
+        if (o !== null && this.chat(o, 'otherRiichi', CHAT.otherRiichi, { delay: 150 })) this.face(o, 'surprise', 1600);
         if (!this.cutinOn(true)) await this.pause(900);
       }
     }
@@ -498,7 +727,9 @@ export class MatchGame {
       this.seats[src].discards.pop();
       this.view.popDiscard(src);
       this.face(src, 'surprise', 1800);
+      this.afterLine.delete(src);
     }
+    this.relieved = -1;
     this.seats[v].melds.push(toMeld(f.m));
     const name = /^[mpsz]\d{4}/.test(f.m) ? 'カン' : /^[mpsz](\d)\1\1/.test(f.m.replace(/0/g, '5')) ? 'ポン' : 'チー';
     sfx('select');
@@ -506,6 +737,11 @@ export class MatchGame {
       this.view.setSelfMelds(this.seats[0].melds);
       this.view.setHand(this.concealed(null), null);
       this.hud.flash(name, '#3f9a62');
+      // 主人公が鳴いたら、まず誰か(ココアが多め)が一言。言わなければ、鳴かれた人が一言
+      const c = this.whoById.indexOf('cocoa');
+      const o = c > 0 && c !== src && chatRand() < 0.6 ? c : this.anyCpu([src]);
+      const said = o !== null && this.chat(o, 'playerCall', CHAT.playerCall, { delay: 500 });
+      if (!said && src > 0) this.chat(src, 'calledFrom', CHAT.calledFrom, { delay: 900 });
     } else {
       // ポン・チーのあとは1枚捨てるので、引いた牌のぶんも立てておく(大明槓は、このあと嶺上牌を引く)
       this.seats[v].handCount = 13 - 3 * this.seats[v].melds.length;
@@ -513,6 +749,7 @@ export class MatchGame {
       this.view.layoutHands();
       this.hud.callout(v, name);
       this.say(v, 'call', 250);
+      if (src > 0 && src !== v) this.chat(src, 'calledFrom', CHAT.calledFrom, { delay: 900 });
     }
     this.refreshPanel(v);
     await this.pause(600);
@@ -553,6 +790,8 @@ export class MatchGame {
     this.view.flipDora(this.dora.length - 1, baopai);
     this.hud.setDora(this.dora, this.table.assistOn);
     sfx('pop');
+    const o = this.anyCpu();
+    if (o !== null) this.chat(o, 'dora', CHAT.dora, { delay: 300 });
   }
 
   // ---- 自分の番 ----
@@ -584,6 +823,7 @@ export class MatchGame {
       this.updateKeys();
       this.turnButtons();
       this.assist.turn(opts, false);
+      this.watchIdle();
       // リーチのあとは、引いた牌を自動で捨てる(設定)。ツモやカンができるときは止まって待つ
       if (save.settings.riichiAuto && this.human?.shoupai.lizhi && !opts.tsumo && !opts.gang.length && opts.dapai.length === 1) {
         const w = this.turnWait;
@@ -597,6 +837,29 @@ export class MatchGame {
         })();
       }
     });
+  }
+
+  /**
+   * 主人公が長く考えていたら、急かさない一言を1回だけ(1局に1回まで)。ココアがいればココア。
+   * メニューや補助の小窓を開いているあいだは数えない
+   */
+  private watchIdle(): void {
+    if (this.saidWait) return;
+    const w = this.turnWait;
+    const run = this.run;
+    void (async () => {
+      let idle = 0;
+      while (this.turnWait === w && run === this.run && !this.saidWait) {
+        await wait(500);
+        if (document.querySelector('.overlay.on') || this.hud.popOpen) continue;
+        idle += 500;
+        if (idle < CHAT.playerWaitMs || this.turnWait !== w || run !== this.run) continue;
+        const c = this.whoById.indexOf('cocoa');
+        const o = c > 0 ? c : this.anyCpu();
+        if (o !== null && this.chat(o, 'playerWait', 1)) this.saidWait = true;
+        else idle -= 2000;
+      }
+    })();
   }
 
   private turnButtons(): void {
@@ -749,9 +1012,9 @@ export class MatchGame {
     const b = winner ? banter(winner, seated, from !== null ? this.whoById[from] : null) : null;
     if (b) {
       const by = seatOf(b.by);
-      window.setTimeout(() => this.hud.say(by, b.text), 300 * this.pace);
+      this.speak(by, b.text, 300);
       used.push(by);
-      if (b.reply) window.setTimeout(() => this.hud.say(v, b.reply!), 1300 * this.pace);
+      if (b.reply) this.speak(v, b.reply, 1300);
     }
     if (from !== null && from !== 0 && !used.includes(from)) {
       this.say(from, 'dealin', 300);
@@ -767,6 +1030,8 @@ export class MatchGame {
   private async onHule(h: HuleMsg): Promise<void> {
     const v = this.vs(h.l);
     const from = h.baojia == null ? null : this.vs(h.baojia);
+    this.quiet = true;
+    this.relieved = -1;
     this.turnWait = null;
     this.assist.clear();
     this.view.handEnabled = false;
@@ -809,6 +1074,8 @@ export class MatchGame {
   }
 
   private async onPingju(p: { name: string; shoupai: string[]; fenpei: number[] }): Promise<void> {
+    this.quiet = true;
+    this.relieved = -1;
     this.turnWait = null;
     this.assist.clear();
     this.view.handEnabled = false;
