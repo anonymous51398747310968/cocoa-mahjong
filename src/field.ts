@@ -59,7 +59,7 @@ interface WallSlot {
 
 /** 卓の見え方。table: 自分の席から卓全体、hand: 自分の手牌と捨て牌に寄る */
 const VIEWS = {
-  table: { pos: V(0, 27, 35.5), look: V(0, 0, 0.6), shift: 0.2 },
+  table: { pos: V(0, 27, 35.5), look: V(0, 0, 0.6), shift: 0.12 },
   hand: { pos: V(0, 15.5, 25.5), look: V(0, 0, 8.2), shift: 0.16 },
 } as const;
 
