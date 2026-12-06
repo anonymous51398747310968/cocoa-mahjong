@@ -15,17 +15,22 @@ import {
 const WHO_LABEL: Record<WinWho, string> = { cocoa: 'ココア', chino: 'チノ', rize: 'リゼ', chiya: '千夜', sharo: 'シャロ', tippy: 'ティッピー', narr: '地の文' };
 const GROUPS = [...new Set(LAYOUT_SPEC.map((s) => s.group)), '色'];
 
-/** 見本の文。「3行」は、決まりの上限(1行26字・3行)いっぱいで、ふりがなと強調を含む */
+/**
+ * 見本の文。「3行」は、決まりの上限いっぱいで、ふりがなと強調を含む。
+ * 会話は1行26字・3行。卓は3行目を24字にする(check:text の MAX_LAST_3D。卓では右下の ▼ と重なるため)
+ */
+const LONG12 = '[山|やま]から[牌|パイ]を一枚引いて、一枚捨てる。これが一回の番だよ\n同じ牌を三枚そろえたら、それはひとかたまりになるの！\n';
 const SAMPLE = {
   short: 'よーし、今日も一緒に練習しようね！',
-  long: '[山|やま]から[牌|パイ]を一枚引いて、一枚捨てる。これが一回の番だよ\n同じ牌を三枚そろえたら、それはひとかたまりになるの！\n四つのかたまりと、頭がひとつ。これで*あがり*の形だね！',
+  long: LONG12 + '四つのかたまりと、頭がひとつ。これで*あがり*の形だね！',
+  long3d: LONG12 + '四つのかたまりと、頭がひとつ。これで*あがり*の形！',
 };
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 export async function openWinTool(panel: HTMLElement, onClose: () => void): Promise<void> {
   let draft: WinDraft = loadWinDraft();
-  const view = { who: 'cocoa' as WinWho, scene: 'talk' as 'talk' | 'table', sample: 'long' as keyof typeof SAMPLE, group: GROUPS[0], folded: false };
+  const view = { who: 'cocoa' as WinWho, scene: 'talk' as 'talk' | 'table', sample: 'long' as 'short' | 'long', group: GROUPS[0], folded: false };
 
   // ---- 舞台を、見本を出す形にする(とじるときに元へ戻す) ----
   const stage = $('stage');
@@ -84,7 +89,7 @@ export async function openWinTool(panel: HTMLElement, onClose: () => void): Prom
     // 地の文は名札を出さない(本物と同じく display で消す)
     $('msgName').style.display = who === 'narr' ? 'none' : '';
     $('msgName').querySelector('span')!.textContent = who === 'narr' ? '' : CHARS[who].name;
-    const raw = who === 'narr' ? 'カウンターの奥で、コーヒーの香りがふわりと広がった。' : SAMPLE[view.sample];
+    const raw = who === 'narr' ? 'カウンターの奥で、コーヒーの香りがふわりと広がった。' : view.sample === 'long' && view.scene === 'table' ? SAMPLE.long3d : SAMPLE[view.sample];
     $('msgText').innerHTML = formatText(raw, who).html.replace(/class="ch/g, 'class="ch v').replace(/<rt>/g, '<rt class="v">');
     const icon = who === 'narr' ? '' : await iconHtml(who);
     if (run !== msgRun) return;
@@ -225,7 +230,7 @@ export async function openWinTool(panel: HTMLElement, onClose: () => void): Prom
     switch (g.dataset.seg) {
       case 'who': view.who = v as WinWho; void renderMsg(); void renderBack(); if (view.group === '色') renderCtrls(); break;
       case 'scene': view.scene = v as 'talk' | 'table'; void renderMsg(); void renderBack(); break;
-      case 'sample': view.sample = v as keyof typeof SAMPLE; void renderMsg(); break;
+      case 'sample': view.sample = v as 'short' | 'long'; void renderMsg(); break;
       case 'group': view.group = v; renderCtrls(); break;
     }
   }));

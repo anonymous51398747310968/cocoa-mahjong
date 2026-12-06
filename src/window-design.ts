@@ -85,7 +85,11 @@ export interface WinDesign {
 const LAV = '#a47fad';
 const LAV_LINE = '#b996c3';
 
-/** 作者が決めた値(調整ツールの「コピー」の中身を貼る) */
+/**
+ * 作者が決めた値(調整ツールの「コピー」の中身を貼る)。
+ * text-left3d、next、next-right を変えたら、scripts/check.ts の MAX_LAST_3D(卓の場面の3行目の字数の上限)も計算し直す。
+ * いまの値では、卓の場面の文は 270px から始まり、▼ は右から 150px なので、3行目は24字まで
+ */
 export const WIN_DESIGN: WinDesign = {
   layout: {
     radius: 66, rim: 10, line: 4, shadow: 1,
