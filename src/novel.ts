@@ -276,6 +276,10 @@ export class Novel {
     this.sceneId = fromScene ?? 'start';
     this.plainNext = false;
     this.revealOnAsk = false;
+    // 前に遊んでいた章の文や選択肢が残らないように
+    this.clearMsg();
+    $('choices').innerHTML = '';
+    $('pickBanner').classList.remove('on');
     $('world').classList.remove('restoring');
     $('world').classList.add('playing');
     const bg = this.setBg('rabbithouse');
@@ -624,18 +628,21 @@ export class Novel {
     w.classList.add('shake');
   }
 
+  /** メッセージ欄を閉じて空にする(次に開いたとき、前の文と顔枠が一瞬見えないように中身も消す) */
+  private clearMsg(): void {
+    $('msg').classList.remove('on');
+    $('msgEmote').innerHTML = '';
+    $('msgText').innerHTML = '';
+    $('msgIcon').innerHTML = '';
+    $('msgNext').classList.remove('on');
+    delete $('msgIcon').dataset.who;
+  }
+
   setMode3d(on: boolean): void {
     const world = $('world');
     // 舞台が切り替わるときは、前の文をいったん閉じる。
     // 出したままだと、文に顔枠が後から足されたり、文の位置がずれたりして見える
-    if (world.classList.contains('mode3d') !== on) {
-      $('msg').classList.remove('on');
-      $('msgEmote').innerHTML = '';
-      // 次に開いたとき、前の文と顔枠が一瞬見えないように中身も空にする
-      $('msgText').innerHTML = '';
-      $('msgIcon').innerHTML = '';
-      delete $('msgIcon').dataset.who;
-    }
+    if (world.classList.contains('mode3d') !== on) this.clearMsg();
     world.classList.toggle('mode3d', on);
     this.table.active = on;
     if (!on) return;

@@ -44,6 +44,23 @@ function walk(cmds: Cmd[], where: string): void {
 }
 for (const ch of CHAPTERS) walk(ch.script, ch.id);
 
+// 章の終わりの「まとめ」(scene 'matome' から章の終わりまで)に、その章で習った用語がすべて出てくるか
+const sayText = (cmds: Cmd[]): string =>
+  cmds.map((c) => (c.t === 'say' ? plain(c.text) : c.t === 'choice' ? c.options.map((o) => sayText(o.then)).join('') : '')).join('\n');
+const termIds = (cmds: Cmd[]): string[] =>
+  cmds.flatMap((c) => (c.t === 'term' ? [c.id] : c.t === 'choice' ? c.options.flatMap((o) => termIds(o.then)) : []));
+for (const ch of CHAPTERS) {
+  const ids = termIds(ch.script);
+  if (!ids.length) continue;
+  const at = ch.script.findIndex((c) => c.t === 'scene' && c.id === 'matome');
+  if (at < 0) { bad++; console.log(`まとめが無い ${ch.id}`); continue; }
+  const text = sayText(ch.script.slice(at));
+  for (const id of ids) {
+    const w = TERMS[id]?.word;
+    if (w && !text.includes(w)) { bad++; console.log(`まとめに無い用語 ${ch.id}: ${w}`); }
+  }
+}
+
 // フリー対局の一言: どのキャラのどの場面にもセリフがあり、同じ場面に同じセリフが無く、
 // 吹き出しで2行に収まる長さ(呼び名は最長の「6文字+ちゃん」で数える)
 const BUBBLE = 20;
