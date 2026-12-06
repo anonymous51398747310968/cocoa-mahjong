@@ -40,12 +40,15 @@ export default async function (page, shot) {
     await page.click('#nOk');
     await page.evaluate(() => { window.__game.save.settings.textSpeed = 3; });
   }
+  // 章の切り替えの幕が閉じ、絵を読み終えて、タイトルが下がるまで待つ
+  await page.waitForFunction(() => !document.getElementById('title').classList.contains('on'), null, { timeout: 120000 });
   const seen = new Set();
   let picks = 0, quizzes = 0, msgs = 0, last = '';
   let wrongPickDone = false, wrongQuizDone = false, wrongAtDone = false;
   for (let i = 0; i < 9000; i++) {
     const st = await page.evaluate(() => ({
-      title: document.getElementById('title').classList.contains('on'),
+      // 章の切り替えの幕が動いているあいだは、タイトルが出ていても、まだ遊んでいる途中
+      title: document.getElementById('title').classList.contains('on') && !document.getElementById('curtain')?.classList.contains('on'),
       overlay: document.getElementById('overlay').classList.contains('on'),
       choices: Array.from(document.querySelectorAll('#choices .choice')).map((b) => b.textContent),
       glow: Array.from(document.querySelectorAll('#choices .choice.glow')).length,
