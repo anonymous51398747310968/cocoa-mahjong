@@ -17,13 +17,13 @@ const GROUPS = [...new Set(LAYOUT_SPEC.map((s) => s.group)), '色'];
 
 /**
  * 見本の文。「3行」は、決まりの上限いっぱいで、ふりがなと強調を含む。
- * 会話は1行26字・3行。卓は3行目を25字にする(check:text の MAX_LAST_3D。卓では右下の ▼ と重なるため)
+ * 1行26字×3行、3行目は24字まで(check:text の MAX_LAST。右下の ▼ や飾りと重ならないため)
  */
 const LONG12 = '[山|やま]から[牌|パイ]を一枚引いて、一枚捨てる。これが一回の番だよ\n同じ牌を三枚そろえたら、それはひとかたまりになるの！\n';
 const SAMPLE = {
   short: 'よーし、今日も一緒に練習しようね！',
-  long: LONG12 + '四つのかたまりと、頭がひとつ。これで*あがり*の形だね！',
-  long3d: LONG12 + '四つのかたまりと、頭がひとつ。これで*あがり*の形だね',
+  long: LONG12 + '四つのかたまりと頭ひとつ。これで*あがり*の形だよ！',
+  long3d: LONG12 + '四つのかたまりと頭ひとつ。これで*あがり*の形だよ！',
 };
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;

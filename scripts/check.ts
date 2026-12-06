@@ -7,11 +7,8 @@ import { BANTER_TABLE, LINE_TABLE } from '../src/match/lines';
 declare const process: { exit(code: number): never };
 
 const MAX = 26;
-// 卓の場面では、文の書き出しが顔枠の右になる。3行目がこれより長いと、右下の ▼ と重なる。
-// 計算: 文は枠の左から 270px、1字 44.88px(44px と字の間 .02em)。▼ の左端は 1600 - 150 - 44 = 1406px。
-// (1406 - 270) / 44.88 = 25.3 なので25字まで(window-design.ts の text-left3d、next、next-right、rim を変えたら計算し直す)
-const MAX_LAST_3D = 25;
-let mode3d = false;
+// 1行26字×3行、3行目は24字まで(右下の ▼ や飾りと重ならないようにするため)。
+const MAX_LAST = 24;
 let bad = 0;
 let count = 0;
 const plain = (s: string): string =>
@@ -29,7 +26,7 @@ function walk(cmds: Cmd[], where: string): void {
         if (len > MAX) { bad++; console.log(`${len}文字 ${at}: ${l}`); }
       }
       const last = Array.from(lines[2] ?? '').length;
-      if (mode3d && c.who !== 'narr' && last > MAX_LAST_3D) { bad++; console.log(`卓の場面で3行目が長い(${last}文字。▼と重なる) ${at}: ${lines[2]}`); }
+      if (last > MAX_LAST) { bad++; console.log(`3行目が長い(${last}文字。上限${MAX_LAST}文字) ${at}: ${lines[2]}`); }
     } else if (c.t === 'choice') {
       c.options.forEach((o, j) => {
         if (Array.from(o.label).length > 18) { bad++; console.log(`選択肢が長い ${at}: ${o.label}`); }
@@ -42,8 +39,6 @@ function walk(cmds: Cmd[], where: string): void {
       walk(c.hint, `${at}.hint`);
     } else if (c.t === 'pick') {
       walk(c.hint, `${at}.hint`);
-    } else if (c.t === 'mode3d') {
-      mode3d = c.on;
     } else if (c.t === 'term' && !TERMS[c.id]) {
       bad++; console.log(`用語集に無い ${at}: ${c.id}`);
     } else if (c.t === 'scene' && c.setup) {
@@ -52,7 +47,6 @@ function walk(cmds: Cmd[], where: string): void {
   });
 }
 for (const ch of CHAPTERS) {
-  mode3d = false;
   walk(ch.script, ch.id);
 }
 

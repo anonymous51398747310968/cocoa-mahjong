@@ -26,9 +26,9 @@ export interface AssistHost {
 }
 
 /** 補助で出す字(先に読ませておき、出したときに字が遅れて出ないようにする)。文を足したら、ここにも足す */
-export const ASSIST_GLYPHS = '✓、。「」あいうえおかがきくけこさしすずせそただちつてでとどなにねのはばひほまみめもゃよらりるれろをんアイオコズソタチッツテトパピフホマモヤリルロンー一三中人先助北南印同回字守対局引形役待意戦手押捨放数方札東枚残注牌番發白聞色補西見観読赤離順鳴！';
+export const ASSIST_GLYPHS = '✓、。「」()〜あいうえおかがきくけこさしすずせそただちつてでとどなにねのはばひへほまみめもゃよらりるれろをんアイオコズソタチッツテトパピフホマモヤリルロンー一三中人先助北南印同回字守対局引形役待意戦手押捨放数方札東枚残注牌番發白私聞色補西見観読赤離順鳴！';
 
-const NO_YAKU_FOUND: [string, string] = ['役が見つかりません', '鳴いたあとは、\n役がないとあがれません'];
+const NO_YAKU_FOUND: [string, string] = ['役が見つかりません', '鳴いたあとは\n役がないとあがれません'];
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -112,7 +112,7 @@ export class AssistUi {
       if (lv === 'full') {
         const yk = yakuHints(ctx);
         if (yk.length) parts.push(this.yakuHtml(yk));
-        if (this.hints.size && !sp.lizhi) parts.push('<div class="sec"><p class="hint">「テンパイ」の札の牌を捨てると、<br>あと1枚であがれる形になります</p></div>');
+        if (this.hints.size && !sp.lizhi) parts.push('<div class="sec"><p class="hint">「テンパイ」の牌を捨てると<br>あと1枚であがれる形になります</p></div>');
       }
       if (!sp.menqian && !yakuHints(ctx).length && !this.hints.size) warns.push(NO_YAKU_FOUND);
     } else if (sp._zimo) {
@@ -133,7 +133,7 @@ export class AssistUi {
         else if (!t.riichi && !t.waits.some((w) => w.yakuRon)) {
           if (sp.menqian) warns.push(['役なし', 'ロンはできません。\nリーチかツモならあがれます']);
           else if (t.waits.some((w) => w.yakuTsumo)) warns.push(['役なし', 'ロンはできません。\nツモならあがれます']);
-          else warns.push(['役なし', 'このままでは、あがれません']);
+          else warns.push(['役なし', 'このままではあがれません']);
         }
       } else if (!sp.menqian && !yakuHints(ctx).length) warns.push(NO_YAKU_FOUND);
     }
@@ -172,9 +172,9 @@ export class AssistUi {
     if (d.furiten) notes.push('<p class="warn">捨てるとフリテン(ロンはできません)</p>');
     else if (!d.waits.some((w) => w.yakuRon)) {
       const after = ctx.shoupai.clone().dapai(slot.code);
-      notes.push(after.menqian ? '<p class="note">役なし: リーチかツモであがれます</p>' : '<p class="warn">役なし: このままでは、ロンはできません</p>');
+      notes.push(after.menqian ? '<p class="note">役なし: リーチかツモであがれます</p>' : '<p class="warn">役なし: このままではロンできません</p>');
     }
-    this.h.hud.showTip(slot.x, `<div class="hd">捨てると、待ちは</div>${this.tiles(d.waits)}${notes.join('')}`);
+    this.h.hud.showTip(slot.x, `<div class="hd">捨てたときの待ち</div>${this.tiles(d.waits)}${notes.join('')}`);
   }
 
   /** 「ココアに聞く」 */

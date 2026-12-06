@@ -238,7 +238,7 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
   const sp = ctx.shoupai;
   if (opts.tsumo) return { p: null, text: 'ツモであがれるよ！\n「ツモ」を押してね！' };
   if (!opts.dapai.length) return { p: null, text: 'うーん、いまは捨てられる牌がないみたい。' };
-  if (sp.lizhi) return { p: opts.dapai[0], text: 'リーチしたあとは、\n引いた牌をそのまま捨てるよ。' };
+  if (sp.lizhi) return { p: opts.dapai[0], text: 'リーチしたあとは\n引いた牌をそのまま捨てるよ。' };
 
   const seen = visibleTiles(ctx.board);
   const hidden = new Map<string, number>();
@@ -260,9 +260,14 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
       .sort((a, b) => a.d - b.d || a.x - b.x || b.n - a.n)[0];
     const who = threats.length === 1 ? names[threats[0]] : 'リーチした人';
     const t = tileLabel(safe.key);
+    if (who === '私') {
+      return safe.d === 0
+        ? { p: safe.p, text: `えへへ、私がリーチ中だよ！\n${t}は私が捨てた牌だから\nロンされないよ〜。` }
+        : { p: safe.p, text: `えへへ、私がリーチ中だよ！\n${t}ならほかの牌よりは\nあたりにくいはず！` };
+    }
     return safe.d === 0
-      ? { p: safe.p, text: `${who}がリーチしてるから、守りに回ろう！\n${t}は${who}が捨てた牌だから、\nロンされないよ。` }
-      : { p: safe.p, text: `${who}がリーチしてるから、守りに回ろう！\n${t}なら、ほかの牌よりは\nあたりにくいはずだよ。` };
+      ? { p: safe.p, text: `${who}がリーチしてるから守ろう！\n${t}は${who}が捨てた牌だから\nロンされないよ。` }
+      : { p: safe.p, text: `${who}がリーチしてるから守ろう！\n${t}ならほかの牌よりは\nあたりにくいはずだよ。` };
   }
 
   const best = list[0];
@@ -270,22 +275,22 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
   if (best.x === 0) {
     const waits = waitsOf(ctx, best.after, seen) ?? [];
     const left = waits.reduce((a, w) => a + w.left, 0);
-    const names = waits.slice(0, 3).map((w) => tileLabel(w.tile)).join('、') + (waits.length > 3 ? 'など' : '');
-    const lines = [`${t}を捨てると、テンパイ！`, `待ちは、${names}。`];
+    const waitNames = waits.slice(0, 3).map((w) => tileLabel(w.tile)).join('、') + (waits.length > 3 ? 'など' : '');
+    const lines = [`${t}を捨てるとテンパイ！`, `待ちは${waitNames}だよ。`];
     const anyYaku = waits.some((w) => w.yakuRon);
     let tail = `あと${left}枚あるよ。`;
-    if (opts.riichi.includes(best.p)) tail += anyYaku ? 'リーチもかけられるね！' : '役がないから、リーチしよう！';
-    else if (!waits.some((w) => w.yakuTsumo)) tail += 'でも役がないから、あがれないよ。';
+    if (opts.riichi.includes(best.p)) tail += anyYaku ? 'リーチもかけられるね！' : '役がないからリーチしよう！';
+    else if (!waits.some((w) => w.yakuTsumo)) tail += 'でも役がないからあがれないよ。';
     lines.push(tail);
     return { p: best.p, text: lines.join('\n') };
   }
   const k = norm(best.key);
   if ((hidden.get(k) ?? 0) === 1) {
-    if (k[0] === 'z') return { p: best.p, text: `${t}は、ほかの牌とつながらないから、\n先に手放しちゃおう！` };
+    if (k[0] === 'z') return { p: best.p, text: `${t}はほかの牌とつながらないから\n先に手放しちゃおう！` };
     const n = Number(k[1]);
     let near = 0;
     for (let d = -2; d <= 2; d++) if (d && n + d >= 1 && n + d <= 9) near += hidden.get(k[0] + (n + d)) ?? 0;
-    if (!near) return { p: best.p, text: `${t}は、ほかの牌と離れてるから、\n手放しちゃおう！` };
+    if (!near) return { p: best.p, text: `${t}はほかの牌と離れてるから\n手放しちゃおう！` };
   }
-  return { p: best.p, text: `${t}を捨てるのがおすすめ！\nほしい牌が、一番たくさん残るよ。` };
+  return { p: best.p, text: `${t}を捨てるのがおすすめだよ！\nほしい牌が一番たくさん残るよ。` };
 }
