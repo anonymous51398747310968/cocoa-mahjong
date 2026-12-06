@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 let chromium;
 try {
@@ -35,9 +35,11 @@ const expected = (t) => t.includes('ERR_FILE_NOT_FOUND') || t.includes('ReadPixe
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !expected(m.text())) errors.push(m.type() + ': ' + m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 // 確認版(dist-web)はフォントを CDN から読む。こちらの環境からは届かないので、手元の @fontsource から返す
+// (どのフォルダから動かしても見つかるよう、このファイルの場所から node_modules を探す)
+const fontsource = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules/@fontsource');
 await page.route('https://cdn.jsdelivr.net/npm/@fontsource/**', async (route) => {
   const m = new URL(route.request().url()).pathname.match(/^\/npm\/@fontsource\/([^@/]+)@[^/]+\/(.+)$/);
-  const file = m && path.join('node_modules/@fontsource', m[1], m[2]);
+  const file = m && path.join(fontsource, m[1], m[2]);
   if (!file || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
   const type = file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
   await route.fulfill({ status: 200, body: fs.readFileSync(file), headers: { 'content-type': type, 'access-control-allow-origin': '*' } });
