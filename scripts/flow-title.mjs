@@ -4,7 +4,7 @@ export default async function (page, shot) {
   console.log('font loaded:', fontOk);
   await page.click('#tNew');
   await page.waitForSelector('#nameInput');
-  await page.fill('#nameInput', 'ゆうき');
+  await page.fill('#nameInput', '俺');
   await shot('02-name');
   await page.click('#nOk');
   await page.waitForTimeout(1500);

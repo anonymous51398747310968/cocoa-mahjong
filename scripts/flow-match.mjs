@@ -212,7 +212,7 @@ export default async function (page, shot) {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
     const g = window.__game;
-    g.save.name = 'ゆうき';
+    g.save.name = '俺';
     g.save.free.length = length;
     g.match.pace = pace;
     if (rauto === '0') g.save.settings.riichiAuto = false;

@@ -19,6 +19,8 @@ export interface Settings {
   assistLevel: AssistLevel;
   /** カットインを出す場面。always:リーチとあがり win:あがりだけ off:出さない */
   cutin: 'always' | 'win' | 'off';
+  /** 卓のまわりの顔枠の横に名前を出すか(会話の卓と対局の両方) */
+  seatNames: boolean;
 }
 
 export type AssistLevel = 'full' | 'light' | 'none';
@@ -66,7 +68,7 @@ function defaults(): SaveData {
     name: '',
     settings: {
       textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', cpuSpeed: 'normal',
-      riichiAuto: true, assistLevel: 'full', cutin: 'always',
+      riichiAuto: true, assistLevel: 'full', cutin: 'always', seatNames: false,
     },
     progress: null,
     cleared: [],

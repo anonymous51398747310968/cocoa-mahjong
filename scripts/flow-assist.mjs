@@ -23,7 +23,7 @@ export default async function (page, shot) {
   };
   await page.evaluate((view) => {
     const g = window.__game;
-    g.save.name = 'ゆうき';
+    g.save.name = '俺';
     g.save.settings.tableView = view;
     g.save.settings.assistLevel = 'full';
     g.match.pace = 0.3;

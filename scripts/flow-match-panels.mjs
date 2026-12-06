@@ -4,7 +4,7 @@
 export default async function (page, shot) {
   await page.evaluate(() => {
     const g = window.__game;
-    g.save.name = 'ゆうき';
+    g.save.name = '俺';
     g.match.pace = 0.15;
   });
   await page.click('#tFree');

@@ -126,6 +126,7 @@ function openSettings(): void {
         <div class="row"><div><div class="label">相手の打牌の速さ</div><div class="note">「ふつう」は1手1秒ほどで、ときどき考えこみます。「はやい」は0.5秒ほどです</div></div>${seg('cpu', [['normal', 'ふつう'], ['fast', 'はやい']], s.cpuSpeed)}</div>
         <div class="row"><div><div class="label">リーチ後の打牌</div><div class="note">「自動」でもツモやカンができるときは止まります</div></div>${seg('rauto', [['1', '自動'], ['0', '自分で']], s.riichiAuto ? '1' : '0')}</div>
         <div class="row"><div><div class="label">対局中の補助</div><div class="note">「ひかえめ」は注意と「ココアに聞く」だけを出します</div></div>${seg('alevel', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], s.assistLevel)}</div>
+        <div class="row"><div><div class="label">卓の名前</div><div class="note">卓のまわりの顔のアイコンの横に、名前を出します</div></div>${seg('snames', [['1', '出す'], ['0', '出さない']], s.seatNames ? '1' : '0')}</div>
         <div class="row"><div><div class="label">カットイン</div><div class="note">「あがりだけ」はリーチのカットインを出しません</div></div>${seg('cutin', [['always', 'いつも'], ['win', 'あがりだけ'], ['off', 'なし']], s.cutin)}</div>
       </div>
     </div>
@@ -157,6 +158,7 @@ function openSettings(): void {
         case 'rauto': s.riichiAuto = v === '1'; break;
         case 'alevel': s.assistLevel = v as typeof s.assistLevel; match.applyPrefs(); break;
         case 'cutin': s.cutin = v as typeof s.cutin; break;
+        case 'snames': s.seatNames = v === '1'; applySeatNames(); break;
       }
       persist();
       sfx('select');
@@ -182,6 +184,12 @@ function openSettings(): void {
 }
 
 /** 属性の値に入れる文字をエスケープする */
+/** 卓のまわりの名前(会話の卓と対局)を、設定に合わせて出したり隠したりする */
+function applySeatNames(): void {
+  stage.classList.toggle('hide-seat-names', !save.settings.seatNames);
+}
+applySeatNames();
+
 function escAttr(v: string): string {
   return v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }

@@ -256,6 +256,8 @@ ruby rt.v { opacity: 1; }
 .seat.self .seat-wind { left: auto; right: 90px; }
 /* 卓のまわりの名前。色はその人のメッセージ枠の名札と同じ(--seat-tab。主人公は --tab-you) */
 .seat-name { position: relative; height: 52px; padding: 0 26px 0 50px; border-radius: 17px; background: var(--seat-tab, var(--tab-you)); color: #fff; font-size: 26px; line-height: 52px; font-weight: 800; letter-spacing: .08em; box-shadow: 0 0 0 4px #fff, 0 5px 0 4px rgba(140,100,150,.18); }
+/* 設定で名前を出さないときは、顔枠の位置を変えないよう、場所はそのままにして見えなくする */
+.hide-seat-names .seat-name, .hide-seat-names .mt-seat .nm { visibility: hidden; }
 .seat-name::before { content: ""; position: absolute; left: 14px; top: 50%; width: 26px; height: 26px; margin-top: -13px; background: var(--flower-w) center / contain no-repeat; }
 /* 席の風(東南西北)。東は親なので色を変える。番の人の顔枠は光らせる */
 .seat-wind { position: absolute; left: -14px; top: -10px; width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fdf8f2; color: #7d5f88; font-size: 31px; font-weight: 800; border: 4px solid #fff; box-shadow: 0 0 0 3px var(--lav-line), 0 4px 0 2px rgba(140,100,150,.2); }

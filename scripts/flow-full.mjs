@@ -39,13 +39,13 @@ export default async function (page, shot, { settle = (ms) => page.waitForTimeou
   if (start) {
     await page.evaluate(([ch, sc]) => {
       const g = window.__game;
-      g.save.name = 'ゆうき';
+      g.save.name = '俺';
       g.save.settings.textSpeed = 3;
       void g.startChapter(ch, sc || undefined);
     }, start.split(':'));
   } else {
     await page.click('#tNew');
-    await page.fill('#nameInput', 'ゆうき');
+    await page.fill('#nameInput', '俺');
     await page.click('#nOk');
     await page.evaluate(() => { window.__game.save.settings.textSpeed = 3; });
   }

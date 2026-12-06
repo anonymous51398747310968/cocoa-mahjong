@@ -8,7 +8,7 @@ export default async function (page, shot) {
     walk(window.__game.chapters.find((c) => c.id === id).script);
     return out;
   }, ch);
-  await page.evaluate(() => { window.__game.save.name = 'ゆうき'; window.__game.save.settings.textSpeed = 3; });
+  await page.evaluate(() => { window.__game.save.name = '俺'; window.__game.save.settings.textSpeed = 3; });
   for (const sc of scenes) {
     const before = await page.evaluate(() => document.getElementById('msgText').textContent);
     await page.evaluate(([c, s]) => { void window.__game.startChapter(c, s); }, [ch, sc]);

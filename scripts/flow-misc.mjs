@@ -4,7 +4,7 @@ export default async function (page, shot) {
   await page.click('[data-seg="assist"] button[data-v="0"]');
   await shot('m1-settings');
   await page.click('#pClose');
-  await page.evaluate(() => { const g = window.__game; g.save.name = 'ゆうき'; g.save.settings.textSpeed = 3; void g.startChapter('ch1', 'sou'); });
+  await page.evaluate(() => { const g = window.__game; g.save.name = '俺'; g.save.settings.textSpeed = 3; void g.startChapter('ch1', 'sou'); });
   await page.waitForTimeout(2500);
   await shot('m2-resume-sou');
   for (let i = 0; i < 8; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(350); }

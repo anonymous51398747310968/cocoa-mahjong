@@ -1,7 +1,7 @@
 const text = (page) => page.evaluate(() => document.getElementById('msgText').textContent);
 export default async function (page, shot) {
   await page.click('#tNew');
-  await page.fill('#nameInput', 'ゆうき');
+  await page.fill('#nameInput', '俺');
   await page.click('#nOk');
   await page.evaluate(() => { window.__game.save.settings.textSpeed = 2; });
   await page.waitForTimeout(1500);

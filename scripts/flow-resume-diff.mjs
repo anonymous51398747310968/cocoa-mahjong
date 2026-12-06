@@ -34,7 +34,7 @@ export default async function (page, shot, { settle = (ms) => page.waitForTimeou
   for (const [ch, sc, stepArg] of CASES) {
     const target = stepArg.startsWith('>') ? stepArg.slice(1) : null;
     const steps = +stepArg;
-    await page.evaluate(() => { window.__game.save.name = 'ゆうき'; window.__game.save.settings.textSpeed = 3; });
+    await page.evaluate(() => { window.__game.save.name = '俺'; window.__game.save.settings.textSpeed = 3; });
     const before = await page.evaluate(() => document.getElementById('msgText').textContent);
     await page.evaluate(([c, s]) => { void window.__game.startChapter(c, s); }, [ch, sc]);
     await page.waitForFunction((b) => document.getElementById('msgText').textContent !== b && document.getElementById('msgNext').classList.contains('on'), before, { timeout: 120000 });
