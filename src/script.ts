@@ -33,7 +33,7 @@ export type Cmd =
    * 卓のまわりの顔枠。winds は席ごとの風(席は 0:自分 1:右 2:向かい 3:左、風は 0:東 1:南 2:西 3:北。東が親)、
    * turn は番の人の席。書かなければ今のまま、null で消す
    */
-  | { t: 'seats'; on: boolean; winds?: number[] | null; turn?: number | null }
+  | { t: 'seats'; on: boolean; winds?: number[] | null; turn?: number | null; members?: [Who, Who, Who] }
   | { t: 'assist'; mode: 'hide' | 'restore' }
   /** 卓の牌を選ばせる。target は牌の種類。at を書くと場所で決める(書き方は table.ts の TileSel) */
   | { t: 'pick'; prompt: string; target: string[]; at?: string[]; hint: Cmd[] }
@@ -53,6 +53,8 @@ export const n = (text: string, o: SayOpt = {}): Cmd => say('narr', text, o);
 export const cocoa = (text: string, o: SayOpt = {}): Cmd => say('cocoa', text, o);
 export const chino = (text: string, o: SayOpt = {}): Cmd => say('chino', text, o);
 export const rize = (text: string, o: SayOpt = {}): Cmd => say('rize', text, o);
+export const chiya = (text: string, o: SayOpt = {}): Cmd => say('chiya', text, o);
+export const sharo = (text: string, o: SayOpt = {}): Cmd => say('sharo', text, o);
 export const tippy = (text: string, o: SayOpt = {}): Cmd => say('tippy', text, o);
 
 export const show = (who: Who, pos: Pos, face?: Face, from?: 'left' | 'right'): Cmd => ({ t: 'show', who, pos, face, from });
@@ -61,8 +63,8 @@ export const se = (name: Sfx): Cmd => ({ t: 'sfx', name });
 export const wait = (ms: number): Cmd => ({ t: 'wait', ms });
 /** 小物を出す(held: 持っているキャラ)。消すときは prop(null) */
 export const prop = (kind: string | null, held?: Who): Cmd => ({ t: 'prop', kind, held });
-/** 卓のまわりの顔枠に、席の風(東南西北)と番の印を出す */
-export const seatMarks = (winds?: number[] | null, turn?: number | null): Cmd => ({ t: 'seats', on: true, winds, turn });
+/** 卓のまわりの顔枠に、席の風(東南西北)と番の印を出す。members は [右, 向かい, 左] の席のキャラ */
+export const seatMarks = (winds?: number[] | null, turn?: number | null, members?: [Who, Who, Who]): Cmd => ({ t: 'seats', on: true, winds, turn, members });
 export const three = (act: string, args?: unknown, nowait = false): Cmd => ({ t: 'three', act, args, nowait });
 /** 自動セーブの区切り。setup は「つづきから」でここから再開するときだけ実行する */
 export const scene = (id: string, setup: Cmd[] = []): Cmd => ({ t: 'scene', id, setup });

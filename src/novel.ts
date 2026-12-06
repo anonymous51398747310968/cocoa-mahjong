@@ -29,6 +29,7 @@ function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: S
       switch (c.t) {
         case 'say': body += c.text; if (c.who !== 'narr') { deco += CHARS[c.who].name; speakers.add(c.who); } break;
         case 'show': if (c.who !== 'narr') speakers.add(c.who); break;
+        case 'seats': if (c.members) c.members.forEach((w) => { if (w !== 'narr') { deco += CHARS[w].name; speakers.add(w); } }); break;
         case 'choice': c.options.forEach((o) => { body += o.label; walk(o.then); }); break;
         case 'quiz': c.options.forEach((o) => { body += o.label; }); walk(c.hint); break;
         case 'pick': deco += c.prompt; walk(c.hint); break;
@@ -298,6 +299,7 @@ export class Novel {
     this.slots.clear();
     this.faces.clear();
     this.seatFaces.clear();
+    this.seatMembers = ['rize', 'cocoa', 'chino'];
     $('prop').innerHTML = '';
     $('choices').innerHTML = '';
     $('pickBanner').classList.remove('on');
@@ -518,7 +520,7 @@ export class Novel {
         await this.pause(this.skip ? 30 : c.ms, id);
         return;
       case 'mode3d': this.setMode3d(c.on); return;
-      case 'seats': await this.setSeats(c.on, c.winds, c.turn); return;
+      case 'seats': await this.setSeats(c.on, c.winds, c.turn, c.members); return;
       case 'assist':
         this.table.setAssist(c.mode === 'hide' ? false : save.settings.tileAssist);
         return;
@@ -629,7 +631,7 @@ export class Novel {
         this.slots.clear();
         return;
       case 'mode3d': this.setMode3d(c.on); return;
-      case 'seats': await this.setSeats(c.on, c.winds, c.turn); return;
+      case 'seats': await this.setSeats(c.on, c.winds, c.turn, c.members); return;
       case 'assist':
         this.table.setAssist(c.mode === 'hide' ? false : save.settings.tileAssist);
         return;
@@ -734,25 +736,31 @@ export class Novel {
     }, 380);
   }
 
-  /** 顔枠に出している席の風と、番の人(続きからでも同じに出せるよう、覚えておく) */
+  /** 顔枠に出している席の風・番の人・座っているキャラ([右, 向かい, 左])(続きからでも同じに出せるよう、覚えておく) */
   private seatWinds: number[] | null = null;
   private seatTurn: number | null = null;
+  private seatMembers: [Who, Who, Who] = ['rize', 'cocoa', 'chino'];
 
-  private async setSeats(on: boolean, winds?: number[] | null, turn?: number | null): Promise<void> {
+  private async setSeats(on: boolean, winds?: number[] | null, turn?: number | null, members?: [Who, Who, Who]): Promise<void> {
     const el = $('seats');
     if (!on) {
       el.classList.remove('on');
       this.seatWinds = null;
       this.seatTurn = null;
+      this.seatMembers = ['rize', 'cocoa', 'chino'];
       return;
     }
     if (winds !== undefined) this.seatWinds = winds;
     if (turn !== undefined) this.seatTurn = turn;
-    // もう出ていれば、印だけを書き替える
-    if (el.classList.contains('on') && el.querySelector('.seat')) {
+    const changed = !!members && members.some((m, i) => m !== this.seatMembers[i]);
+    if (members) this.seatMembers = [...members] as [Who, Who, Who];
+    // もう出ていて顔ぶれも同じなら、印だけを書き替える
+    if (el.classList.contains('on') && el.querySelector('.seat') && !changed) {
       this.applySeatMarks();
       return;
     }
+    const [right, top, left] = this.seatMembers;
+    const nameOf = (w: Who): string => (w === 'narr' ? '' : CHARS[w].name);
     const seat = async (cls: string, who: Who | null, name: string): Promise<string> => {
       const face = who ? this.faces.get(who) ?? 'normal' : 'normal';
       if (who) this.seatFaces.set(who, face);
@@ -760,12 +768,12 @@ export class Novel {
       // 名前の色は、その人のメッセージ枠の名札と同じ(主人公は --tab-you)
       return `<div class="seat ${cls}" ${who ? `data-who="${who}" style="--seat-tab:var(--tab-${who})"` : ''}>${icon}<div class="seat-name">${name}</div></div>`;
     };
-    // 名札は飾りの字なので、主人公の名前の字を読み終えてから出す
-    await waitGlyphs('', playerName());
+    // 名札は飾りの字なので、席の名前の字を読み終えてから出す
+    await waitGlyphs('', playerName() + nameOf(right) + nameOf(top) + nameOf(left));
     el.innerHTML =
-      (await seat('top', 'cocoa', CHARS.cocoa.name)) +
-      (await seat('left', 'chino', CHARS.chino.name)) +
-      (await seat('right', 'rize', CHARS.rize.name)) +
+      (await seat('top', top, nameOf(top))) +
+      (await seat('left', left, nameOf(left))) +
+      (await seat('right', right, nameOf(right))) +
       (await seat('self', null, playerName()));
     this.applySeatMarks();
     el.classList.add('on');

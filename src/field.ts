@@ -21,6 +21,7 @@ const UP = V(0, 1, 0);
 const WALL_D = 9.7;
 const HAND_D = 12.25;
 const HAND_SCALE = 1.22;
+const MELD_SCALE = 1.08;
 const HAND_PITCH = (TW + 0.03) * HAND_SCALE;
 /** 引いた牌と手牌の間 */
 const DRAWN_GAP = 0.45 * HAND_SCALE;
@@ -70,11 +71,16 @@ export class Field {
   private nextLive = 0;
   /** とっておく14枚の列(最後の列が切った場所の隣) */
   private deadStacks: number[] = [];
+  /** カンのあとに山のはしから引いた枚数 */
+  private rinshanTaken = 0;
   /** 手牌。自分の分だけ表、ほかの人は裏(図柄は見せない) */
   private hands: TileObj[][] = [[], [], [], []];
   /** 引いた牌(手牌の右に少し離して置く) */
   private drawn: (TileObj | null)[] = [null, null, null, null];
   private ponds: TileObj[][] = [[], [], [], []];
+  /** 鳴いた牌(席ごとの組の並び)と、次に置く右端の x 座標 */
+  private melds: TileObj[][][] = [[], [], [], []];
+  private meldCursor = [12.2, 12.2, 12.2, 8.8];
   private panelCanvas: HTMLCanvasElement | null = null;
   private panelTex: THREE.CanvasTexture | null = null;
   /** 打つ順の矢印(卓の四すみに、上から見て時計と反対回り) */
@@ -95,9 +101,12 @@ export class Field {
     this.liveOrder = [];
     this.nextLive = 0;
     this.deadStacks = [];
+    this.rinshanTaken = 0;
     this.hands = [[], [], [], []];
     this.drawn = [null, null, null, null];
     this.ponds = [[], [], [], []];
+    this.melds = [[], [], [], []];
+    this.meldCursor = [12.2, 12.2, 12.2, 8.8];
     this.panelCanvas = null;
     this.panelTex = null;
     this.arrows = null;
@@ -109,7 +118,7 @@ export class Field {
 
   /** 山から引ける残りの枚数 */
   get remaining(): number {
-    return this.liveOrder.length - this.nextLive;
+    return this.liveOrder.length - this.nextLive - this.rinshanTaken;
   }
 
   // ---- 組み立て ----
@@ -286,9 +295,97 @@ export class Field {
     return this.fly(t, to.pos, to.quat, 0.6, 0, true, HAND_SCALE);
   }
 
-  /** ドラ表示をめくる(切った場所から5列目、上の段) */
-  flipDora(code: string): Promise<void> {
-    const stack = this.deadStacks[this.deadStacks.length - 3];
+  /**
+   * 鳴き(ポン・チー・カン): from の最後の捨て牌(from < 0 なら暗槓で手牌のみ)と、
+   * 手牌から handCodes の牌を取って、その席の右手前に並べる。
+   */
+  async meld(seat: number, from: number, handCodes: string[]): Promise<void> {
+    const called = from >= 0 ? (this.ponds[from].pop() ?? null) : null;
+    const handTiles: TileObj[] = [];
+    if (seat === 0) {
+      for (const code of handCodes) {
+        const i = this.hands[0].findIndex((x) => x.code === code);
+        if (i >= 0) {
+          handTiles.push(this.hands[0].splice(i, 1)[0]);
+        } else if (this.drawn[0]?.code === code) {
+          handTiles.push(this.drawn[0]);
+          this.drawn[0] = null;
+        }
+      }
+    } else {
+      for (const code of handCodes) {
+        const src = this.drawn[seat] ?? this.hands[seat].pop() ?? null;
+        if (src === this.drawn[seat]) this.drawn[seat] = null;
+        const face = makeTile(code, this.host.assist());
+        if (src) {
+          face.group.position.copy(src.group.position);
+          face.group.quaternion.copy(src.group.quaternion);
+          face.group.scale.copy(src.group.scale);
+          src.group.removeFromParent();
+        }
+        this.host.group.add(face.group);
+        handTiles.push(face);
+      }
+    }
+    let ordered: TileObj[];
+    let sidewaysIdx = -1;
+    const downSet = new Set<number>();
+    if (called) {
+      const rel = (from - seat + 4) % 4;
+      // 上家(左)=0、対面(向かい)=1、下家(右)=右端
+      sidewaysIdx = rel === 3 ? 0 : rel === 2 ? 1 : handTiles.length;
+      ordered = [...handTiles];
+      ordered.splice(sidewaysIdx, 0, called);
+    } else {
+      ordered = [...handTiles];
+      if (ordered.length >= 4) {
+        downSet.add(0);
+        downSet.add(ordered.length - 1);
+      }
+    }
+    this.melds[seat].push(ordered);
+    let x = this.meldCursor[seat];
+    const frontEdge = HAND_D + 0.45;
+    const waits: Promise<void>[] = [];
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const t = ordered[i];
+      const side = i === sidewaysIdx;
+      const down = downSet.has(i);
+      const w = (side ? TH : TW) * MELD_SCALE;
+      x -= w / 2;
+      const z = frontEdge - ((side ? TW : TH) * MELD_SCALE) / 2;
+      const y = (TD * MELD_SCALE) / 2;
+      const q = quat(down ? Math.PI / 2 : -Math.PI / 2, yawOf(seat) + (side ? Math.PI / 2 : 0));
+      const pos = local(seat, x, y, z);
+      if (down) t.face.visible = false;
+      waits.push(this.fly(t, pos, q, 0.5, 0, !down, MELD_SCALE));
+      x -= w / 2 + 0.04;
+    }
+    this.meldCursor[seat] = x - 0.35;
+    this.syncPickable();
+    sfx('tile');
+    if (seat === 0) waits.push(this.relayoutSelf(0.08));
+    await Promise.all(waits);
+  }
+
+  /** カンのあと、山のはし(とっておいた14枚の端)から1枚引く */
+  drawRinshan(seat: number, code = 'z5'): Promise<void> {
+    const slot = this.takeRinshan();
+    if (!slot) return Promise.resolve();
+    const t = this.handTile(seat, seat === 0 ? code : 'z5');
+    t.group.position.copy(slot.pos);
+    t.group.quaternion.copy(quat(Math.PI / 2, slot.yaw));
+    this.drawn[seat] = t;
+    this.syncPickable();
+    const to = this.drawnPos(seat);
+    sfx('tile');
+    this.drawPanel();
+    return this.fly(t, to.pos, to.quat, 0.48, 0, seat === 0);
+  }
+
+  /** ドラ表示をめくる(index=0 は切った場所から3列目、1 は4列目…の上の段) */
+  flipDora(code: string, index = 0): Promise<void> {
+    const stack = this.deadStacks[this.deadStacks.length - 3 - index];
     const slot = this.wall[stack * 2 + 1];
     if (!slot?.tile) return Promise.resolve();
     const old = slot.tile;
@@ -335,6 +432,18 @@ export class Field {
     return slot;
   }
 
+  private takeRinshan(): WallSlot | null {
+    const k = this.rinshanTaken;
+    const stack = this.deadStacks[this.deadStacks.length - 1 - Math.floor(k / 2)];
+    if (stack === undefined) return null;
+    const idx = stack * 2 + (k % 2 === 0 ? 1 : 0);
+    this.rinshanTaken++;
+    const slot = this.wall[idx];
+    slot.tile?.group.removeFromParent();
+    slot.tile = null;
+    return slot;
+  }
+
   private backTile(): TileObj {
     const t = makeTile('z5', this.host.assist());
     t.face.visible = false;
@@ -357,7 +466,7 @@ export class Field {
   }
 
   private drawnPos(seat: number): { pos: THREE.Vector3; quat: THREE.Quaternion } {
-    const pos = local(seat, (13 - 6) * HAND_PITCH + DRAWN_GAP, (TH / 2) * HAND_SCALE, HAND_D);
+    const pos = local(seat, (this.hands[seat].length - 6) * HAND_PITCH + DRAWN_GAP, (TH / 2) * HAND_SCALE, HAND_D);
     return { pos, quat: quat(seat === 0 ? SELF_TILT : 0, yawOf(seat)) };
   }
 

@@ -1,0 +1,460 @@
+// 第5章 鳴き。ポン・チー・カンのルールと、鳴きの得と損(役なしに気をつける)。
+// 執筆ルール: 1メッセージに動作は1つ。1行は全角26文字以内、最大3行(3行目は24文字以内)。
+// この章で初めて出す用語: 鳴き、ポン、チー、カン
+// まだ出さない用語: テンパイ・待ち・フリテン(第6章)、ピンフ・トイトイ・喰いタン等(第7章)、翻・符・点数計算・流局(第8章)、上家・嶺上牌・暗槓・明槓
+// 問題の出し方: その場の練習は、まだ見せていない例に当てはめる。覚えているかの確認は、別の話題をはさんでから出す。
+//
+// 卓の席(場):
+//   前半(pon/chi): 0 自分(手前・西)、1 リゼ(右・北)、2 千夜(向かい・東/親)、3 シャロ(左・南)。ココアとチノが横で見守る。
+//   後半(kan):     0 自分(手前・西)、1 千夜(右・北)、2 ココア(向かい・東/親)、3 チノ(左・南)。
+// 手牌はすべて @kobalab/majiang-core (赤各1・クイタンあり)で確かめてある:
+//   H_PON(13枚): 千夜の白をポン(北を捨て)→リゼの4mは右なのでチー不可→シャロの4mをチー(9mを捨て)→リゼの7pでロン(翻牌 白)。
+//   H_KAN(13枚): ココアの4枚目の白をカン→2つ目のドラ表示(6s→ドラ7s、手牌に7sが2枚)→山のはしから2sを引いてツモ(翻牌 白)。
+//   NO_YAKU(14枚・9mポン、東1局・南家): ロン・ツモともに役なし。
+//   TANYAO_CALL(14枚・3pポン、東1局・南家): 断幺九。
+//   PRAC_A(13枚・東1局・南家): 發ポンで翻牌 發が確定。
+//   PRAC_B(13枚・東1局・南家): 4pをチーすると役なし(門前を保ってリーチ等を狙う)。
+//   TEST_YAKUHAI(13枚・東1局・南家): 發ポンで翻牌 發、西ポンは役なし。
+//   TEST_CALL(13枚・東1局・南家): 5pをチーすると役なし。
+import { type Chapter, type Cmd, type Who, chino, chiya, choice, cocoa, hide, n, pick, prop, quiz, rize, scene, se, seatMarks, sharo, show, term, three, wait } from '../script';
+
+/** ポン・チー実戦の手牌(13枚)。白ポン→北捨て、4mチー→9m捨てで4p/7pあがり */
+const H_PON = ['m2', 'm3', 'm9', 'p5', 'p6', 's3', 's4', 's5', 's8', 's8', 'z5', 'z5', 'z4'];
+/** カン実戦の手牌(13枚)。白カン→ドラ表示6s(ドラ7s)→山のはしから2sでツモ */
+const H_KAN = ['m2', 'm3', 'm4', 'p4', 'p5', 'p6', 's3', 's4', 's7', 's7', 'z5', 'z5', 'z5'];
+/** 鳴いて役なしになる例(東1局・南家、右はしの9mをポン) */
+const NO_YAKU = ['m1', 'm2', 'm3', '_', 'p4', 'p5', 'p6', '_', 's7', 's8', 's9', '_', 'z4', 'z4', '_', 'm9', 'm9', 'm9'];
+/** 鳴いてもタンヤオがつく例(右はしの3pをポン) */
+const TANYAO_CALL = ['m2', 'm3', 'm4', '_', 'p5', 'p6', 'p7', '_', 's4', 's5', 's6', '_', 's8', 's8', '_', 'p3', 'p3', 'p3'];
+/** 練習A(東1局・南家): 發をポンすれば役牌が確定 */
+const PRAC_A = ['m1', 'm2', 'm3', 'p4', 'p5', 'p6', 's2', 's3', 's7', 's7', 'z6', 'z6', 'z4'];
+/** 練習B(東1局・南家): 左の4pをチーすると役がなくなる */
+const PRAC_B = ['m1', 'm2', 'm3', 'p5', 'p6', 'p9', 'p9', 's7', 's8', 's9', 'z3', 'z3', 'z4'];
+/** テスト3(東1局・南家): ポンすれば役牌になるペアは發(z6)。西(z3)は役にならない */
+const TEST_YAKUHAI = ['m1', 'm2', 'm3', 'p4', 'p5', 'p6', 's7', 's8', 's9', 'z6', 'z6', 'z3', 'z3'];
+/** テスト6(東1局・南家): 左の5pをチーすると役がなくなる */
+const TEST_CALL = ['m1', 'm2', 'm3', 'p6', 'p7', 's2', 's3', 's4', 's9', 's9', 'z3', 'z3', 'z4'];
+
+/** 席ごとの風(席 0:自分 1:右 2:向かい 3:左 → 0:東 1:南 2:西 3:北)。向かいが東(親) */
+const W = [2, 3, 0, 1];
+const MEMBERS_PON: [Who, Who, Who] = ['rize', 'chiya', 'sharo'];
+const MEMBERS_KAN: [Who, Who, Who] = ['chiya', 'cocoa', 'chino'];
+
+const draw = (seat: number, code?: string): Cmd => three('draw', { seat, code });
+const discard = (seat: number, code: string): Cmd => three('discard', { seat, code });
+const meld = (seat: number, from: number, hand: string[]): Cmd => three('meld', { seat, from, hand });
+const turn = (seat: number | null): Cmd => seatMarks(undefined, seat);
+
+const cafeIntro: Cmd[] = [show('chino', 'left'), show('cocoa', 'center'), show('sharo', 'right')];
+const cafeBreak: Cmd[] = [show('chiya', 'left', 'smile'), show('cocoa', 'center', 'smile'), show('sharo', 'right', 'normal')];
+const cafeMerit: Cmd[] = [show('rize', 'left'), show('chino', 'center'), show('sharo', 'right')];
+const cafeMatomeA: Cmd[] = [show('chino', 'left', 'smile'), show('cocoa', 'center', 'smile'), show('rize', 'right', 'normal')];
+const cafeEnd: Cmd[] = [show('cocoa', 'center', 'smile'), show('chiya', 'left', 'smile'), show('sharo', 'right', 'smile')];
+
+/** ポンが終わった直後までの手順(chi の続きから用) */
+const K_PON: Cmd[] = [
+  draw(2),
+  discard(2, 'z5'),
+  meld(0, 2, ['z5', 'z5']),
+  discard(0, 'z4'),
+];
+
+const kyokuPon = (moves: Cmd[], turnSeat: number | null = null, view = 'table'): Cmd[] => [
+  ...cafeIntro,
+  three('fieldPrep'),
+  { t: 'mode3d', on: true },
+  three('field', { round: '東1局' }),
+  { t: 'seats', on: true, winds: W, turn: turnSeat, members: MEMBERS_PON },
+  three('deal', { hand: H_PON, dealer: 2 }),
+  three('dora', { code: 'p2' }),
+  ...moves,
+  three('view', { name: view }),
+];
+
+const onMat = (chars: Cmd[], rows: string[][]): Cmd[] => [
+  ...chars,
+  three('mat'),
+  { t: 'mode3d', on: true },
+  ...(rows.length ? [three('lay', { rows })] : []),
+];
+
+export const chapter5: Chapter = {
+  id: 'ch5',
+  title: '第5章　鳴き',
+  script: [
+    // ---- 千夜とシャロが合流！ ----
+    scene('start'),
+    { t: 'bgm', name: 'novel' },
+    { t: 'fade', dir: 'in' },
+    { t: 'card', sub: '第5章', main: '鳴き' },
+    se('open'),
+    n('閉店後のラビットハウス。\nドアのベルとともに、にぎやかな声が響いた。'),
+    show('cocoa', 'center', 'smile'),
+    show('chiya', 'left', 'smile', 'left'),
+    show('sharo', 'right', 'normal', 'right'),
+    chiya('こんばんは〜。\n麻雀教室に混ぜてもらいに来たわよ。', { face: 'smile', emote: 'note' }),
+    sharo('ココアに「絶対ハマるから！」って\n引っ張られて……あ、{n}、こんばんは！', { emote: 'sweat' }),
+    cocoa('ふふっ、2人ともいらっしゃい！\nここまでの基本は予習してくれたんだよね？', { jump: true }),
+    chiya('順子に刻子、4つの役までバッチリよ。\nなんだか和菓子の名前みたいで覚えやすかったわ。', { face: 'smile' }),
+    sharo('タンヤオを「あんみつみたい」って\n言ってたのは千夜だけでしょ……', { face: 'trouble' }),
+    hide('cocoa'),
+    show('rize', 'center', 'smile', 'right'),
+    rize('よう、千夜、シャロ。よく来たな！\nこれでさらににぎやかになるぞ。', { face: 'smile' }),
+    sharo('リゼ先輩！　ご一緒できて光栄です！\nしっかりついていきますね！', { face: 'smile', emote: 'sparkle', jump: true }),
+    chiya('うふふ、シャロちゃんったら\nリゼちゃんの前だと背筋がぴーんとするのね。', { face: 'smile' }),
+    sharo('ち、千夜っ！　余計なこと言わないの！', { face: 'trouble', emote: 'sweat', shake: true }),
+    hide('chiya'),
+    show('chino', 'left', 'smile', 'left'),
+    chino('千夜さんもシャロさんもいらっしゃいませ。\nみんなで打つのが楽しみです。', { face: 'smile' }),
+    rize('よし、さっそく今日の授業だな。\n前回言っていた、人の捨て牌をもらうやつだろう？'),
+    hide('rize'),
+    show('cocoa', 'center', 'proud', 'right'),
+    cocoa('そう！　今日のテーマは「[鳴|な]き」だよ！', { face: 'proud', jump: true }),
+    term('naki'),
+    cocoa('ほかの人が捨てた牌をもらって\n自分の面子を作っちゃうワザなの！'),
+    sharo('人の捨て牌をもらえるんですか！？\nそれならすごく早くそろいそうですね！', { face: 'surprise', emote: 'bang' }),
+    choice(
+      ['鳴きってなんだか楽しそう！', [cocoa('でしょでしょ！\n声に出して鳴くと気持ちいいんだよ〜！', { face: 'smile', emote: 'heart' })]],
+      ['なんだかズルっぽくない？', [chino('ちゃんとしたルールなので安心してください。\nただ、いいことばかりでもないそうですよ。')]],
+    ),
+    cocoa('まずは千夜ちゃんとシャロちゃんにも\n卓に入ってもらって、実戦でやってみよう！', { face: 'smile' }),
+
+    // ---- ポン ----
+    scene('pon', cafeIntro),
+    three('fieldPrep'),
+    { t: 'mode3d', on: true },
+    three('field', { round: '東1局' }),
+    { t: 'seats', on: true, winds: W, turn: null, members: MEMBERS_PON },
+    cocoa('東1局スタート！\n親は向かいの千夜ちゃんだよ！'),
+    three('deal', { hand: H_PON, dealer: 2 }),
+    three('dora', { code: 'p2' }),
+    turn(2),
+    draw(2),
+    chiya('あら、私が親なのね。\nじゃあ最初は……白いお豆腐みたいな牌をどうぞ。'),
+    discard(2, 'z5'),
+    cocoa('ストップ！\n{n}、今の白、もらっちゃおう！', { emote: 'bang' }),
+    three('view', { name: 'hand' }),
+    three('hl', { codes: ['z5'] }),
+    cocoa('手牌に白が2枚あるよね。\nそこに誰かが3枚目の白を捨てたら……'),
+    cocoa('「ポン！」って言って\nその白をもらって刻子にできるんだよ！'),
+    term('pon'),
+    three('hl', { codes: [] }),
+    sharo('あっ、手牌の2枚と合わせて\n3枚の刻子にするんですね！'),
+    cocoa('そう！　しかもポンは、ほかの3人の\n*誰が捨てた牌からでも*できるんだよ！', { emote: 'sparkle' }),
+    choice(
+      ['ポン！', [se('sparkle'), cocoa('いい声〜！　ばっちり決まったね！', { emote: 'heart', jump: true })]],
+      ['白をもらいます、ポン！', [chino('ていねいに宣言しても\nちゃんとポンになりますよ。', { emote: 'note' })]],
+    ),
+    meld(0, 2, ['z5', 'z5']),
+    turn(0),
+    three('view', { name: 'table' }),
+    chiya('あらあら、私の白が\nお嫁に行ってしまったわ〜。', { emote: 'bang' }),
+    chino('もらった牌は手牌の2枚といっしょに\n右手前に表にして並べます。'),
+    rize('真ん中の白が横向きになっているな。\n向かいの千夜からもらった目印だ。'),
+    sharo('って、ちょっと待ってください！\n千夜の次は私の番だったのに……！？', { emote: 'bang' }),
+    cocoa('ふふっ、それがポンのすごいところ！\nポンした人がそのまま番をもらうから……'),
+    cocoa('間に入っていた人の番は\n*飛ばされちゃう*んだよ！', { emote: 'note' }),
+    sharo('ひゃあ、飛ばされた……！\nいきなり自分の番が消えるんですね！', { emote: 'sweat' }),
+    chino('そしてポンしたあとは\n山から引かずに、手牌から1枚捨てます。'),
+    three('view', { name: 'hand' }),
+    cocoa('さあ{n}、仲間がいない字牌を\n1枚えらんで捨ててみよう！'),
+    pick('捨てる牌をえらんでね', ['z4'], [
+      cocoa('一番右にある、仲間がいない字牌だよ！\n1枚だけぽつんとしている北をえらんでね。'),
+    ]),
+    discard(0, 'z4'),
+    cocoa('ナイス！　これで白の刻子ができたから\n役牌の役もバッチリ確定だよ！', { emote: 'sparkle' }),
+    rize('自分で引くよりずっと早く\n面子が1つ完成したな！'),
+
+    // ---- チー ----
+    scene('chi', kyokuPon(K_PON, 0, 'hand')),
+    three('view', { name: 'table' }),
+    cocoa('そのまま続きを打ってみよう！\n次は右のリゼちゃんの番だよ。'),
+    turn(1),
+    draw(1),
+    rize('ふむ、ここはこれだな。'),
+    discard(1, 'm4'),
+    three('view', { name: 'hand' }),
+    three('hl', { codes: ['m2', 'm3'] }),
+    cocoa('{n}の手牌、2と3のマンズがあるよね。\nリゼちゃんの4のマンズをもらえば……'),
+    chiya('2・3・4の順子ができるわね！\nこれも鳴けるのかしら？', { emote: 'question' }),
+    three('hl', { codes: [] }),
+    three('view', { name: 'table' }),
+    cocoa('順子を作る鳴きを「チー」っていうんだよ！'),
+    term('chi'),
+    cocoa('でもね……\n今の4のマンズは*チーできない*の！', { emote: 'sweat' }),
+    sharo('えっ！？　順子ができるのに\nどうしてダメなんですか？', { emote: 'question' }),
+    three('arrows', { on: true }),
+    cocoa('チーができるのは*自分の左の人*が\n捨てた牌だけ、っていうルールがあるんだよ！'),
+    rize('打つ順の矢印を見てみろ。\n私は{n}の右の席だから\n次の番じゃないんだ。'),
+    chino('自分のすぐ前に打つ「左の人」からだけ\nチーできる、と覚えるといいですね。'),
+    cocoa('ポンは誰からでもOK。\nでもチーは左の人だけ！　ここ大事だよ！', { emote: 'sparkle' }),
+    three('arrows', { on: false }),
+    cocoa('じゃあ、もう少し進めてみよう！'),
+    turn(2),
+    draw(2),
+    chiya('私はこれにしておくわ。'),
+    discard(2, 'p1'),
+    turn(3),
+    draw(3),
+    sharo('えっと、私は……これを捨てます！'),
+    discard(3, 'm4'),
+    cocoa('来たーっ！\nシャロちゃんが4のマンズを捨てたよ！', { emote: 'bang', jump: true }),
+    cocoa('今度は左の人だから……チーできるかな？'),
+    quiz(['◎できる', 'できない'], [
+      cocoa('シャロちゃんは{n}の左の席だよね！\n左の人からならチーは……？'),
+    ]),
+    cocoa('大正解！　左の席のシャロちゃんから\n4のマンズをチーしよう！'),
+    choice(
+      ['チー！', [se('sparkle'), sharo('きゃっ！　また私から！？\nあ、今度は左だから仕方ないんですね……！', { emote: 'sweat' })]],
+      ['左からなら、チー！', [rize('よし、ルールをしっかり\n頭に入れているな！', { emote: 'sparkle' })]],
+    ),
+    meld(0, 3, ['m2', 'm3']),
+    turn(0),
+    chino('チーした牌は、左の席からもらった印に\n左はしを横向きにして並べます。'),
+    cocoa('チーのあともポンと同じで\n手牌から1枚捨てるよ！'),
+    three('view', { name: 'hand' }),
+    cocoa('仲間がいない1枚を捨てたら\nあと1枚であがりの形になるよ！'),
+    pick('捨てる牌をえらんでね', ['m9'], [
+      cocoa('5・6のピンズと3・4・5のソーズ\nそれに8のソーズのペアがあるね。\nどれとも組にならない牌が1枚あるよ！'),
+    ]),
+    discard(0, 'm9'),
+    three('view', { name: 'table' }),
+    cocoa('バッチリ！　これで5・6のピンズに\n4か7が来ればあがりだよ！', { emote: 'note' }),
+    turn(1),
+    draw(1),
+    rize('むっ、もう2回も鳴いたのか……！\nこ、これは大丈夫だろう！'),
+    discard(1, 'p7'),
+    cocoa('7のピンズが出たよ！\n白の役もあるから、あがれるね！', { emote: 'sparkle', jump: true }),
+    choice(
+      ['ロン！', [se('sparkle'), cocoa('決まった〜！　すごいスピードだよ！', { emote: 'heart', jump: true })]],
+      ['鳴いてすぐあがれた！', [chino('さあ、ロンで牌をもらいましょう。', { emote: 'note' })]],
+    ),
+    three('ron', { from: 1 }),
+    turn(null),
+    se('fanfare'),
+    rize('うぐっ……！\n鳴かれてあっという間に決められたな……', { emote: 'sweat' }),
+    chiya('まあ、まだ始まったばかりだったのに！\n鳴きって本当に早いのね。', { emote: 'sparkle' }),
+    sharo('自分の番を待たずにどんどん組めるなんて\nすごく便利ですね！', { emote: 'sparkle' }),
+    cocoa('鳴きにはあと1つ、「カン」っていう\nワザがあるんだよ！'),
+    term('kan'),
+    cocoa('今度は私とチノちゃんも席に入るね！\n千夜ちゃんは右の席へどうぞ！'),
+
+    // ---- カン ----
+    scene('kan', [...cafeIntro, three('fieldPrep'), { t: 'mode3d', on: true }]),
+    three('field', { round: '東1局' }),
+    { t: 'seats', on: true, winds: W, turn: null, members: MEMBERS_KAN },
+    three('deal', { hand: H_KAN, dealer: 2 }),
+    three('dora', { code: 'p3' }),
+    three('view', { name: 'hand' }),
+    three('hl', { codes: ['z5'] }),
+    cocoa('{n}の手牌を見て！\nもう白が3枚そろっているよね。'),
+    chino('同じ牌が3枚あるときに\nほかの誰かが4枚目を捨てたら……'),
+    cocoa('「カン！」って言って\n4枚ひと組にできるんだよ！'),
+    three('hl', { codes: [] }),
+    three('view', { name: 'table' }),
+    turn(2),
+    draw(2),
+    cocoa('よーし、私が4枚目の白を出すね！\nせーのっ！'),
+    discard(2, 'z5'),
+    chiya('あら、4枚目の白よ！\nさあ{n}、カンしてみましょう！', { emote: 'sparkle' }),
+    choice(
+      ['カン！', [se('sparkle'), chiya('うふふ、迫力があるわね〜！', { emote: 'heart' })]],
+      ['4枚で1組になるの？', [cocoa('うん！　4枚でも面子1つぶんとして\n数えるんだよ！')]],
+    ),
+    meld(0, 2, ['z5', 'z5', 'z5']),
+    turn(0),
+    sharo('あれっ、4枚そろえると手牌の枚数が\n1枚足りなくなりませんか？', { emote: 'question' }),
+    chino('いいところに気づきましたね、シャロさん。\nだからカンしたあとは山のはしから1枚引くんです。'),
+    cocoa('しかもね……カンをすると\nもうひとつうれしいことが起きるよ！'),
+    three('view', { name: 'dora' }),
+    three('dora', { code: 's6', index: 1 }),
+    chiya('わあ！　ドラ表示がもう1枚めくれたわ！', { emote: 'bang' }),
+    cocoa('そう！　カンをすると\n*ドラが1枚増える*の！', { emote: 'sparkle' }),
+    cocoa('6のソーズがめくれたから……\n新しく増えたドラは何の牌かな？'),
+    quiz(['6のソーズ', '◎7のソーズ', '5のソーズ'], [
+      cocoa('ドラ表示の数字を1つ進めた牌がドラだったよね！\n6の次はいくつかな？'),
+    ]),
+    cocoa('正解！　7のソーズが新しくドラになったよ！'),
+    three('view', { name: 'hand' }),
+    three('hl', { codes: ['s7'] }),
+    chiya('まあ、{n}の手牌に7のソーズが2枚も！\n一気にドラだらけね〜！', { emote: 'sparkle' }),
+    three('hl', { codes: [] }),
+    rize('ただし、増えたドラはほかの3人にも効くからな。\n相手まで強くなることもあるぞ。'),
+    chino('そして最後に、とっておいた14枚の\nはしから1枚引きます。'),
+    three('rinshan', { seat: 0, code: 's2' }),
+    cocoa('あっ、2のソーズが来た！\n3・4のソーズとくっついて……！', { emote: 'bang' }),
+    choice(
+      ['ツモ！', [se('fanfare'), cocoa('おおーっ！　カンで引いた牌で\nそのままツモあがりだよ！', { emote: 'heart', jump: true })]],
+      ['そのままあがれた！？', [se('fanfare'), chino('はい、白の役もあって\n増えたドラもバッチリ乗っています。', { emote: 'sparkle' })]],
+    ),
+    turn(null),
+    rize('ちなみに、自分の手牌だけで同じ牌が\n4枚そろったときもカンができるぞ。'),
+    chino('人の捨て牌をもらっていないので\nその場合は門前のままです。'),
+    cocoa('最初は「カンするとドラが増える」って\n覚えておけば大丈夫だよ！'),
+
+    // ---- ひと休み＆復習 ----
+    { t: 'clearChars' },
+    ...cafeBreak,
+    scene('break', cafeBreak),
+    { t: 'seats', on: false },
+    { t: 'mode3d', on: false },
+    wait(500),
+    prop('coffee', 'cocoa'),
+    cocoa('ここでひと休み！\n淹れたてのコーヒーを持ってきたよ〜！', { face: 'smile', jump: true }),
+    sharo('わわっ、私にはハーブティーを\nお願いしてたはずじゃ……！', { face: 'surprise', emote: 'bang', shake: true }),
+    chiya('うふふ、シャロちゃんったら\n香りだけで目がキラキラしてるわよ。', { face: 'smile' }),
+    sharo('や、やめて千夜！\n酔っちゃうからこっち向けないで……！', { face: 'trouble', emote: 'sweat' }),
+    prop(null),
+    hide('cocoa'),
+    show('chino', 'center', 'normal', 'right'),
+    chino('シャロさんにはちゃんと\nハーブティーを淹れてあります。どうぞ。'),
+    sharo('ありがとうチノちゃん……！\nさすがしっかり者ね。', { face: 'smile', emote: 'heart' }),
+    chiya('それにしても「ポン・チー・カン」って\n響きがかわいいわね。\n新作和菓子の名前にしようかしら。', { face: 'smile', emote: 'note' }),
+    sharo('「ポンチーカン餅」なんて\n絶対どんな味かわからないでしょ……！', { face: 'trouble' }),
+    chino('名前を覚えたところで\nシャロさんと{n}に復習問題です。'),
+    chino('「チー」ができるのは\nどの席の人が捨てた牌だったでしょうか？'),
+    quiz(['◎自分の左の人', '自分の右の人', '誰からでもよい'], [
+      chino('打つ順で、自分のすぐ前に打つ人でしたね。\n卓のどちら側だったでしょう？'),
+    ]),
+    sharo('バッチリですね！\nポンは誰からでもOKで、チーは左の人だけ！', { face: 'proud', emote: 'sparkle' }),
+    hide('chiya'),
+    show('rize', 'left', 'normal', 'left'),
+    rize('いいぞ2人とも！\n……さて、ここからが後半戦、\nいちばん大事な話だ。'),
+    sharo('いちばん大事な話、ですか？', { emote: 'question' }),
+    rize('鳴きは早くて強いが、*損をすることもある*。\nこれを知らないと痛い目を見るぞ。'),
+
+    // ---- 鳴きの得と損 ----
+    scene('merit', onMat(cafeMerit, [NO_YAKU])),
+    three('mat'),
+    { t: 'mode3d', on: true },
+    wait(300),
+    three('lay', { rows: [NO_YAKU] }),
+    three('label', { items: [{ at: '0/4', text: 'ポンした組' }] }),
+    cocoa('鳴きの「得」はさっき体験したとおり\n*あがりが早くなる*こと！'),
+    cocoa('でもね……「損」もあるの。\nこの手牌を見て！'),
+    chino('右はしの9のマンズをポンして\n4つの面子と雀頭がそろっています。'),
+    rize('東1局、自分の席は南だ。\n……これで、あがれると思うか？'),
+    quiz(['あがれる', '◎あがれない'], [
+      cocoa('第4章で習った4つの役を思い出して！\nポンした手牌で、どれか役はついているかな？'),
+    ]),
+    cocoa('正解！　じつはこれ\n*役が1つもない*からあがれないんだよ！'),
+    sharo('えっ！？　だって自分で引けば\nメンゼンツモとか、リーチとか……', { emote: 'bang' }),
+    chino('人の捨て牌を鳴くと\n*門前ではなくなる*んです。'),
+    cocoa('そう！　門前じゃなくなると\n*リーチ*も*メンゼンツモ*も使えないの！'),
+    rize('タンヤオは1や9や北が入っているからダメ。\n役牌も、三元牌も東も南もないな。'),
+    sharo('わわっ、せっかく急いで鳴いたのに\nあがれないなんて大ピンチですね……！', { emote: 'sweat' }),
+    chiya('ほかにも損はあるのかしら？', { emote: 'question' }),
+    chino('はい。鳴いた牌はみんなに見せるので\n狙いが相手にバレやすくなります。'),
+    rize('それに手牌の枚数が減るぶん\n相手がリーチしたとき守る牌も減るんだ。'),
+    three('label', { items: [] }),
+    three('lay', { rows: [TANYAO_CALL] }),
+    three('label', { items: [{ at: '0/4', text: 'ポンした組' }] }),
+    cocoa('だから、鳴く前にこれだけは必ず確かめてね！\n*「鳴いても役があるか？」*だよ！', { emote: 'sparkle' }),
+    cocoa('今まで習った4つの役のうち\n鳴いても使えるのは*タンヤオ*と*役牌*の2つ！'),
+    chino('この手牌は全部2から8の数牌なので\n3のピンズをポンしてもタンヤオになりますね。'),
+    rize('さっきの白みたいに役牌の刻子を作れば\nあとは何を鳴いても役は消えないぞ。'),
+    chiya('なるほど〜。私は門前でじっくり狙うのも好きだけど\n役牌があるときは鳴いてみようかしら。', { emote: 'note' }),
+    sharo('私は役があるならどんどん鳴いて\n素早くあがりたいです！　リゼ先輩みたいに！', { emote: 'sparkle' }),
+    rize('ふっ、スピード勝負もいいが\n役なしにだけは気をつけろよ。'),
+
+    // ---- 練習A・B ----
+    scene('practice', onMat(cafeMerit, [PRAC_A])),
+    three('label', { items: [] }),
+    three('lay', { rows: [PRAC_A] }),
+    cocoa('よーし、ここで判断の練習をしよう！\n東1局で、自分の席は南だよ。'),
+    cocoa('今、誰かが「發」を捨てたよ！\nポンしたほうがいいかな？'),
+    quiz(['◎ポンする', 'ポンしない'], [
+      cocoa('發をポンすると何の役がつくかな？\n三元牌の刻子は……？'),
+    ]),
+    cocoa('大正解！　發をポンすれば*役牌*がつくから\n迷わずポンしてOKだよ！', { emote: 'sparkle' }),
+    sharo('あがりにもぐっと近づいて\n一石二鳥ですね！', { emote: 'note' }),
+    three('lay', { rows: [PRAC_B] }),
+    chino('では2問目です。同じく東1局、席は南。\n左の人が4のピンズを捨てました。'),
+    chino('5・6のピンズと合わせて\nチーするべきでしょうか？'),
+    quiz(['チーする', '◎チーしない'], [
+      chino('もしチーすると門前ではなくなります。\n1や9や西があるので、役がつくか考えてみましょう。'),
+    ]),
+    chino('正解です！　ここでチーすると役がなくなり\nあがれなくなってしまいます。'),
+    rize('こういうときはグッとこらえて門前のまま進めて\nリーチやメンゼンツモを狙うんだな！'),
+    cocoa('「鳴いたら役があるか」を考えるだけで\nぐんと上手くなるよ！', { emote: 'note' }),
+
+    // ---- おさらいテスト ----
+    scene('test', onMat(cafeMerit, [])),
+    three('mat'),
+    { t: 'mode3d', on: true },
+    wait(300),
+    cocoa('それじゃあ第5章のおさらいテスト！\nいつものように牌の補助表示はかくすよ！', { jump: true }),
+    { t: 'assist', mode: 'hide' },
+    chiya('全6問よ。\n落ち着いて考えてみてね、{n}。', { emote: 'note' }),
+    cocoa('第1問！　同じ牌が2枚あるとき\n誰かの捨て牌をもらって刻子にする鳴きは？'),
+    quiz(['◎ポン', 'チー', 'カン'], [
+      cocoa('同じ牌を3枚そろえて刻子にする鳴きだよ！'),
+    ]),
+    sharo('正解です！　ポンは誰からでもできますね！', { emote: 'sparkle' }),
+    rize('第2問！　チーができるのは\nどの席の人が捨てた牌だ？'),
+    quiz(['◎自分の左の人', '自分の右の人', '誰からでもよい'], [
+      rize('打つ順で、自分のすぐ前に打つ人だぞ！'),
+    ]),
+    rize('よし、完璧だ！'),
+    three('lay', { rows: [TEST_YAKUHAI] }),
+    chino('第3問です。東1局で、自分の席は南。\nポンすれば役牌の役がつくペアはどちらでしょう？'),
+    pick('ポンすれば役がつく牌をえらんでね', ['z6'], [
+      chino('白・發・中の三元牌か、場風(東)か自風(南)ですね。\n緑色の字の牌を見てみましょう。'),
+    ]),
+    chino('正解です。發は三元牌なので\nポンすればすぐ役牌になりますね。'),
+    three('clear'),
+    chiya('第4問よ。同じ牌を4枚そろえて\n「カン」をすると、場に増えるものは何かしら？'),
+    quiz(['◎ドラ', '親の点数', '手牌の枚数'], [
+      chiya('カンをしたあと、山のはしで\n新しくめくられた牌があったわよね。'),
+    ]),
+    chiya('うふふ、大正解！\nドラが増えて、夢が広がるわね〜。', { emote: 'heart' }),
+    cocoa('第5問！　人の捨て牌をポンやチーで鳴くと\n使えなくなる役はどれかな？'),
+    quiz(['◎リーチ', 'タンヤオ', '役牌'], [
+      cocoa('鳴くと門前ではなくなるよ。\n門前じゃないと宣言できない役は……？'),
+    ]),
+    cocoa('正解！　リーチとメンゼンツモは\n門前のときだけだよ！'),
+    three('lay', { rows: [TEST_CALL] }),
+    rize('ラスト、第6問だ！　東1局で、自分の席は南。\n左の人が5のピンズを捨てた。チーするべきか？'),
+    quiz(['チーする', '◎チーしない'], [
+      rize('1や9や字牌が入っていて、役牌の刻子もないぞ。\nチーすると役がなくなってしまうな。'),
+    ]),
+    { t: 'assist', mode: 'restore' },
+    se('fanfare'),
+    cocoa('全問正解ーっ！\n{n}、もう鳴きのマスターだよ！', { emote: 'sparkle', jump: true }),
+    sharo('すごいです{n}！\n判断がばっちりでしたね！', { emote: 'heart' }),
+
+    // ---- まとめ ----
+    { t: 'clearChars' },
+    ...cafeMatomeA,
+    scene('matome', cafeMatomeA),
+    { t: 'mode3d', on: false },
+    wait(400),
+    { t: 'card', sub: '第5章', main: '今日のまとめ' },
+    cocoa('今日もよくがんばったね！\n第5章のまとめをするよ！', { face: 'smile', jump: true }),
+    cocoa('人の捨て牌をもらって面子を作るのが「[鳴|な]き」。\nぜんぶで3種類あるよ！'),
+    chino('同じ牌2枚に誰かの捨て牌を合わせて\n刻子にするのが「ポン」。誰からでもできます。'),
+    rize('自分の左の人の捨て牌で順子を作るのが「チー」。\n左の人からだけだ。'),
+    hide('chino'),
+    show('chiya', 'left', 'smile', 'left'),
+    hide('rize'),
+    show('sharo', 'right', 'smile', 'right'),
+    chiya('同じ牌を4枚そろえるのが「カン」。\nドラが1枚増えて、山のはしから1枚引くのよ。'),
+    sharo('鳴くとあがりが早くなるけど、門前じゃなくなるから\nリーチとメンゼンツモは使えません。'),
+    cocoa('だから*「鳴いても役があるか？」*を\n確かめるのが合言葉だよ！', { emote: 'sparkle' }),
+
+    // ---- 次回へ ----
+    scene('end', cafeEnd),
+    chiya('とっても楽しかったわ！\n次もまた参加してもいいかしら？', { face: 'smile' }),
+    cocoa('もちろん！　大歓迎だよ〜！', { face: 'smile', emote: 'heart', jump: true }),
+    sharo('私もすっかり面白くなっちゃいました。\nリゼ先輩ともっと打ってみたいです！', { face: 'smile' }),
+    hide('chiya'),
+    show('chino', 'left', 'smile', 'left'),
+    hide('sharo'),
+    show('rize', 'right', 'proud', 'right'),
+    rize('望むところだ！\nみんなそろえば、対局もさらに盛り上がるな。', { face: 'proud' }),
+    chino('だいぶ実戦らしくなってきましたね。\n次は「あと1枚であがれる形」を詳しく見ますか？'),
+    cocoa('うん！　どんな牌が来ればあがれるのか、\nその見分け方と気をつけるルールだよ！', { face: 'smile', emote: 'note' }),
+    n('次回、『テンパイと待ち、フリテン』につづく。'),
+    // 章の終わりは、切り替えの幕(うさぎの形)が閉じる(main.ts と curtain.ts)
+  ],
+};

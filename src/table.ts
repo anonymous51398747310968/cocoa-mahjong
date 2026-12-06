@@ -530,8 +530,10 @@ export class Table {
       case 'deal': return this.field.deal(args.hand as string[], (args.dealer as number) ?? 0);
       case 'draw': return this.field.draw(args.seat as number, args.code as string | undefined);
       case 'discard': return this.field.discard(args.seat as number, args.code as string);
+      case 'meld': return this.field.meld((args.seat as number) ?? 0, (args.from as number) ?? -1, (args.hand as string[]) ?? []);
+      case 'rinshan': return this.field.drawRinshan((args.seat as number) ?? 0, args.code as string | undefined);
       case 'ron': return this.field.ron(args.from as number);
-      case 'dora': return this.field.flipDora(args.code as string);
+      case 'dora': return this.field.flipDora(args.code as string, (args.index as number) ?? 0);
       case 'round':
         await waitGlyphs('', String(args.text));
         this.field.setRound(String(args.text));
