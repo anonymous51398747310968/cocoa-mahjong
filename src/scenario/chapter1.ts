@@ -269,7 +269,7 @@ export const chapter1: Chapter = {
     cocoa('今日の授業はここまで！\nみんなおつかれさま〜！', { face: 'smile', jump: true }),
     chino('ココアさん。\n片づけも授業のうちですよ。'),
     cocoa('はーい……', { face: 'trouble', emote: 'sweat' }),
-    n('次回、「あがりの形」につづく。'),
+    n('次回、『あがりの形』につづく。'),
     // 章の終わりは、切り替えの幕(うさぎの形)が閉じる(main.ts と curtain.ts)
   ],
 };

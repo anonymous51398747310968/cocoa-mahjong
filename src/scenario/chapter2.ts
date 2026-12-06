@@ -159,7 +159,7 @@ export const chapter2: Chapter = {
     prop('coffee'),
     cocoa('わーい、チノちゃんのコーヒー！', { emote: 'heart' }),
     rize('頭を使ったあとにはちょうどいいな。'),
-    tippy('わしの淹れる一杯には\nまだまだ及ばんがの。'),
+    tippy('ワシの淹れる一杯には\nまだまだ及ばんがの。'),
     chino('……コホン。ただの腹話術ですから。', { emote: 'sweat' }),
     cocoa('すごい！　口がぜんぜん動いてなかったよ！\n今度やり方教えて〜！', { emote: 'sparkle' }),
     rize('……いや、さすがに今の声は……', { emote: 'dots' }),
@@ -226,7 +226,7 @@ export const chapter2: Chapter = {
       cocoa('刻子は同じ牌が3枚の組。\nペアの2枚とまちがえないでね！'),
     ]),
     rize('よし、北の3枚組を見抜いたな！'),
-    cocoa('第4問！\nあがりの形に雀頭のペアは\nいくつ入るかな？'),
+    cocoa('第4問！\nあがりの形に雀頭のペアは\n何組入るかな？'),
     quiz(['◎1組(2枚)', '2組(4枚)', '4組(8枚)'], [
       cocoa('3枚の組を4つとペアを……？'),
     ]),
@@ -273,8 +273,8 @@ export const chapter2: Chapter = {
     chino('ココアさんにしては\nじらし方が上手ですね。'),
     cocoa('えへへ、先生だもん！', { face: 'proud' }),
     chino('……あ。そろそろ開店の時間です。'),
-    cocoa('たいへん！\nまだ制服に着替えてないよ〜！', { face: 'surprise', shake: true }),
-    n('次回、「1局の流れ」につづく。'),
+    cocoa('たいへん！\nまだ開店の準備が終わってないよ〜！', { face: 'surprise', shake: true }),
+    n('次回、『1局の流れ』につづく。'),
     // 章の終わりは、切り替えの幕(うさぎの形)が閉じる(main.ts と curtain.ts)
   ],
 };
