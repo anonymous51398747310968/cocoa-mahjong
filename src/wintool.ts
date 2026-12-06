@@ -17,13 +17,13 @@ const GROUPS = [...new Set(LAYOUT_SPEC.map((s) => s.group)), '色'];
 
 /**
  * 見本の文。「3行」は、決まりの上限いっぱいで、ふりがなと強調を含む。
- * 会話は1行26字・3行。卓は3行目を24字にする(check:text の MAX_LAST_3D。卓では右下の ▼ と重なるため)
+ * 会話は1行26字・3行。卓は3行目を25字にする(check:text の MAX_LAST_3D。卓では右下の ▼ と重なるため)
  */
 const LONG12 = '[山|やま]から[牌|パイ]を一枚引いて、一枚捨てる。これが一回の番だよ\n同じ牌を三枚そろえたら、それはひとかたまりになるの！\n';
 const SAMPLE = {
   short: 'よーし、今日も一緒に練習しようね！',
   long: LONG12 + '四つのかたまりと、頭がひとつ。これで*あがり*の形だね！',
-  long3d: LONG12 + '四つのかたまりと、頭がひとつ。これで*あがり*の形！',
+  long3d: LONG12 + '四つのかたまりと、頭がひとつ。これで*あがり*の形だね',
 };
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -56,7 +56,8 @@ export async function openWinTool(panel: HTMLElement, onClose: () => void): Prom
   const seatsHtml = async (): Promise<string> => {
     const seat = async (cls: string, who: Exclude<Who, 'narr'> | null, name: string, wind: string): Promise<string> => {
       const icon = who ? await iconHtml(who) : `<div class="icon you">${Array.from(name)[0] ?? '★'}</div>`;
-      return `<div class="seat ${cls}">${icon}<div class="seat-name">${name}</div><div class="seat-wind${wind === '東' ? ' oya' : ''}">${wind}</div></div>`;
+      const tab = who ? ` style="--seat-tab:var(--tab-${who})"` : '';
+      return `<div class="seat ${cls}"${tab}>${icon}<div class="seat-name">${name}</div><div class="seat-wind${wind === '東' ? ' oya' : ''}">${wind}</div></div>`;
     };
     return `<div class="seats on">${await seat('top', 'cocoa', CHARS.cocoa.name, '西')}${await seat('left', 'chino', CHARS.chino.name, '北')}${await seat('right', 'rize', CHARS.rize.name, '南')}${await seat('self', null, playerName(), '東')}</div>`;
   };

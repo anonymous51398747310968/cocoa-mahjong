@@ -7,8 +7,10 @@ import { BANTER_TABLE, LINE_TABLE } from '../src/match/lines';
 declare const process: { exit(code: number): never };
 
 const MAX = 26;
-// 卓の場面では、文の書き出しが顔枠の右になる。3行目がこれより長いと、右下の ▼ と重なる
-const MAX_LAST_3D = 24;
+// 卓の場面では、文の書き出しが顔枠の右になる。3行目がこれより長いと、右下の ▼ と重なる。
+// 計算: 文は枠の左から 270px、1字 44.88px(44px と字の間 .02em)。▼ の左端は 1600 - 150 - 44 = 1406px。
+// (1406 - 270) / 44.88 = 25.3 なので25字まで(window-design.ts の text-left3d、next、next-right、rim を変えたら計算し直す)
+const MAX_LAST_3D = 25;
 let mode3d = false;
 let bad = 0;
 let count = 0;

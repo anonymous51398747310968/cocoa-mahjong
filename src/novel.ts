@@ -100,14 +100,19 @@ export interface LogEntry {
   text: string;
 }
 
+/**
+ * 漫符の絵。どれも 48×48 の真ん中に描く(字を使うと、書体によって上下左右にずれるため)。
+ * 大きさと位置は style.css の .emote-pop が決める
+ */
+const EMOTE_SVG = (body: string): string => `<svg viewBox="0 0 48 48">${body}</svg>`;
 const EMOTE_HTML: Record<Emote, string> = {
-  sweat: '<svg viewBox="0 0 40 56" width="46" height="64"><path d="M20 4C10 22 5 30 5 39a15 15 0 0030 0c0-9-5-17-15-35z" fill="#8ec9f2" stroke="#4f8fc4" stroke-width="4"/></svg>',
-  bang: '<span style="color:#e2574c">！</span>',
-  question: '<span style="color:#4f8fc4">？</span>',
-  note: '<span style="color:#e58aa6">♪</span>',
-  heart: '<svg viewBox="0 0 48 44" width="60" height="56"><path d="M24 41C6 28 2 20 2 13A11 11 0 0124 8a11 11 0 0122 5c0 7-4 15-22 28z" fill="#f48aa8" stroke="#d9607f" stroke-width="3"/></svg>',
-  sparkle: '<span style="color:#f0b429">✦</span>',
-  dots: '<span style="color:#8a6a55">…</span>',
+  sweat: EMOTE_SVG('<path d="M24 4C16 18 11 25 11 32a13 13 0 0026 0c0-7-5-14-13-28z" fill="#8ec9f2" stroke="#4f8fc4" stroke-width="3.5" stroke-linejoin="round"/>'),
+  bang: EMOTE_SVG('<rect x="18.5" y="3" width="11" height="29" rx="5.5" fill="#e2574c"/><circle cx="24" cy="40" r="5.5" fill="#e2574c"/>'),
+  question: EMOTE_SVG('<path d="M14.5 15.5a9.5 9.5 0 1119 0c0 6.5-9.5 8-9.5 14.5" fill="none" stroke="#4f8fc4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="40.5" r="4.8" fill="#4f8fc4"/>'),
+  note: EMOTE_SVG('<ellipse cx="18" cy="36" rx="8.5" ry="6.5" transform="rotate(-22 18 36)" fill="#e58aa6"/><path d="M25.5 35V5.5c3 6.5 13 7.5 11.5 18" fill="none" stroke="#e58aa6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>'),
+  heart: EMOTE_SVG('<path d="M24 43C7 31 3 23 3 15.5A10.5 10.5 0 0124 11a10.5 10.5 0 0121 4.5C45 23 41 31 24 43z" fill="#f48aa8" stroke="#d9607f" stroke-width="3" stroke-linejoin="round"/>'),
+  sparkle: EMOTE_SVG('<path d="M24 3C25.8 17 31 22.2 45 24 31 25.8 25.8 31 24 45 22.2 31 17 25.8 3 24 17 22.2 22.2 17 24 3z" fill="#f0b429" stroke="#d99a12" stroke-width="2" stroke-linejoin="round"/>'),
+  dots: EMOTE_SVG('<circle cx="10" cy="25" r="4.6" fill="#8a6a55"/><circle cx="24" cy="25" r="4.6" fill="#8a6a55"/><circle cx="38" cy="25" r="4.6" fill="#8a6a55"/>'),
 };
 
 /** 立ち位置ごとの横の位置(style.css の .chr.pos-* と同じ) */
@@ -752,7 +757,8 @@ export class Novel {
       const face = who ? this.faces.get(who) ?? 'normal' : 'normal';
       if (who) this.seatFaces.set(who, face);
       const icon = who ? await iconHtml(who, face) : `<div class="icon you">${Array.from(name)[0] ?? '★'}</div>`;
-      return `<div class="seat ${cls}" ${who ? `data-who="${who}"` : ''}>${icon}<div class="seat-name">${name}</div></div>`;
+      // 名前の色は、その人のメッセージ枠の名札と同じ(主人公は --tab-you)
+      return `<div class="seat ${cls}" ${who ? `data-who="${who}" style="--seat-tab:var(--tab-${who})"` : ''}>${icon}<div class="seat-name">${name}</div></div>`;
     };
     // 名札は飾りの字なので、主人公の名前の字を読み終えてから出す
     await waitGlyphs('', playerName());

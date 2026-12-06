@@ -3,7 +3,7 @@
 // メッセージ枠だけは、話す人の色にする(winVars。色と大きさは window-design.ts)。
 // 色はラベンダーを軸にした、平らな(グラデーションを使わない)配色。
 import { svgUrl } from './art';
-import { applyWinLayout, currentDesign, type WinWho } from './window-design';
+import { WIN_WHOS, applyWinLayout, currentDesign, type WinWho } from './window-design';
 
 export const LAV = '#a47fad';
 
@@ -22,21 +22,14 @@ export function winVars(who: string): Record<string, string> {
   return { '--win-tab': c.tab, '--win-line': c.line, '--win-bg': c.bg, '--win-deco': deco };
 }
 
-/** 顔枠のうしろの波形のふち(色は付けずに mask で使う)。n は波の数。波が多いほど小さくする */
-function scallopUrl(n: number): string {
-  const r = Math.min(224 / n, 30);
-  const R = 100 - r;
-  const bumps = Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2;
-    return `<circle cx="${(100 + R * Math.cos(a)).toFixed(1)}" cy="${(100 + R * Math.sin(a)).toFixed(1)}" r="${r.toFixed(1)}"/>`;
-  }).join('');
-  return url(svg(200, 200, `<g fill="#fff"><circle cx="100" cy="100" r="${(R + 2).toFixed(1)}"/>${bumps}</g>`));
-}
-
-/** メッセージ枠の大きさ・位置・波形のふちを、いまの値にする(はじめと、ウィンドウの調整で変えるたび) */
+/**
+ * メッセージ枠の大きさ・位置を、いまの値にする(はじめと、ウィンドウの調整で変えるたび)。
+ * あわせて、話す人ごとの名札の色を :root の --tab-<だれ> に置く(卓のまわりの名前が使う)
+ */
 export function applyWinDesign(): void {
   applyWinLayout();
-  document.documentElement.style.setProperty('--scallop', scallopUrl(currentDesign().layout['scallop-bumps'] ?? 16));
+  const { colors } = currentDesign();
+  for (const w of WIN_WHOS) document.documentElement.style.setProperty(`--tab-${w}`, colors[w].tab);
 }
 
 /** 5枚の花びらの花(直径およそ 26 × r)。中心が (x, y) */

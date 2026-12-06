@@ -72,7 +72,9 @@ export class MatchHud {
   private async seatHtml(s: SeatInfo, i: number): Promise<string> {
     const icon = !s.who || s.who === 'narr' ? `<div class="icon you">${Array.from(s.name)[0] ?? '★'}</div>` : await iconHtml(s.who);
     const color = s.who && s.who !== 'narr' ? CHARS[s.who].dark : '#d9822b';
-    return `<div class="mt-seat s${i}" id="mtSeat${i}" style="--c:${color}">
+    // 名前の色は、その人のメッセージ枠の名札と同じ(主人公は --tab-you)
+    const tab = s.who && s.who !== 'narr' ? `;--seat-tab:var(--tab-${s.who})` : '';
+    return `<div class="mt-seat s${i}" id="mtSeat${i}" style="--c:${color}${tab}">
       <div class="face">${icon}<div class="wind ${s.wind === 0 ? 'oya' : ''}">${WIND[s.wind]}</div><div class="rii">リーチ</div></div>
       <div class="nm">${s.name}</div>
     </div>`;

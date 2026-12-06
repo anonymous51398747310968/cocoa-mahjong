@@ -11,6 +11,8 @@
   --ink: #4e3526;
   --lav: #a47fad;
   --lav-line: #b996c3;
+  /* 卓のまわりの主人公の名前の色(顔枠のオレンジに合わせる)。ほかの人は deco.ts が --tab-<だれ> を置く */
+  --tab-you: #e39a4c;
   /* 字。本文は M PLUS 1p。見出し・名札・ボタン・宣言は Mochiy Pop One(deco)、点数の数字は Fredoka(num)。fonts.ts と合わせる */
   --f-main: "M PLUS 1p", "Yu Gothic", "Meiryo", sans-serif;
   --f-deco: "Mochiy Pop One", var(--f-main);
@@ -78,14 +80,15 @@ button { font-family: inherit; cursor: pointer; }
 .chr.jump .chr-body { animation: jump .42s; }
 @keyframes jump { 0%,100% { transform: translateY(0) scale(1.04); } 35% { transform: translateY(-46px) scale(1.04, 1.08); } 70% { transform: translateY(0) scale(1.08, .98); } }
 .emote { position: absolute; left: 70%; top: -6px; width: 120px; height: 120px; pointer-events: none; }
-/* 漫符は、話している人の頭のほう(左下)へしっぽを向けた吹き出しに入れる */
+/* 漫符は、話している人の頭のほう(左下)へしっぽを向けた吹き出しに入れる。
+   吹き出しの丸い部分の真ん中は、箱の (62/120, 51/120)。余白(%は箱の幅に対する割合)で絵の真ん中をそこに合わせる */
 .emote-pop {
-  width: 120px; height: 120px; padding: 0 0 26px 10px; box-sizing: border-box;
+  width: 120px; height: 120px; padding: 0 0 15% 3.4%; box-sizing: border-box;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M64 7C94 7 115 26 115 51S94 95 64 95C58 95 53 94 48 93L13 113L29 85C15 77 9 65 9 51C9 26 33 7 64 7Z' fill='%23fff' stroke='%23c99667' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   display: flex; align-items: center; justify-content: center; font-size: 62px; font-weight: 800; line-height: 1;
   transform-origin: 20% 92%; animation: pop 1.5s both; filter: drop-shadow(0 6px 0 rgba(107,74,52,.16)) drop-shadow(0 8px 10px rgba(80,50,30,.18));
 }
-.emote-pop svg { flex: none; }
+.emote-pop svg { flex: none; width: .8em; height: .8em; }
 @keyframes pop { 0% { transform: scale(0) rotate(-20deg); } 14% { transform: scale(1.2) rotate(6deg); } 24%,80% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8) translateY(-20px); opacity: 0; } }
 
 /* 小物。顔(立ち絵の上のほう)に重ならない高さに置く。
@@ -112,10 +115,10 @@ button { font-family: inherit; cursor: pointer; }
    大きさと位置は --w-*(window-design.ts の値。作者が「ウィンドウの調整」で変えられる)。( ) の中は変数が無いときの値 */
 .msg {
   --win-tab: var(--lav); --win-line: var(--lav-line); --win-bg: #fdf8f2;
-  --sh: var(--w-shadow, 1);
+  --sh: var(--w-shadow, 0);
   position: absolute; left: 160px; width: 1600px; bottom: 30px; height: 300px; border-radius: var(--w-radius, 66px);
-  background: var(--win-bg); border: var(--w-rim, 10px) solid #fff;
-  box-shadow: inset 0 0 0 var(--w-line, 4px) var(--win-line), 0 calc(8px * var(--sh)) 0 rgba(140,100,150,calc(.16 * var(--sh))), 0 calc(18px * var(--sh)) calc(36px * var(--sh)) rgba(70,40,60,calc(.2 * var(--sh)));
+  background: var(--win-bg); border: var(--w-rim, 0px) solid #fff;
+  box-shadow: inset 0 0 0 var(--w-line, 0px) var(--win-line), 0 calc(8px * var(--sh)) 0 rgba(140,100,150,calc(.16 * var(--sh))), 0 calc(18px * var(--sh)) calc(36px * var(--sh)) rgba(70,40,60,calc(.2 * var(--sh)));
   opacity: 0; transform: translateY(30px); transition: opacity .25s, transform .25s, background-color .3s, box-shadow .3s; pointer-events: none;
 }
 .msg.on { opacity: 1; transform: none; pointer-events: auto; }
@@ -124,37 +127,34 @@ button { font-family: inherit; cursor: pointer; }
 [data-w-deco-on="0"] .msg::after { display: none; }
 /* 名札。枠の上辺に乗ったタブで、白いふちは枠のふちとつながり、下は枠の内側の線に接する */
 .msg .name {
-  position: absolute; left: var(--w-tab-left, 86px); bottom: 100%; height: var(--w-tab-h, 62px); min-width: var(--w-tab-minw, 300px); padding: 0 var(--w-tab-pad, 80px);
-  border: var(--w-rim, 10px) solid #fff; border-bottom: 0; border-radius: var(--w-tab-radius, 34px) var(--w-tab-radius, 34px) 0 0;
-  background: var(--win-tab); color: #fff; font-weight: 800; font-size: var(--w-tab-font, 38px); line-height: calc(var(--w-tab-h, 62px) + 2px); text-align: center; letter-spacing: var(--w-tab-spacing, .14em);
+  position: absolute; left: var(--w-tab-left, 52px); bottom: 100%; height: var(--w-tab-h, 62px); min-width: var(--w-tab-minw, 300px); padding: 0 var(--w-tab-pad, 76px);
+  border: var(--w-rim, 0px) solid #fff; border-bottom: 0; border-radius: var(--w-tab-radius, 30px) var(--w-tab-radius, 30px) 0 0;
+  background: var(--win-tab); color: #fff; font-weight: 800; font-size: var(--w-tab-font, 38px); line-height: calc(var(--w-tab-h, 62px) + 2px); text-align: center; letter-spacing: var(--w-tab-spacing, .24em);
   transform-origin: 50% 100%; transition: background-color .3s;
 }
 /* タブの付け根の、内側へ丸くくぼんだ角(枠のふちの白) */
-.msg .name > i { --f: var(--w-fillet, 24px); position: absolute; bottom: var(--w-rim, 10px); width: var(--f); height: var(--f); pointer-events: none; }
-.msg .name > i.l { left: calc(-1 * (var(--w-rim, 10px) + var(--f))); background: radial-gradient(circle at 0 0, transparent calc(var(--f) - .5px), #fff var(--f)); }
-.msg .name > i.r { right: calc(-1 * (var(--w-rim, 10px) + var(--f))); background: radial-gradient(circle at 100% 0, transparent calc(var(--f) - .5px), #fff var(--f)); }
+.msg .name > i { --f: var(--w-fillet, 0px); position: absolute; bottom: var(--w-rim, 0px); width: var(--f); height: var(--f); pointer-events: none; }
+.msg .name > i.l { left: calc(-1 * (var(--w-rim, 0px) + var(--f))); background: radial-gradient(circle at 0 0, transparent calc(var(--f) - .5px), #fff var(--f)); }
+.msg .name > i.r { right: calc(-1 * (var(--w-rim, 0px) + var(--f))); background: radial-gradient(circle at 100% 0, transparent calc(var(--f) - .5px), #fff var(--f)); }
 /* 卓の場面では、顔枠の右(文の頭の上)に置く。手前の席の顔枠と重ならないように */
-.mode3d .msg .name { left: var(--w-tab-left3d, 250px); }
+.mode3d .msg .name { left: var(--w-tab-left3d, 52px); }
 /* 名札の両わきの白い花。ゆっくり回る */
 .msg .name::before, .msg .name::after { content: ""; position: absolute; top: 50%; width: 34px; height: 34px; margin-top: -17px; background: var(--flower-w) center / contain no-repeat; animation: petalSpin 9s linear infinite; }
-.msg .name::before { left: calc(var(--w-tab-pad, 80px) * .325); } .msg .name::after { right: calc(var(--w-tab-pad, 80px) * .325); animation-direction: reverse; }
+.msg .name::before { left: calc(var(--w-tab-pad, 76px) * .325); } .msg .name::after { right: calc(var(--w-tab-pad, 76px) * .325); animation-direction: reverse; }
 [data-w-tab-flowers="0"] .msg .name::before, [data-w-tab-flowers="0"] .msg .name::after { display: none; }
 @keyframes petalSpin { to { rotate: 360deg; } }
 /* 話す人が替わったとき、名札を小さく弾ませる */
 .msg .name.shine { animation: namePop .38s cubic-bezier(.3,1.6,.5,1); }
 @keyframes namePop { from { scale: .86; } }
-.msg .text { position: absolute; left: var(--w-text-left, 104px); right: 70px; top: var(--w-text-top, 62px); font-size: 44px; line-height: var(--w-lh, 70px); letter-spacing: .02em; color: var(--ink); white-space: nowrap; }
+.msg .text { position: absolute; left: var(--w-text-left, 104px); right: 70px; top: var(--w-text-top, 40px); font-size: 44px; line-height: var(--w-lh, 70px); letter-spacing: .02em; color: var(--ink); white-space: nowrap; }
 .msg.narr .text { color: #6f5a52; }
 .mode3d .msg:not(.narr) .text { left: var(--w-text-left3d, 270px); }
-/* 顔枠。枠と同じ白いふちと、話す人の色の波形のふちで、枠の一部に見えるようにする(浮いた影は付けない)。上下の真ん中に置く */
-.msg-icon { --ic: var(--w-icon, 164px); position: absolute; left: var(--w-icon-left, 62px); top: var(--w-icon-top, 58px); width: var(--ic); height: var(--ic); display: none; z-index: 2; }
+/* 卓の場面の顔枠。文の左に、上下の真ん中に置く(浮いた影は付けない) */
+.msg-icon { --ic: var(--w-icon, 190px); position: absolute; left: var(--w-icon-left, 51px); top: var(--w-icon-top, 51px); width: var(--ic); height: var(--ic); display: none; z-index: 2; }
 .mode3d .msg:not(.narr) .msg-icon { display: block; }
-.msg-icon::before { content: ""; position: absolute; inset: calc(-1 * var(--w-scallop, 17px)); background: var(--win-line); -webkit-mask: var(--scallop) center / contain no-repeat; mask: var(--scallop) center / contain no-repeat; transition: background-color .3s; }
-[data-w-scallop-tab="1"] .msg-icon::before { background: var(--win-tab); }
-.msg-icon .icon { position: relative; width: var(--ic); height: var(--ic); font-size: calc(var(--ic) * .46); border: var(--w-icon-rim, 7px) solid #fff !important; box-shadow: none; }
+.msg-icon .icon { position: relative; width: var(--ic); height: var(--ic); font-size: calc(var(--ic) * .46); border: var(--w-icon-rim, 0px) solid #fff !important; box-shadow: none; }
 .msg-icon .emote { left: calc(var(--ic) * .68); top: -46px; width: 92px; height: 92px; }
-.msg-icon .emote-pop { width: 92px; height: 92px; padding: 0 0 20px 8px; font-size: 46px; }
-.msg-icon .emote-pop svg { transform: scale(.72); }
+.msg-icon .emote-pop { width: 92px; height: 92px; font-size: 46px; }
 .ch { opacity: 0; }
 .ch.v { opacity: 1; }
 .ch.em { color: #e0562f; font-weight: 800; }
@@ -248,7 +248,8 @@ ruby rt.v { opacity: 1; }
 /* 自分は手前。手牌と同じ高さに置き、名前は顔枠の左へ(左の席と並んで見えないように) */
 .seat.self { right: calc(100% - 420px); bottom: 345px; flex-direction: row-reverse; }
 .seat.self .seat-wind { left: auto; right: 90px; }
-.seat-name { position: relative; height: 52px; padding: 0 26px 0 50px; border-radius: 17px; background: var(--lav); color: #fff; font-size: 26px; line-height: 52px; font-weight: 800; letter-spacing: .08em; box-shadow: 0 0 0 4px #fff, 0 5px 0 4px rgba(140,100,150,.18); }
+/* 卓のまわりの名前。色はその人のメッセージ枠の名札と同じ(--seat-tab。主人公は --tab-you) */
+.seat-name { position: relative; height: 52px; padding: 0 26px 0 50px; border-radius: 17px; background: var(--seat-tab, var(--tab-you)); color: #fff; font-size: 26px; line-height: 52px; font-weight: 800; letter-spacing: .08em; box-shadow: 0 0 0 4px #fff, 0 5px 0 4px rgba(140,100,150,.18); }
 .seat-name::before { content: ""; position: absolute; left: 14px; top: 50%; width: 26px; height: 26px; margin-top: -13px; background: var(--flower-w) center / contain no-repeat; }
 /* 席の風(東南西北)。東は親なので色を変える。番の人の顔枠は光らせる */
 .seat-wind { position: absolute; left: -14px; top: -10px; width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fdf8f2; color: #7d5f88; font-size: 31px; font-weight: 800; border: 4px solid #fff; box-shadow: 0 0 0 3px var(--lav-line), 0 4px 0 2px rgba(140,100,150,.2); }
@@ -444,12 +445,11 @@ ruby rt.v { opacity: 1; }
 .mt-seat .rii { position: absolute; left: 50%; bottom: -10px; padding: 0 14px; border-radius: 16px; background: var(--pink2); border: 3px solid #fff; color: #fff; font-size: 19px; font-weight: 800; white-space: nowrap; transform: translateX(-50%) scale(0); transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
 .mt-seat.riichi .rii { transform: translateX(-50%) scale(1); }
 /* 名前は、メッセージ枠の名札と同じ作り(ラベンダーの角丸に白い花)。ボタンと見分けがつくように */
-.mt-seat .nm { position: relative; height: 44px; padding: 0 20px 0 44px; border-radius: 15px; background: var(--lav); color: #fff; font-size: 23px; line-height: 44px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; box-shadow: 0 0 0 4px #fff, 0 5px 0 4px rgba(140,100,150,.18); transition: background .3s; }
+.mt-seat .nm { position: relative; height: 44px; padding: 0 20px 0 44px; border-radius: 15px; background: var(--seat-tab, var(--tab-you)); color: #fff; font-size: 23px; line-height: 44px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; box-shadow: 0 0 0 4px #fff, 0 5px 0 4px rgba(140,100,150,.18); transition: background .3s; }
 .mt-seat .face::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 5px dashed #ffc65c; opacity: 0; transform: scale(.8); transition: opacity .3s, transform .3s; }
 .mt-seat.turn .face::before { opacity: 1; transform: none; animation: spin 7s linear infinite; }
 .mt-seat.turn .icon { box-shadow: 0 0 0 5px var(--c), 0 0 30px 12px rgba(255,214,120,.95); transform: scale(1.07); }
 .mt-seat .nm::before { content: ""; position: absolute; left: 12px; top: 50%; width: 24px; height: 24px; margin-top: -12px; background: var(--flower-w) center / contain no-repeat; }
-.mt-seat.turn .nm { background: #e3849f; }
 .mt-seat.s0 { left: 40px; bottom: 30px; }
 .mt-seat.s1 { right: 44px; top: 380px; }
 /* 向かいの人の鳴いた牌は画面の左上に並ぶので、顔枠は手牌の右(その人の左手)に置く */
