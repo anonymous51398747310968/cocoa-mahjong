@@ -1,6 +1,6 @@
 // 対局の結果の箱を、めったに出ない形で出して撮る(役の多いあがり、役満、カンの入った手、4人テンパイの流局、終局)。
 // 使い方: node scripts/shot.mjs dist/index.html x ./flow-match-panels.mjs
-// 箱の高さが画面(1080)を超えたら NG を出す。
+// 名札(見出し)の上から箱の下までが画面(1080)に収まらなければ NG を出す。
 export default async function (page, shot) {
   await page.evaluate(() => {
     const g = window.__game;
@@ -19,12 +19,26 @@ export default async function (page, shot) {
     if (ready) break;
     await page.waitForTimeout(250);
   }
+  // 補助ボタンの小窓
+  await page.click('#mtAssist');
+  await page.waitForSelector('#mtPop.on');
+  await page.waitForTimeout(300);
+  await shot('mp-pop');
+  await page.click('#mtAssist');
+  await page.waitForTimeout(200);
+
   const check = async (name) => {
     await page.waitForSelector('#mtEnd.on');
     await page.waitForTimeout(600);
-    const h = await page.evaluate(() => document.querySelector('#mtEnd .box').getBoundingClientRect().height);
-    const w = await page.evaluate(() => document.querySelector('#mtEnd .box').getBoundingClientRect().width);
-    console.log(`${name}: 箱 ${Math.round(w)}×${Math.round(h)}${h > 1060 ? '  NG はみ出す' : ''}`);
+    // 箱の上に名札(見出し)が出るので、名札の上から箱の下までが舞台(1080)に収まるかを見る
+    const { w, h, top, bottom } = await page.evaluate(() => {
+      const st = document.getElementById('stage').getBoundingClientRect();
+      const sc = st.width / 1920;
+      const b = document.querySelector('#mtEnd .box').getBoundingClientRect();
+      const t = document.querySelector('#mtEnd h3').getBoundingClientRect();
+      return { w: b.width / sc, h: b.height / sc, top: (t.top - st.top) / sc, bottom: (b.bottom - st.top) / sc };
+    });
+    console.log(`${name}: 箱 ${Math.round(w)}×${Math.round(h)}(名札の上 ${Math.round(top)}、箱の下 ${Math.round(bottom)})${top < 0 || bottom > 1080 ? '  NG はみ出す' : ''}`);
     await shot('mp-' + name);
     await page.evaluate(() => document.querySelector('#mtEnd .btns button').click());
     await page.waitForTimeout(300);

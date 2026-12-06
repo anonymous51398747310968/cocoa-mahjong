@@ -58,6 +58,8 @@ export function applyDecoVars(): void {
     '--flower-w': url(svg(30, 30, flowerSvg('#fff', LAV, 15, 15, 1))),
     // 選択肢の頭の花(ラベンダー)
     '--flower-l': url(svg(30, 30, flowerSvg(LAV, '#fff', 15, 15, 1))),
+    // 重ねる画面の右下の飾り(メッセージ枠の飾りと同じ絵を、ラベンダーで)
+    '--ui-deco': url(svg(110, 90, flowerSvg('#c48eb4', '#f3dcea', 30, 70, 0.8) + bunnySvg('#c8a7cf', 48, 30, 1) + flowerSvg('#c48eb4', '#f3dcea', 94, 16, 0.72))),
     // 正解のエフェクトの形(色は付けずに mask で使う)
     '--heart': url(svg(40, 36, `<path d="M20 34C8 25 2 18 2 11 2 5 6.5 1 11.5 1c3.6 0 6.6 2 8.5 5 1.9-3 4.9-5 8.5-5C33.5 1 38 5 38 11c0 7-6 14-18 23z" fill="#fff"/>`)),
     '--bean': url(svg(36, 44, `<path fill="#fff" fill-rule="evenodd" d="M18 2C27 2 34 11 34 22S27 42 18 42 2 33 2 22 9 2 18 2zm1.6 6c-4.8 4.6 2.6 10.4-1.2 14.8-3.8 4.4-1 10.6 1.4 13.4-5.4-2.6-6.8-9-3.6-13.2 3.4-4.6-2.4-10.8 3.4-15z"/>`)),
