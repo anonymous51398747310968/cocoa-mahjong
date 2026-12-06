@@ -57,10 +57,11 @@ interface WallSlot {
   tile: TileObj | null;
 }
 
-/** 卓の見え方。table: 自分の席から卓全体、hand: 自分の手牌と捨て牌に寄る */
+/** 卓の見え方。table: 自分の席から卓全体、hand: 自分の手牌と捨て牌に寄る、center: 真ん中の表示(局と残り)に寄る */
 const VIEWS = {
   table: { pos: V(0, 27, 35.5), look: V(0, 0, 0.6), shift: 0.12 },
   hand: { pos: V(0, 15.5, 25.5), look: V(0, 0, 8.2), shift: 0.16 },
+  center: { pos: V(0, 12.5, 8), look: V(0, 0, 0.4), shift: 0.1 },
 } as const;
 
 export class Field {
@@ -272,12 +273,12 @@ export class Field {
   }
 
   /** カメラを動かす。dora はドラ表示に寄る */
-  view(name: 'table' | 'hand' | 'dora', dur = 1.2): Promise<void> {
+  view(name: 'table' | 'hand' | 'center' | 'dora', dur = 1.2): Promise<void> {
     if (name === 'dora') {
       const slot = this.wall[this.deadStacks[this.deadStacks.length - 3] * 2 + 1];
       if (slot) return this.host.moveCam(V(slot.pos.x * 0.55, 11, slot.pos.z + 10.5), V(slot.pos.x * 0.8, 0, slot.pos.z - 1.2), dur, 0.1);
     }
-    const v = VIEWS[name as 'table' | 'hand'] ?? VIEWS.table;
+    const v = VIEWS[name as keyof typeof VIEWS] ?? VIEWS.table;
     return this.host.moveCam(v.pos, v.look, dur, v.shift);
   }
 

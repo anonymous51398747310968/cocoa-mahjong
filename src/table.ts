@@ -509,6 +509,7 @@ export class Table {
       case 'clear': return this.actClear();
       case 'tableau': return this.actTableau();
       // 場(第3章から)
+      case 'fieldPrep': return this.prepField();
       case 'field': return this.actField(args.round ?? '東1局');
       case 'deal': return this.field.deal(args.hand as string[], (args.dealer as number) ?? 0);
       case 'draw': return this.field.draw(args.seat as number, args.code as string | undefined);
@@ -828,7 +829,11 @@ export class Table {
   }
 
   /** 場を作る: 山を積み、真ん中の表示を置き、上から見下ろしたところから自分の席の視点へ */
-  private async actField(round: string): Promise<void> {
+  /**
+   * 場を作る前の片づけ。前の牌を消し、真上からのカメラにする。動きが無いので、卓が隠れているときにも使える。
+   * 卓を表に出す前(mode3d を入れる前)に呼んでおくと、切り替えの一瞬に前の卓が見えない
+   */
+  private prepField(): Promise<void> {
     this.finishAll();
     this.clearTiles();
     this.boxGroup.visible = false;
@@ -837,6 +842,11 @@ export class Table {
     this.applyShift();
     this.camera.position.set(0, 44, 0.5);
     this.look.set(0, 0, 0);
+    return Promise.resolve();
+  }
+
+  private async actField(round: string): Promise<void> {
+    await this.prepField();
     await waitGlyphs('', round + '残り0123456789');
     const built = this.field.build(round);
     await Promise.all([built, this.field.view('table', 2.0)]);

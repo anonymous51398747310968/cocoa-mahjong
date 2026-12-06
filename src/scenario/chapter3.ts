@@ -39,23 +39,28 @@ const K1_D: Cmd[] = [...K1_C, draw(0, 's8')];
 const K2_A: Cmd[] = [draw(3), discard(3, 'z7'), draw(0, 's9'), discard(0, 's9')];
 const K2_B: Cmd[] = [...K2_A, draw(1), discard(1, 'm1'), draw(2), discard(2, 'z3'), draw(3), discard(3, 's6'), three('ron', { from: 3 })];
 
-/** 東1局の場を、moves まで進めた形で作る(続きからの舞台づくり) */
-const kyoku1 = (moves: Cmd[], winds: number[] | null, view = 'table'): Cmd[] => [
+/**
+ * 東1局の場を、moves まで進めた形で作る(続きからの舞台づくり)。
+ * turnSeat は、その場面に入ったときに光っている番の席(前の場面の最後の turn と合わせる)
+ */
+const kyoku1 = (moves: Cmd[], winds: number[] | null, turnSeat: number | null = null, view = 'table'): Cmd[] => [
   ...cafe,
+  three('fieldPrep'),
   { t: 'mode3d', on: true },
   three('field', { round: '東1局' }),
-  { t: 'seats', on: true, winds, turn: null },
+  { t: 'seats', on: true, winds, turn: turnSeat },
   three('deal', { hand: H0, dealer: 2 }),
   three('dora', { code: 'p3' }),
   ...moves,
   three('view', { name: view }),
 ];
-/** 東2局の場を、moves まで進めた形で作る(続きからの舞台づくり) */
-const kyoku2 = (moves: Cmd[], view = 'table'): Cmd[] => [
+/** 東2局の場を、moves まで進めた形で作る(続きからの舞台づくり。turnSeat は kyoku1 と同じ) */
+const kyoku2 = (moves: Cmd[], turnSeat: number | null = null, view = 'table'): Cmd[] => [
   ...cafe,
+  three('fieldPrep'),
   { t: 'mode3d', on: true },
   three('field', { round: '東2局' }),
-  { t: 'seats', on: true, winds: W2, turn: null },
+  { t: 'seats', on: true, winds: W2, turn: turnSeat },
   three('deal', { hand: H1, dealer: 3 }),
   three('dora', { code: 's3' }),
   ...moves,
@@ -91,6 +96,7 @@ export const chapter3: Chapter = {
 
     // ---- 山と配る ----
     scene('yama', cafe),
+    three('fieldPrep'),
     { t: 'mode3d', on: true },
     three('field', { round: '東1局' }),
     n('混ぜた牌を、4人で2段ずつ積み上げた。'),
@@ -166,7 +172,7 @@ export const chapter3: Chapter = {
     rize('これは、置いていくぞ。'),
 
     // ---- 順番、親と子 ----
-    scene('order', kyoku1(K1_B, null)),
+    scene('order', kyoku1(K1_B, null, 1)),
     chino('ココアさん、わたし、{n}、リゼさん……\n右どなりへ、順番に回っていくんですね。'),
     cocoa('そうなの！\nこの順番には、名前があるんだよ。'),
     seatMarks(W1, null),
@@ -231,6 +237,7 @@ export const chapter3: Chapter = {
     chino('真ん中の「東1局」は、\n1回目の局ということですね。'),
     chino('もし誰もあがれなかったら、\n局はどうなるんですか？'),
     cocoa('山の牌がなくなったら、\nその局はおしまいだよ。'),
+    three('view', { name: 'center' }),
     cocoa('真ん中の「残り」は、\n山から引ける牌の数なの。'),
     rize('配った直後は70だったな。\n136から52を引くと、84のはずだが。', { emote: 'question' }),
     cocoa('リゼちゃん、するどい！\n山のはしの14枚は、引かないでとっておくの。', { emote: 'sparkle' }),
@@ -244,6 +251,7 @@ export const chapter3: Chapter = {
     rize('親が、あがったときはどうなるんだ？'),
     cocoa('そのときは、同じ人が\nもう一回、親を続けるの！'),
     cocoa('くわしいことは、また今度ね。'),
+    three('view', { name: 'table' }),
     cocoa('問題！　東2局が終わって、\n親が交代したら、次の親は誰かな？'),
     quiz(['◎自分', '右どなりの人', '向かいの人'], [
       cocoa('親は、右どなりの人に交代するよ。\nチノちゃんの右どなりは……？'),
@@ -279,6 +287,7 @@ export const chapter3: Chapter = {
 
     // ---- 東2局: 引いた牌を捨てる ----
     scene('kyoku2', cafe),
+    three('fieldPrep'),
     { t: 'mode3d', on: true },
     three('field', { round: '東2局' }),
     { t: 'seats', on: true, winds: W2, turn: null },
@@ -302,7 +311,7 @@ export const chapter3: Chapter = {
     cocoa('正解！　引いた牌がいらなければ、\nそのまま捨ててもいいんだよ。', { emote: 'heart' }),
 
     // ---- ロン ----
-    scene('ron', kyoku2(K2_A, 'hand')),
+    scene('ron', kyoku2(K2_A, 0, 'hand')),
     cocoa('ねえ、{n}。今の手牌、\nあと1枚であがりの形だよ！', { emote: 'bang' }),
     cocoa('どの牌が来たら、あがれるかな？'),
     quiz(['◎6のソーズ', '7のソーズ', '白'], [
@@ -334,6 +343,7 @@ export const chapter3: Chapter = {
       ['え、もらっていいの？', [cocoa('いいんだよ！\nそれが麻雀なの！', { emote: 'note' })]],
     ),
     three('ron', { from: 3 }),
+    turn(null),
     se('fanfare'),
     chino('……やられました。', { emote: 'sweat' }),
     cocoa('ロンのときは、捨てた人が\n点数を払うんだよ。'),
@@ -449,6 +459,7 @@ export const chapter3: Chapter = {
     wait(400),
     { t: 'card', sub: '第3章', main: '今日のまとめ' },
     cocoa('最後に、今日のまとめをしよう！\nみんなで、ふりかえりだよ。', { jump: true }),
+    three('fieldPrep'),
     { t: 'mode3d', on: true },
     three('field', { round: '東1局' }),
     { t: 'seats', on: true, winds: W1, turn: null },
