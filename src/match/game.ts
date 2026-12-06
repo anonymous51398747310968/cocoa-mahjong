@@ -848,11 +848,16 @@ export class MatchGame {
     const w = this.turnWait;
     const run = this.run;
     void (async () => {
+      // 実際に過ぎた時間で数える(画面が重いと、待ちの1回が 0.5 秒より長くなるため)
       let idle = 0;
+      let last = performance.now();
       while (this.turnWait === w && run === this.run && !this.saidWait) {
         await wait(500);
+        const now = performance.now();
+        const dt = now - last;
+        last = now;
         if (document.querySelector('.overlay.on') || this.hud.popOpen) continue;
-        idle += 500;
+        idle += dt;
         if (idle < CHAT.playerWaitMs || this.turnWait !== w || run !== this.run) continue;
         const c = this.whoById.indexOf('cocoa');
         const o = c > 0 ? c : this.anyCpu();
