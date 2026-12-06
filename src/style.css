@@ -540,8 +540,7 @@ ruby rt.v { opacity: 1; }
 .mt-advice .who { position: relative; flex: none; }
 .mt-advice .who .icon { width: 84px; height: 84px; border-width: 5px; }
 .mt-advice .watch { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); padding: 0 10px; border-radius: 12px; background: #8a6a55; border: 2px solid #fff; color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; }
-.mt-advice .say { position: relative; max-width: 600px; padding: 12px 20px 14px; border-radius: 22px; background: #fffdf8; border: 3px solid #fff; box-shadow: 0 0 0 3px #f08aa7, 0 6px 14px rgba(70,45,20,.25); }
-.mt-advice .say::before { content: ""; position: absolute; left: -18px; top: 26px; border: 9px solid transparent; border-right: 12px solid #f08aa7; }
+.mt-advice .say { position: relative; max-width: 600px; padding: 12px 20px 14px; border-radius: 22px; background: #fffdf8; border: 3px solid #fff; box-shadow: 0 0 0 3px #f08aa7; filter: drop-shadow(0 5px 6px rgba(70,45,20,.22)); }
 .mt-advice .nm { font-size: 18px; font-weight: 800; color: #c2416a; }
 .mt-advice p { margin: 2px 0 0; font-size: 22px; line-height: 1.5; color: var(--ink); font-weight: 700; }
 
@@ -602,8 +601,7 @@ ruby rt.v { opacity: 1; }
 .mt-first .names b { color: var(--pink2); font-size: 44px; margin: 0 6px; }
 .mt-first .talk { display: flex; align-items: flex-start; gap: 22px; text-align: left; margin-bottom: 30px; }
 .mt-first .talk .icon { flex: none; width: 130px; height: 130px; border-width: 6px; }
-.mt-first .say { position: relative; flex: 1; padding: 18px 28px 20px; border-radius: 26px; background: #fff; border: 3px solid #fff; box-shadow: 0 0 0 3px #f08aa7, 0 6px 14px rgba(70,45,20,.15); }
-.mt-first .say::before { content: ""; position: absolute; left: -22px; top: 40px; border: 11px solid transparent; border-right: 14px solid #f08aa7; }
+.mt-first .say { position: relative; flex: 1; padding: 18px 28px 20px; border-radius: 26px; background: #fff; border: 3px solid #fff; box-shadow: 0 0 0 3px #f08aa7; filter: drop-shadow(0 5px 6px rgba(70,45,20,.14)); }
 .mt-first .say .nm { font-size: 22px; font-weight: 800; color: #c2416a; }
 .mt-first .say p { margin: 4px 0 0; font-size: 29px; line-height: 1.55; font-weight: 700; color: var(--ink); }
 
@@ -665,10 +663,27 @@ ruby rt.v { opacity: 1; }
 
 /* 顔枠の横の一言 */
 .mt-say { position: absolute; left: calc(100% + 14px); top: 66px; width: max-content; max-width: 400px; padding: 10px 20px; border-radius: 20px; background: #fffdf8; border: 3px solid #fff;
-  box-shadow: 0 0 0 3px var(--c), 0 6px 12px rgba(70,45,20,.25); font-size: 23px; line-height: 1.45; font-weight: 700; color: var(--ink); animation: sayIn var(--life, 2.6s) both; z-index: 3; }
-.mt-say::before { content: ""; position: absolute; left: -17px; top: 16px; border: 8px solid transparent; border-right: 11px solid var(--c); }
+  box-shadow: 0 0 0 3px var(--c); filter: drop-shadow(0 5px 6px rgba(70,45,20,.24)); font-size: 23px; line-height: 1.45; font-weight: 700; color: var(--ink); animation: sayIn var(--life, 2.6s) both; z-index: 3; }
 .mt-seat.s1 .mt-say, .mt-seat.s2 .mt-say { left: auto; right: calc(100% + 14px); }
-.mt-seat.s1 .mt-say::before, .mt-seat.s2 .mt-say::before { left: auto; right: -17px; border-right-color: transparent; border-left: 11px solid var(--c); }
+/*
+ * 吹き出しのしっぽ(顔の方を向く小さな三角)。縁の色の三角(::before)の上に、地の色の三角(::after)を縁の太さ(3px)だけ内側に重ね、
+ * 縁の色の輪(box-shadow)と線がつながって見えるようにする。影は吹き出しの filter で、しっぽにもいっしょに付く。
+ * --tb: 地の端から縁の色の輪までの幅(白いふちの太さ) --cy: しっぽの真ん中の高さ(地の上から) --tc: 縁の色 --tbg: 地の色
+ * 三角は長さ13px・高さ16px。地の三角は、斜めの線の太さが3pxになるよう先を 3 / sin(atan(8/13)) = 5.72px 下げ、地の端の1px内側まで伸ばす
+ */
+.mt-say, .mt-advice .say, .mt-first .say, .fs-cocoa .say { --tb: 3px; --tc: #f08aa7; --tbg: #fff; }
+.mt-say { --cy: 27px; --tc: var(--c); --tbg: #fffdf8; }
+.mt-advice .say { --cy: 39px; --tbg: #fffdf8; }
+.mt-first .say { --cy: 62px; }
+.fs-cocoa .say { --tb: 0px; --cy: 50%; }
+.mt-say::before, .mt-advice .say::before, .mt-first .say::before, .fs-cocoa .say::before,
+.mt-say::after, .mt-advice .say::after, .mt-first .say::after, .fs-cocoa .say::after { content: ""; position: absolute; top: var(--cy); clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
+.mt-say::before, .mt-advice .say::before, .mt-first .say::before, .fs-cocoa .say::before { left: calc(-13px - var(--tb)); width: 13px; height: 16px; margin-top: -8px; background: var(--tc); }
+.mt-say::after, .mt-advice .say::after, .mt-first .say::after, .fs-cocoa .say::after { left: calc(-7.28px - var(--tb)); width: calc(var(--tb) + 8.28px); height: calc((var(--tb) + 8.28px) * 16 / 13); margin-top: calc((var(--tb) + 8.28px) * -8 / 13); background: var(--tbg); }
+/* 顔が吹き出しの右にある席は、右向き */
+.mt-seat.s1 .mt-say::before, .mt-seat.s2 .mt-say::before, .mt-seat.s1 .mt-say::after, .mt-seat.s2 .mt-say::after { left: auto; clip-path: polygon(100% 50%, 0 0, 0 100%); }
+.mt-seat.s1 .mt-say::before, .mt-seat.s2 .mt-say::before { right: calc(-13px - var(--tb)); }
+.mt-seat.s1 .mt-say::after, .mt-seat.s2 .mt-say::after { right: calc(-7.28px - var(--tb)); }
 @keyframes sayIn { 0% { opacity: 0; transform: translateY(8px) scale(.85); } 8% { opacity: 1; transform: none; } 88% { opacity: 1; } 100% { opacity: 0; } }
 /* 考えている吹き出し(雲の形。点線の縁と、顔へ向かう小さな丸) */
 .mt-think { position: absolute; left: calc(100% + 34px); top: 22px; width: max-content; max-width: 380px; padding: 10px 24px; border-radius: 34px; background: rgba(255,253,248,.95); border: 3px dashed var(--c);
@@ -735,7 +750,6 @@ ruby rt.v { opacity: 1; }
 .fs-cocoa { display: flex; align-items: center; justify-content: center; gap: 16px; margin: -6px 0 14px; }
 .fs-cocoa .icon { width: 78px; height: 78px; border-width: 5px; flex: none; }
 .fs-cocoa .say { position: relative; padding: 10px 24px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 3px #f08aa7; font-size: 25px; font-weight: 700; color: var(--ink); }
-.fs-cocoa .say::before { content: ""; position: absolute; left: -18px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-right: 12px solid #f08aa7; }
 .rec-top { display: flex; align-items: center; gap: 26px; margin-bottom: 16px; }
 .rec-num { display: flex; flex-direction: column; align-items: center; width: 170px; padding: 8px 0 6px; border-radius: 26px; background: #fff; box-shadow: 0 0 0 3px var(--lav-line); }
 .rec-num span { font-size: 24px; font-weight: 800; color: var(--brown2); }
