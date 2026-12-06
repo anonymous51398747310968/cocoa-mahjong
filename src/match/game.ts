@@ -10,7 +10,7 @@
 import { Game, Util, type HuleMsg, type Msg, type Paipu, type Reply } from '@kobalab/majiang-core';
 import { sfx } from '../audio';
 import { CHARS, callName, cocoaCalls, iconHtml } from '../chars';
-import { persist, save, type AssistLevel } from '../state';
+import { persist, playerName, save, type AssistLevel } from '../state';
 import type { Face } from '../script';
 import type { Table } from '../table';
 import { tileNum } from '../tiles';
@@ -320,7 +320,7 @@ export class MatchGame {
       [opp[i], opp[j]] = [opp[j], opp[i]];
     }
     this.whoById = [null, ...opp];
-    this.names = [save.name || 'あなた', ...opp.map((w) => CHARS[w].name)];
+    this.names = [playerName(), ...opp.map((w) => CHARS[w].name)];
     const infos: SeatInfo[] = this.names.map((name, v) => ({ who: this.whoById[v], name, wind: v }));
     await this.hud.build(infos, '');
     if (run !== this.run) return;

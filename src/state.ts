@@ -56,6 +56,11 @@ export interface SaveData {
 
 const KEY = 'cocoa-mahjong-save-v1';
 
+/** 名前を決めていないときの呼び名。名前を聞く欄にも、はじめから入れておく(作者の指定) */
+export const DEFAULT_NAME = '俺';
+/** 主人公の名前(決めていなければ DEFAULT_NAME) */
+export const playerName = (): string => save.name || DEFAULT_NAME;
+
 function defaults(): SaveData {
   return {
     name: '',

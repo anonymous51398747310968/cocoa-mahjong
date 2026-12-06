@@ -521,6 +521,8 @@ export class Table {
         this.field.setRound(String(args.text));
         return;
       case 'view': return this.field.view(args.name ?? 'table');
+      case 'arrows': return this.field.setArrows(args.on !== false);
+      case 'riichi': return this.field.riichi((args.seat as number) ?? 0);
       default:
         console.warn('unknown 3d act', name);
     }

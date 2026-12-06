@@ -5,7 +5,7 @@ import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
-import { persist, save } from './state';
+import { persist, playerName, save } from './state';
 import type { Table, TileSel } from './table';
 import type { TileObj } from './tiles';
 
@@ -26,6 +26,7 @@ function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: S
     for (const c of list) {
       switch (c.t) {
         case 'say': body += c.text; if (c.who !== 'narr') { deco += CHARS[c.who].name; speakers.add(c.who); } break;
+        case 'show': if (c.who !== 'narr') speakers.add(c.who); break;
         case 'choice': c.options.forEach((o) => { body += o.label; walk(o.then); }); break;
         case 'quiz': c.options.forEach((o) => { body += o.label; }); walk(c.hint); break;
         case 'pick': deco += c.prompt; walk(c.hint); break;
@@ -38,6 +39,20 @@ function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: S
   };
   walk(script);
   return { body: body + Object.values(CHARS).map((ch) => ch.name).join(''), deco, speakers };
+}
+
+const FACES: Face[] = ['normal', 'smile', 'surprise', 'trouble', 'proud'];
+
+/**
+ * 章で使う絵(背景と、出てくるキャラの立ち絵・顔枠のすべての表情)を読んで、ほどき終えるまで待つ。
+ * 読みかけの絵があとから出てくる(背景が遅れる、立ち絵が初めの1回だけ遅れる)のを防ぐ。
+ * 同じ絵は一度しか読まない(chars.ts の probe が覚えている)ので、タイトルの裏で先に呼んでおいてもよい
+ */
+export function preloadChapter(ch: Chapter): Promise<void> {
+  const cast = chapterGlyphs(ch.script).speakers;
+  const jobs: Promise<unknown>[] = [bgImage('rabbithouse'), bgImage('rabbithouse_front'), bgImage('table')];
+  for (const who of cast) for (const f of FACES) jobs.push(charImage(who, f), charIcon(who, f));
+  return Promise.all(jobs).then(() => undefined);
 }
 
 const SPEED = [58, 32, 15, 0];
@@ -94,7 +109,7 @@ const PROP_HTML: Record<string, string> = {
 };
 
 export function formatText(raw: string, who: Who): { html: string; plain: string } {
-  const src = raw.replace(/\{n\}/g, callName(who)).replace(/\{name\}/g, save.name || 'あなた');
+  const src = raw.replace(/\{n\}/g, callName(who)).replace(/\{name\}/g, playerName());
   let html = '';
   let plain = '';
   const re = /\[([^|\]]+)\|([^\]]+)\]|\*([^*]+)\*|\n|[\s\S]/g;
@@ -154,6 +169,8 @@ export class Novel {
   private lastSay: { c: Extract<Cmd, { t: 'say' }>; key: string } | null = null;
   /** 舞台ができて、見せてよくなったとき(続きからは、作り終えてから) */
   onStageReady: (() => void) | null = null;
+  /** 章を最後まで進めたとき、舞台を片づける前に待つもの(章の切り替えの幕) */
+  onChapterEnd: (() => Promise<void>) | null = null;
 
   constructor(private table: Table) {
     const world = $('world');
@@ -291,8 +308,10 @@ export class Novel {
     // 章で使う字を先に読ませておく(文を出すたびの待ちを減らす)
     const g = chapterGlyphs(ch.script);
     warmGlyphs(g.body, g.deco);
-    // 顔枠の表情の絵も先に読んでおく(セリフのたびに読むと、一瞬空になる)
-    for (const who of g.speakers) for (const f of ['normal', 'smile', 'surprise', 'trouble', 'proud'] as Face[]) void charIcon(who, f);
+    // 背景・立ち絵・顔枠の絵を読み終えるまで待ってから見せる(待つあいだは、タイトルか章の切り替えの幕の裏)。
+    // 通信が遅くて読み終わらないときも、12秒で先へ進む
+    await Promise.race([Promise.all([bg, preloadChapter(ch)]), sleep(12000)]);
+    this.check(id);
     let start = 0;
     let setup: Cmd[] = [];
     let upto = -1;
@@ -325,6 +344,9 @@ export class Novel {
       }
       this.lastSay = null;
       await this.runBlock(ch.script, `${ch.id}:`, id, upto >= 0 ? upto : start, true);
+      this.check(id);
+      // 章の終わりの演出(切り替えの幕を閉じる)。舞台を片づけるのは、そのあと
+      if (this.onChapterEnd) await this.onChapterEnd();
       this.check(id);
       this.chapterId = '';
       this.resetStage();
@@ -601,30 +623,51 @@ export class Novel {
     });
   }
 
-  /** 画面上の位置(ブラウザの座標)から、きらきらを散らす */
+  /**
+   * 画面上の位置(ブラウザの座標)から、正解のお祝いを散らす。
+   * うさぎ・花・ハート・コーヒー豆を、キャラの色(ピンク、水色、ラベンダー、黄色、ミント)で。ぱっと広がって、ふわっと落ちる
+   */
   burst(clientX: number, clientY: number): void {
     const stage = $('stage').getBoundingClientRect();
     const k = 1920 / stage.width;
     const x = (clientX - stage.left) * k;
     const y = (clientY - stage.top) * k;
     const host = $('fx');
-    const colors = ['#f48aa8', '#f0b429', '#8ec9f2', '#9fdcb4', '#ffffff'];
-    for (let i = 0; i < 14; i++) {
+    const pastel = ['#f6a5b8', '#9dcdf0', '#bba6e6', '#f3d878', '#9ed6a6'];
+    const kinds = ['bunny', 'flower', 'heart', 'flower', 'bean', 'bunny', 'heart', 'flower'];
+    const N = 16;
+    for (let i = 0; i < N; i++) {
+      const kind = kinds[i % kinds.length];
       const el = document.createElement('span');
-      el.className = 'spark';
-      el.textContent = i % 3 === 0 ? '●' : '✦';
-      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
-      const d = 110 + Math.random() * 120;
+      el.className = `confetti ${kind}`;
+      const shape = document.createElement('i');
+      shape.style.backgroundColor = kind === 'bean' ? '#a8754f' : kind === 'heart' ? (i % 2 ? '#f48aa8' : '#f6a5b8') : pastel[i % pastel.length];
+      el.appendChild(shape);
+      const a = (i / N) * Math.PI * 2 + Math.random() * 0.35 - Math.PI / 2;
+      const d = 120 + Math.random() * 110;
+      const size = (kind === 'bean' ? 26 : 34) + Math.random() * 22;
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
-      el.style.color = colors[i % colors.length];
-      el.style.fontSize = `${24 + Math.random() * 30}px`;
+      el.style.width = `${size}px`;
+      el.style.height = `${size}px`;
       el.style.setProperty('--dx', `${Math.cos(a) * d}px`);
-      el.style.setProperty('--dy', `${Math.sin(a) * d}px`);
+      el.style.setProperty('--dy', `${Math.sin(a) * d * 0.8 - 30}px`);
+      el.style.setProperty('--fall', `${70 + Math.random() * 60}px`);
+      el.style.setProperty('--r0', `${Math.round(Math.random() * 60 - 30)}deg`);
+      el.style.setProperty('--r1', `${Math.round(Math.random() * 160 - 80)}deg`);
+      el.style.animationDelay = `${Math.random() * 0.06}s`;
       host.appendChild(el);
-      setTimeout(() => el.remove(), 900);
+      setTimeout(() => el.remove(), 1500);
     }
+    // 真ん中に、ラベンダーの輪がぽんと広がる
+    const ring = document.createElement('span');
+    ring.className = 'confetti-ring';
+    ring.style.left = `${x}px`;
+    ring.style.top = `${y}px`;
+    host.appendChild(ring);
+    setTimeout(() => ring.remove(), 800);
   }
+
 
   private shake(): void {
     const w = $('shaker');
@@ -687,11 +730,13 @@ export class Novel {
       const icon = who ? await iconHtml(who, face) : `<div class="icon you">${Array.from(name)[0] ?? '★'}</div>`;
       return `<div class="seat ${cls}" ${who ? `data-who="${who}"` : ''}>${icon}<div class="seat-name">${name}</div></div>`;
     };
+    // 名札は飾りの字なので、主人公の名前の字を読み終えてから出す
+    await waitGlyphs('', playerName());
     el.innerHTML =
       (await seat('top', 'cocoa', CHARS.cocoa.name)) +
       (await seat('left', 'chino', CHARS.chino.name)) +
       (await seat('right', 'rize', CHARS.rize.name)) +
-      (await seat('self', null, save.name || 'あなた'));
+      (await seat('self', null, playerName()));
     this.applySeatMarks();
     el.classList.add('on');
   }

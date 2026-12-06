@@ -2,13 +2,13 @@ import type { Chapter } from '../script';
 import { chapter1 } from './chapter1';
 import { chapter2 } from './chapter2';
 import { chapter3 } from './chapter3';
+import { chapter4 } from './chapter4';
 import { opening } from './opening';
 
-export const CHAPTERS: Chapter[] = [opening, chapter1, chapter2, chapter3];
+export const CHAPTERS: Chapter[] = [opening, chapter1, chapter2, chapter3, chapter4];
 
 /** まだ作っていない章。章セレクトに「準備中」として並べる */
 export const COMING: string[] = [
-  '第4章　「役」がないとあがれない',
   '第5章　鳴き',
   '第6章　テンパイと待ち、フリテン',
   '第7章　役を増やそう',

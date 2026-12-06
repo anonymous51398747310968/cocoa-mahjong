@@ -271,10 +271,6 @@ export const chapter2: Chapter = {
     chino('……あ。そろそろ開店の時間です。'),
     cocoa('たいへん！\nまだ着替えてないよ〜！', { face: 'surprise', shake: true }),
     n('次回、「1局の流れ」につづく。'),
-    { t: 'fade', dir: 'out' },
-    hide('cocoa'),
-    hide('chino'),
-    hide('rize'),
-    wait(300),
+    // 章の終わりは、切り替えの幕(うさぎの形)が閉じる(main.ts と curtain.ts)
   ],
 };

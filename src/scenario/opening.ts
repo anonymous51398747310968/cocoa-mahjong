@@ -93,10 +93,6 @@ export const opening: Chapter = {
       ['お手やわらかに', [cocoa('まかせて！\nやさしく、たのしく教えるからね！', { emote: 'note' })]],
     ),
     n('こうしてココア先生のまーじゃん教室が始まった。'),
-    { t: 'fade', dir: 'out' },
-    hide('cocoa'),
-    hide('chino'),
-    hide('rize'),
-    wait(300),
+    // 章の終わりは、切り替えの幕(うさぎの形)が閉じる(main.ts と curtain.ts)
   ],
 };

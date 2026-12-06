@@ -77,6 +77,13 @@ export class Field {
   private ponds: TileObj[][] = [[], [], [], []];
   private panelCanvas: HTMLCanvasElement | null = null;
   private panelTex: THREE.CanvasTexture | null = null;
+  /** 打つ順の矢印(卓の四すみに、上から見て時計と反対回り) */
+  private arrows: THREE.Mesh | null = null;
+  /** 4人の点数(真ん中の表示に出す) */
+  private scores = [25000, 25000, 25000, 25000];
+  /** リーチした人(次に捨てる牌を横にする)と、横にした捨て牌の番号 */
+  private riichiNext = [false, false, false, false];
+  private sideways: Set<number>[] = [new Set(), new Set(), new Set(), new Set()];
   private round = '東1局';
   built = false;
 
@@ -93,6 +100,10 @@ export class Field {
     this.ponds = [[], [], [], []];
     this.panelCanvas = null;
     this.panelTex = null;
+    this.arrows = null;
+    this.scores = [25000, 25000, 25000, 25000];
+    this.riichiNext = [false, false, false, false];
+    this.sideways = [new Set(), new Set(), new Set(), new Set()];
     this.built = false;
   }
 
@@ -226,12 +237,42 @@ export class Field {
     }
     const list = this.ponds[seat];
     list.push(t);
+    // リーチを宣言した人の、次の捨て牌は横にする
+    if (this.riichiNext[seat]) {
+      this.riichiNext[seat] = false;
+      this.sideways[seat].add(list.length - 1);
+    }
     const at = this.pondPos(seat, list.length - 1);
     this.syncPickable();
     sfx('tile');
     const waits = [this.fly(t, at.pos, at.quat, 0.42, 0, true, 1)];
     if (seat === 0) waits.push(this.relayoutSelf(0.1));
     await Promise.all(waits);
+  }
+
+  /**
+   * リーチ: 1000点の棒を、その人の前(真ん中の表示と捨て牌のあいだ)に置き、点数を1000減らす。
+   * 次に捨てる牌は横にする
+   */
+  riichi(seat: number): Promise<void> {
+    this.riichiNext[seat] = true;
+    this.scores[seat] -= 1000;
+    this.drawPanel();
+    const stick = new THREE.Group();
+    const body = new THREE.Mesh(new RoundedBoxGeometry(3.1, 0.14, 0.34, 2, 0.06), new THREE.MeshStandardMaterial({ color: '#fbf8f2', roughness: 0.45 }));
+    const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 20), new THREE.MeshBasicMaterial({ color: '#e0405e' }));
+    dot.position.y = 0.08;
+    stick.add(body, dot);
+    body.castShadow = true;
+    const home = local(seat, 0, 0.07, PANEL / 2 + 0.27);
+    stick.quaternion.copy(quat(0, yawOf(seat)));
+    stick.position.copy(home);
+    stick.position.y += 3;
+    this.host.group.add(stick);
+    sfx('pop');
+    return this.host.tween(0.45, (e) => {
+      stick.position.y = home.y + 3 * (1 - e);
+    }, easeOut);
   }
 
   /** ロン: seat の最後の捨て牌をもらって、自分の手牌の右に置く */
@@ -322,9 +363,16 @@ export class Field {
 
   private pondPos(seat: number, i: number): { pos: THREE.Vector3; quat: THREE.Quaternion } {
     const row = Math.min(2, Math.floor(i / 6));
-    const col = i - row * 6;
-    const pos = local(seat, -2.5 * POND_PITCH + col * POND_PITCH, TD / 2, POND_START + row * POND_GAP_Z);
-    return { pos, quat: quat(-Math.PI / 2, yawOf(seat)) };
+    const side = this.sideways[seat];
+    // 同じ段の、自分より前の牌の幅を足していく(横にした牌は、長いほうが横になる)
+    const SIDE_PITCH = TH + 0.04;
+    let x = -2.5 * POND_PITCH - POND_PITCH / 2;
+    for (let k = row * 6; k < i; k++) x += side.has(k) ? SIDE_PITCH : POND_PITCH;
+    const flat = side.has(i);
+    x += (flat ? SIDE_PITCH : POND_PITCH) / 2;
+    const z = POND_START + row * POND_GAP_Z + (flat ? (TH - TW) / 2 : 0);
+    const pos = local(seat, x, TD / 2, z);
+    return { pos, quat: quat(-Math.PI / 2, yawOf(seat) + (flat ? Math.PI / 2 : 0)) };
   }
 
   /**
@@ -391,6 +439,84 @@ export class Field {
     }, easeOut, delay);
   }
 
+  // ---- 打つ順の矢印 ----
+
+  /** 打つ順(自分 → 右 → 向かい → 左)の矢印を、卓の四すみに出す・消す */
+  setArrows(on: boolean): Promise<void> {
+    if (!this.arrows) {
+      if (!on) return Promise.resolve();
+      this.arrows = this.buildArrows();
+    }
+    const mesh = this.arrows;
+    const mat = mesh.material as THREE.MeshBasicMaterial;
+    const from = mat.opacity;
+    const to = on ? 0.92 : 0;
+    mesh.visible = true;
+    return this.host.tween(0.6, (e) => {
+      mat.opacity = from + (to - from) * e;
+      if (e >= 1 && !on) mesh.visible = false;
+    }, easeOut);
+  }
+
+  /** 卓を上から見た絵(下が自分)に、四すみの曲がった矢印を描いて、卓に敷く */
+  private buildArrows(): THREE.Mesh {
+    const SIZE = 22;
+    const PX = 1024;
+    const k = PX / SIZE;
+    const cv = document.createElement('canvas');
+    cv.width = PX;
+    cv.height = PX;
+    const c = cv.getContext('2d')!;
+    c.translate(PX / 2, PX / 2);
+    const R = 7.1 * k;
+    const deg = Math.PI / 180;
+    // 角度は、右が 0、下(自分)が 90 度。打つ順は角度が小さくなる向き(下 → 右 → 上 → 左)
+    for (let q = 0; q < 4; q++) {
+      const a0 = (62 + q * 90) * deg;
+      const a1 = (30 + q * 90) * deg;
+      for (const [w, col] of [[0.78, '#b97e4f'], [0.52, '#fff6e2']] as const) {
+        c.strokeStyle = col;
+        c.lineWidth = w * k;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.arc(0, 0, R, a0, a1, true);
+        c.stroke();
+      }
+      // 矢じり(進む向きは、角度が小さくなるほうの接線)
+      const ex = Math.cos(a1) * R;
+      const ey = Math.sin(a1) * R;
+      const tx = Math.sin(a1);
+      const ty = -Math.cos(a1);
+      const nx = Math.cos(a1);
+      const ny = Math.sin(a1);
+      const L = 1.15 * k;
+      const W = 0.78 * k;
+      c.beginPath();
+      c.moveTo(ex + tx * L, ey + ty * L);
+      c.lineTo(ex + nx * W, ey + ny * W);
+      c.lineTo(ex - nx * W, ey - ny * W);
+      c.closePath();
+      c.lineJoin = 'round';
+      c.lineWidth = 0.13 * k;
+      c.strokeStyle = '#b97e4f';
+      c.fillStyle = '#fff6e2';
+      c.fill();
+      c.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(SIZE, SIZE),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.012;
+    mesh.renderOrder = 1;
+    this.host.group.add(mesh);
+    return mesh;
+  }
+
   // ---- 真ん中の表示 ----
 
   private buildPanel(): void {
@@ -430,7 +556,7 @@ export class Field {
       c.translate(256, 256);
       c.rotate((-i * Math.PI) / 2);
       c.fillStyle = i === 0 ? '#ffe08a' : '#fff3dc';
-      c.fillText('25000', 0, 205);
+      c.fillText(String(this.scores[i]), 0, 205);
       c.restore();
     }
     this.panelTex.needsUpdate = true;

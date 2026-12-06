@@ -1,10 +1,12 @@
 import './style.css';
 import { sfx } from './audio';
 import { CHARS, bgImage, iconHtml } from './chars';
-import { TERMS } from './glossary';
-import { Novel } from './novel';
+import { TERMS, YAKU_IDS } from './glossary';
+import { Novel, preloadChapter } from './novel';
+import { closeCurtain, mountCurtain, openCurtain, resetCurtain } from './curtain';
+import { applyDecoVars } from './deco';
 import { CHAPTERS, COMING } from './scenario';
-import { persist, save } from './state';
+import { DEFAULT_NAME, persist, save } from './state';
 import type { CpuStyle } from './match/cpu';
 import { MatchGame, type MatchSetup } from './match/game';
 import { Table } from './table';
@@ -56,6 +58,8 @@ $('app').innerHTML = `
 </div>`;
 
 const stage = $('stage');
+applyDecoVars();
+mountCurtain(stage, $('overlay'));
 /** 3D が使えないブラウザでは、真っ黒な画面のまま止まらないよう、理由と直し方を出して止める */
 function makeTable(): Table {
   try {
@@ -202,7 +206,12 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
         : '<div class="term locked">？？？　(まだ習っていません)</div>';
     })
     .join('');
-  const yaku = '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
+  // 役一覧は、習った役だけを並べる(まだなら、いつ出てくるかを書く)
+  const learned = YAKU_IDS.filter((id) => save.terms.includes(id));
+  const yaku = learned.length
+    ? learned.map((id) => `<div class="term"><span class="w">${TERMS[id].word}</span><div class="d">${TERMS[id].desc}</div></div>`).join('') +
+      '<div class="term locked">ほかの役は、第7章で習います</div>'
+    : '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
     <div class="tabs seg"><button data-tab="terms" class="${tab === 'terms' ? 'sel' : ''}">用語集</button><button data-tab="yaku" class="${tab === 'yaku' ? 'sel' : ''}">役一覧</button></div>
@@ -233,7 +242,7 @@ function openMenu(): void {
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
   p.querySelector('#mSettings')!.addEventListener('click', openSettings);
   p.querySelector('#mGloss')!.addEventListener('click', () => openGlossary());
-  p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); endMatch(); showTitle(); });
+  p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); resetCurtain(); endMatch(); showTitle(); });
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
 
@@ -242,7 +251,7 @@ function askName(): Promise<boolean> {
     const p = openPanel(`
       <h2>あなたの名前を教えてください</h2>
       <div class="body center" data-modal>
-        <input class="name-input" id="nameInput" maxlength="6" placeholder="6文字まで" value="${save.name.replace(/"/g, '')}">
+        <input class="name-input" id="nameInput" maxlength="6" placeholder="6文字まで" value="${(save.name || DEFAULT_NAME).replace(/"/g, '')}">
         <div class="note" style="margin-top:18px;font-size:26px;color:#8a6a55">みんながこの名前で呼んでくれます</div>
       </div>
       <div class="foot"><button class="btn" id="nCancel">もどる</button><button class="btn primary" id="nOk">けってい</button></div>`, true);
@@ -310,7 +319,7 @@ function showTitle(): void {
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">確認版　オープニングと第1章〜第3章、フリー対局(東風戦・半荘戦)を遊べます</div>
+    <div class="foot">確認版　オープニングと第1章〜第4章、フリー対局(東風戦・半荘戦)を遊べます</div>
     ${document.documentElement.dataset.build === 'web' ? '<button class="tool-btn" id="tCrop">顔枠の調整</button>' : ''}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
@@ -327,6 +336,8 @@ function showTitleNow(t: HTMLElement, html: string): void {
   });
   t.classList.add('on');
   $('world').classList.remove('playing');
+  // 次に遊ぶ章の絵を、タイトルを見ているあいだに読んでおく
+  void preloadChapter(CHAPTERS.find((c) => c.id === save.progress?.chapter) ?? CHAPTERS[0]);
   t.querySelector('#tNew')!.addEventListener('click', async () => {
     sfx('select');
     if (!(await askName())) return;
@@ -449,17 +460,24 @@ match.onExit = () => { endMatch(); showTitle(); };
 async function startChapter(id: string, sceneId?: string, at?: number): Promise<void> {
   let idx = CHAPTERS.findIndex((c) => c.id === id);
   if (idx < 0) idx = 0;
-  // タイトルは、舞台ができてから下げる(続きからは、背景や立ち絵を組み終えてから見せる)
+  // 切り替えの幕(うさぎの形)を閉じてから始める。タイトルは、舞台ができて絵を読み終えてから下げ、幕を開ける
   const run = ++startRun;
-  novel.onStageReady = () => {
-    novel.onStageReady = null;
-    if (run === startRun) $('title').classList.remove('on');
-  };
+  await closeCurtain();
+  if (run !== startRun) return;
   let from = sceneId;
   let fromAt = at;
   for (;;) {
     const ch = CHAPTERS[idx];
+    novel.onStageReady = () => {
+      novel.onStageReady = null;
+      if (run !== startRun) return;
+      $('title').classList.remove('on');
+      void openCurtain();
+    };
+    // 章を最後まで進めたら、片づける前に幕を閉じる(次の章も、タイトルも、幕が開いて見える)
+    novel.onChapterEnd = () => closeCurtain();
     const finished = await novel.play(ch, from, fromAt);
+    novel.onChapterEnd = null;
     if (!finished) return;
     if (!save.cleared.includes(ch.id)) save.cleared.push(ch.id);
     from = undefined;
@@ -472,6 +490,7 @@ async function startChapter(id: string, sceneId?: string, at?: number): Promise<
   save.progress = null;
   persist();
   showTitle();
+  void openCurtain();
   const p = openPanel(`
     <h2>ここまでが縦切り版です</h2>
     <div class="body center">${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0] ?? '次の章'}」は制作中です。</div>

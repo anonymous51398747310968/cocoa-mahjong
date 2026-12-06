@@ -2,7 +2,7 @@
 // 画像は assets/characters/ に置かれたものを使い、無ければ仮表示にする。
 import { DEFAULT_CROP, cropOf, type Crop } from './icon-crops';
 import type { Face, Who } from './script';
-import { save } from './state';
+import { playerName, save } from './state';
 
 export interface CharDef {
   name: string;
@@ -28,7 +28,7 @@ export function cocoaCalls(who: Exclude<Who, 'narr'>): string {
 
 /** そのキャラが主人公を呼ぶときの名前 */
 export function callName(who: Who): string {
-  const nm = save.name || 'あなた';
+  const nm = playerName();
   switch (who) {
     case 'cocoa':
       return nm + save.settings.cocoaCall;
