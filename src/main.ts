@@ -108,6 +108,7 @@ function openSettings(): void {
     <div class="tabs seg"><button data-tab="basic">全般</button><button data-tab="match">対局・見た目</button></div>
     <div class="body">
       <div class="tabpage" data-page="basic">
+        <div class="row"><div><div class="label">あなたの名前</div><div class="note">6文字まで。みんながこの名前で呼んでくれます</div></div><input class="name-input" id="sName" maxlength="6" value="${escAttr(save.name)}"></div>
         <div class="row"><div class="label">文字の速さ</div>${seg('speed', [['0', 'おそい'], ['1', 'ふつう'], ['2', 'はやい'], ['3', '一瞬']], String(s.textSpeed))}</div>
         <div class="row"><div><div class="label">牌の補助表示</div><div class="note">牌に数字や読み方を小さく表示します</div></div>${seg('assist', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
         <div class="row"><div class="label">ココアからの呼び方</div>${seg('call', [['ちゃん', 'ちゃん'], ['くん', 'くん'], ['さん', 'さん']], s.cocoaCall)}</div>
@@ -156,7 +157,39 @@ function openSettings(): void {
       sfx('select');
     });
   });
+  // 名前: 入力を終えたとき(Enter か、ほかを押したとき)に保存する。空にしたら元に戻す
+  const nameBox = p.querySelector('#sName') as HTMLInputElement;
+  nameBox.addEventListener('change', () => {
+    const v = Array.from(nameBox.value.trim()).slice(0, 6).join('');
+    if (!v) {
+      nameBox.value = save.name;
+      return;
+    }
+    if (v === save.name) return;
+    save.name = v;
+    nameBox.value = v;
+    persist();
+    renameSelf(v);
+    sfx('select');
+  });
+  nameBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) nameBox.blur(); });
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+/** 属性の値に入れる文字をエスケープする */
+function escAttr(v: string): string {
+  return v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/** 名前を変えたら、卓のまわりに出ている自分の名札と顔枠の字も変える */
+function renameSelf(name: string): void {
+  const seat = document.querySelector('#seats .seat.self');
+  if (seat) {
+    const nm = seat.querySelector('.seat-name');
+    if (nm) nm.textContent = name;
+    const icon = seat.querySelector('.icon.you');
+    if (icon) icon.textContent = Array.from(name)[0] ?? '★';
+  }
 }
 
 function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {

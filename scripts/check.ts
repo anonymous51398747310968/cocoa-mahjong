@@ -29,6 +29,8 @@ function walk(cmds: Cmd[], where: string): void {
       });
     } else if (c.t === 'quiz') {
       if (c.options.filter((o) => o.ok).length !== 1) { bad++; console.log(`正解が1つではない ${at}`); }
+      // 問題の選択肢は卓の場面で横に3つ並ぶので、1行に収まる長さにする
+      for (const o of c.options) if (Array.from(o.label).length > 13) { bad++; console.log(`問題の選択肢が長い ${at}: ${o.label}`); }
       walk(c.hint, `${at}.hint`);
     } else if (c.t === 'pick') {
       walk(c.hint, `${at}.hint`);

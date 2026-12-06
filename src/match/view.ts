@@ -784,10 +784,10 @@ export class MatchView {
       if (Math.abs(target - s.lift) < 0.05) s.lift = target;
       // 画面の座標(左上が原点の px)を、手牌の場面の位置に直す
       s.obj.group.position.set(s.cx - 960, 540 - HAND_Y + s.lift + s.ay, 0);
-      const k = s.locked ? 0.62 : 1;
+      const k = s.locked ? 0.5 : 1;
       s.obj.body.color.copy(BODY_COLOR).multiplyScalar(k);
       s.obj.back.color.copy(BACK_COLOR).multiplyScalar(k);
-      s.obj.face.color.setScalar(s.locked ? 0.55 : 1);
+      s.obj.face.color.setScalar(s.locked ? 0.4 : 1);
     }
   }
 }

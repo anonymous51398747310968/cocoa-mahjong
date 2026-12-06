@@ -451,10 +451,29 @@ export class Novel {
   }
 
   setMode3d(on: boolean): void {
-    $('world').classList.toggle('mode3d', on);
+    const world = $('world');
+    // 舞台が切り替わるときは、前の文をいったん閉じる。
+    // 出したままだと、文に顔枠が後から足されたり、文の位置がずれたりして見える
+    if (world.classList.contains('mode3d') !== on) {
+      $('msg').classList.remove('on');
+      $('msgEmote').innerHTML = '';
+      // 次に開いたとき、前の文と顔枠が一瞬見えないように中身も空にする
+      $('msgText').innerHTML = '';
+      $('msgIcon').innerHTML = '';
+      delete $('msgIcon').dataset.who;
+    }
+    world.classList.toggle('mode3d', on);
     this.table.active = on;
-    // 卓に移ったら、顔はふつうに戻す(途中の場面から再開したときと同じ顔で始まるように)
-    if (on) for (const who of [...this.faces.keys(), ...this.slots.keys()]) void this.setFace(who, 'normal');
+    if (!on) return;
+    // 卓に移ったら、顔はふつうに戻す(途中の場面から再開したときと同じ顔で始まるように)。
+    // 立ち絵の絵を替えるのは、消えきってから(.chr の opacity .3s)。消える途中で顔が変わって見えないように
+    const who = [...new Set([...this.faces.keys(), ...this.slots.keys()])];
+    for (const w of who) this.faces.set(w, 'normal');
+    window.setTimeout(() => {
+      if (!world.classList.contains('mode3d')) return;
+      // そのあいだに別の顔を指定されていたら、そちらを残す
+      for (const w of who) if (this.faces.get(w) === 'normal' && this.slots.get(w)?.face !== 'normal') void this.setFace(w, 'normal');
+    }, 380);
   }
 
   private async setSeats(on: boolean): Promise<void> {
