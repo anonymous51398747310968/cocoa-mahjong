@@ -98,30 +98,43 @@ button { font-family: inherit; cursor: pointer; }
 .prop.at-front svg { width: 290px; }
 .prop.at-held { bottom: 332px; }
 .prop.at-held svg { width: 380px; }
+/* 生成した小物の絵(props/)。余白は切ってあるので、下の線がそのまま置いた位置になる */
+.prop img { display: block; height: auto; filter: drop-shadow(0 12px 12px rgba(80,50,30,.28)); }
+.prop.at-front img { width: 300px; }
+.prop.at-held img { width: 400px; }
 
 .shake { animation: shake .45s; }
 @keyframes shake { 0%,100% { transform: none; } 15% { transform: translate(-14px, 8px); } 30% { transform: translate(12px, -8px); } 45% { transform: translate(-10px, -5px); } 60% { transform: translate(8px, 6px); } 80% { transform: translate(-4px, 2px); } }
 
 /* ---- メッセージ ----
-   作者の参考画像を写したもの。クリーム色の地に、白いふちとラベンダーの細い線。名札はラベンダーの角丸。
-   左下と右下に花とうさぎ。平らな色だけで描く(グラデーションを使わない) */
+   作者の参考画像を写したもの。うすい地に、白いふちと細い線。名札は枠の上辺から生えたタブ。右下に花とうさぎ。
+   色は話す人ごと(deco.ts の winVars が --win-* を #msg に置く)。平らな色だけで描く(グラデーションを使わない) */
 .msg {
+  --win-tab: var(--lav); --win-line: var(--lav-line); --win-bg: #fdf8f2;
   position: absolute; left: 160px; width: 1600px; bottom: 30px; height: 300px; border-radius: 66px;
-  background: #fdf8f2; border: 10px solid #fff;
-  box-shadow: inset 0 0 0 4px var(--lav-line), 0 8px 0 rgba(140,100,150,.16), 0 18px 36px rgba(70,40,60,.2);
-  opacity: 0; transform: translateY(30px); transition: opacity .25s, transform .25s; pointer-events: none;
+  background: var(--win-bg); border: 10px solid #fff;
+  box-shadow: inset 0 0 0 4px var(--win-line), 0 8px 0 rgba(140,100,150,.16), 0 18px 36px rgba(70,40,60,.2);
+  opacity: 0; transform: translateY(30px); transition: opacity .25s, transform .25s, background-color .3s, box-shadow .3s; pointer-events: none;
 }
 .msg.on { opacity: 1; transform: none; pointer-events: auto; }
-.msg::before, .msg::after { content: ""; position: absolute; bottom: 14px; width: 120px; height: 98px; pointer-events: none; background: center / contain no-repeat; }
-.msg::before { left: 22px; background-image: var(--deco-l); }
-.msg::after { right: 22px; background-image: var(--deco-r); }
+/* 右下の花とうさぎ(左は顔枠と重なるので置かない) */
+.msg::after { content: ""; position: absolute; right: 22px; bottom: 14px; width: 120px; height: 98px; pointer-events: none; background: var(--win-deco) center / contain no-repeat; }
+/* 名札。枠の上辺に乗ったタブで、白いふちは枠のふちとつながり、下は枠の内側の線に接する */
 .msg .name {
-  position: absolute; left: 100px; top: -50px; height: 82px; min-width: 300px; padding: 0 86px; border-radius: 26px;
-  background: var(--lav); color: #fff; font-weight: 800; font-size: 40px; line-height: 82px; text-align: center; letter-spacing: .14em;
+  position: absolute; left: 86px; bottom: 100%; height: 62px; min-width: 300px; padding: 0 80px;
+  border: 10px solid #fff; border-bottom: 0; border-radius: 34px 34px 0 0;
+  background: var(--win-tab); color: #fff; font-weight: 800; font-size: 38px; line-height: 64px; text-align: center; letter-spacing: .14em;
+  transform-origin: 50% 100%; transition: background-color .3s;
 }
+/* タブの付け根の、内側へ丸くくぼんだ角(枠のふちの白) */
+.msg .name > i { position: absolute; bottom: 10px; width: 24px; height: 24px; pointer-events: none; }
+.msg .name > i.l { left: -34px; background: radial-gradient(circle at 0 0, transparent 23.5px, #fff 24px); }
+.msg .name > i.r { right: -34px; background: radial-gradient(circle at 100% 0, transparent 23.5px, #fff 24px); }
+/* 卓の場面では、顔枠の右(文の頭の上)に置く。手前の席の顔枠と重ならないように */
+.mode3d .msg .name { left: 250px; }
 /* 名札の両わきの白い花。ゆっくり回る */
-.msg .name::before, .msg .name::after { content: ""; position: absolute; top: 50%; width: 36px; height: 36px; margin-top: -18px; background: var(--flower-w) center / contain no-repeat; animation: petalSpin 9s linear infinite; }
-.msg .name::before { left: 28px; } .msg .name::after { right: 28px; animation-direction: reverse; }
+.msg .name::before, .msg .name::after { content: ""; position: absolute; top: 50%; width: 34px; height: 34px; margin-top: -17px; background: var(--flower-w) center / contain no-repeat; animation: petalSpin 9s linear infinite; }
+.msg .name::before { left: 26px; } .msg .name::after { right: 26px; animation-direction: reverse; }
 @keyframes petalSpin { to { rotate: 360deg; } }
 /* 話す人が替わったとき、名札を小さく弾ませる */
 .msg .name.shine { animation: namePop .38s cubic-bezier(.3,1.6,.5,1); }
@@ -129,9 +142,11 @@ button { font-family: inherit; cursor: pointer; }
 .msg .text { position: absolute; left: 104px; right: 70px; top: 62px; font-size: 44px; line-height: 70px; letter-spacing: .02em; color: var(--ink); white-space: nowrap; }
 .msg.narr .text { color: #6f5a52; }
 .mode3d .msg:not(.narr) .text { left: 270px; }
-.msg-icon { position: absolute; left: 64px; top: 82px; width: 160px; height: 160px; display: none; z-index: 2; }
+/* 顔枠。枠と同じ白いふちと、話す人の色の波形のふちで、枠の一部に見えるようにする(浮いた影は付けない)。上下の真ん中に置く */
+.msg-icon { position: absolute; left: 62px; top: 58px; width: 164px; height: 164px; display: none; z-index: 2; }
 .mode3d .msg:not(.narr) .msg-icon { display: block; }
-.msg-icon .icon { width: 160px; height: 160px; font-size: 76px; }
+.msg-icon::before { content: ""; position: absolute; inset: -17px; background: var(--win-line); -webkit-mask: var(--scallop) center / contain no-repeat; mask: var(--scallop) center / contain no-repeat; transition: background-color .3s; }
+.msg-icon .icon { position: relative; width: 164px; height: 164px; font-size: 76px; border: 7px solid #fff !important; box-shadow: none; }
 .msg-icon .emote { left: 112px; top: -46px; width: 92px; height: 92px; }
 .msg-icon .emote-pop { width: 92px; height: 92px; padding: 0 0 20px 8px; font-size: 46px; }
 .msg-icon .emote-pop svg { transform: scale(.72); }
@@ -147,7 +162,7 @@ ruby rt { font-size: 19px; font-weight: 800; color: #9a72a5; letter-spacing: 0; 
 ruby rt.v { opacity: 1; }
 /* 文字送りの ▼。ぴょこぴょこ跳ねる */
 .msg .next { position: absolute; right: 150px; bottom: 36px; width: 44px; height: 38px; opacity: 0; font-size: 0; }
-.msg .next::before { content: ""; position: absolute; inset: 0; background: #aa83b2; -webkit-mask: var(--next-tri) center / contain no-repeat; mask: var(--next-tri) center / contain no-repeat; transform-origin: 50% 100%; }
+.msg .next::before { content: ""; position: absolute; inset: 0; background: var(--win-tab); -webkit-mask: var(--next-tri) center / contain no-repeat; mask: var(--next-tri) center / contain no-repeat; transform-origin: 50% 100%; }
 .msg .next.on { opacity: 1; }
 .msg .next.on::before { animation: nextHop 1s ease-in-out infinite; }
 @keyframes nextHop {

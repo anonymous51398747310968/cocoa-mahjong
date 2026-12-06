@@ -1,7 +1,8 @@
 // ノベルパートの進行役。シナリオの命令を順に実行し、画面に反映する。
 import { muteSfx, playBgm, sfx } from './audio';
 import { CAFE_BACK, CAFE_FRONT, svgUrl } from './art';
-import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg } from './chars';
+import { winVars } from './deco';
+import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg, propImage } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
@@ -43,6 +44,27 @@ function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: S
 
 const FACES: Face[] = ['normal', 'smile', 'surprise', 'trouble', 'proud'];
 
+/** 章で使う小物の種類 */
+function chapterProps(script: Cmd[]): Set<string> {
+  const out = new Set<string>();
+  const walk = (list: Cmd[]): void => {
+    for (const c of list) {
+      if (c.t === 'prop' && c.kind) out.add(c.kind);
+      else if (c.t === 'choice') c.options.forEach((o) => walk(o.then));
+      else if (c.t === 'quiz') walk(c.hint);
+      else if (c.t === 'scene' && c.setup) walk(c.setup);
+    }
+  };
+  walk(script);
+  return out;
+}
+
+/** 小物の中身。生成した絵(props/)があれば img、無ければ付属の SVG */
+async function propHtml(kind: string): Promise<string> {
+  const url = await propImage(kind);
+  return url ? `<img class="prop-img ${kind}" src="${url}" alt="">` : PROP_HTML[kind] ?? '';
+}
+
 /**
  * 章で使う絵(背景と、出てくるキャラの立ち絵・顔枠のすべての表情)を読んで、ほどき終えるまで待つ。
  * 読みかけの絵があとから出てくる(背景が遅れる、立ち絵が初めの1回だけ遅れる)のを防ぐ。
@@ -52,6 +74,7 @@ export function preloadChapter(ch: Chapter): Promise<void> {
   const cast = chapterGlyphs(ch.script).speakers;
   const jobs: Promise<unknown>[] = [bgImage('rabbithouse'), bgImage('rabbithouse_front'), bgImage('table')];
   for (const who of cast) for (const f of FACES) jobs.push(charImage(who, f), charIcon(who, f));
+  for (const kind of chapterProps(ch.script)) jobs.push(propImage(kind));
   return Promise.all(jobs).then(() => undefined);
 }
 
@@ -472,7 +495,7 @@ export class Novel {
           return;
         }
         const holder = c.held ? this.slots.get(c.held) : undefined;
-        p.innerHTML = PROP_HTML[c.kind] ?? '';
+        p.innerHTML = await propHtml(c.kind);
         // 'front' は手前の景色の層(#front)の名前なので使わない
         p.classList.toggle('at-held', !!holder);
         p.classList.toggle('at-front', !holder);
@@ -568,7 +591,7 @@ export class Novel {
         const p = $('prop');
         if (!c.kind) { p.classList.remove('on'); return; }
         const holder = c.held ? this.slots.get(c.held) : undefined;
-        p.innerHTML = PROP_HTML[c.kind] ?? '';
+        p.innerHTML = await propHtml(c.kind);
         p.classList.toggle('at-held', !!holder);
         p.classList.toggle('at-front', !holder);
         p.style.left = holder ? POS_X[holder.pos] : '50%';
@@ -874,6 +897,8 @@ export class Novel {
     const name = $('msgName');
     msg.classList.add('on');
     msg.classList.toggle('narr', who === 'narr');
+    // 枠の色を、話す人の色に
+    for (const [k, v] of Object.entries(winVars(who))) msg.style.setProperty(k, v);
     if (who === 'narr') {
       name.style.display = 'none';
       $('msgIcon').innerHTML = '';
@@ -886,7 +911,7 @@ export class Novel {
         void name.offsetWidth;
         name.classList.add('shine');
       }
-      name.textContent = CHARS[who].name;
+      (name.querySelector('span') as HTMLElement).textContent = CHARS[who].name;
       name.style.setProperty('--c1', CHARS[who].color);
       name.style.setProperty('--c2', CHARS[who].dark);
       // 顔枠は、表情の指定 → 漫符から決まる顔 → 今の顔 の順に選ぶ

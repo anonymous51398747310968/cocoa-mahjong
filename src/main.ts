@@ -36,7 +36,7 @@ $('app').innerHTML = `
     <div id="pickBanner" class="pick-banner"></div>
     <div id="msg" class="msg">
       <div class="msg-icon"><div id="msgIcon"></div><div id="msgEmote" class="emote"></div></div>
-      <div id="msgName" class="name"></div>
+      <div id="msgName" class="name"><i class="l"></i><span></span><i class="r"></i></div>
       <div id="msgText" class="text"></div>
       <div id="msgNext" class="next">▼</div>
     </div>
@@ -490,7 +490,9 @@ async function startChapter(id: string, sceneId?: string, at?: number): Promise<
   save.progress = null;
   persist();
   showTitle();
-  void openCurtain();
+  // 幕が開ききってから、おしまいの札を出す(暗い下じきが幕に重なって見えないように)
+  await openCurtain();
+  if (run !== startRun) return;
   const p = openPanel(`
     <h2>ここまでが縦切り版です</h2>
     <div class="body center">${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0] ?? '次の章'}」は制作中です。</div>

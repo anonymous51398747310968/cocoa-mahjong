@@ -68,6 +68,8 @@ fs.cpSync(path.join(root, 'static'), dist, { recursive: true });
 fs.mkdirSync(web, { recursive: true });
 for (const f of ['game.js', 'game.css', 'LICENSES.txt']) fs.copyFileSync(path.join(dist, f), path.join(web, f));
 fs.cpSync(path.join(root, 'static/assets'), path.join(web, 'assets'), { recursive: true });
+// 小物の絵(作者の依頼で画像生成したもの。作者の素材 assets/ とは分けて置く)
+if (fs.existsSync(path.join(root, 'static/props'))) fs.cpSync(path.join(root, 'static/props'), path.join(web, 'props'), { recursive: true });
 const links = FONTS.flatMap((f) => f.weights.map((w) => `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/${f.pkg}@${f.ver}/${w}.css">`));
 const html = fs
   .readFileSync(path.join(root, 'static/index.html'), 'utf8')

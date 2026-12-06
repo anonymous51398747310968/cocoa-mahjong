@@ -42,15 +42,21 @@ export function callName(who: Who): string {
 }
 
 const cache = new Map<string, Promise<string | null>>();
+/**
+ * 読んだ絵を持っておく。手放すと、ブラウザが読んだ中身を捨て、あとで <img> や背景に使うときに
+ * もう一度読みに行くことがある(先読みしたのに、初めて出る立ち絵が遅れる)
+ */
+const held = new Map<string, HTMLImageElement>();
 
 function probe(url: string): Promise<string | null> {
   let p = cache.get(url);
   if (!p) {
     p = new Promise((resolve) => {
       const img = new Image();
+      held.set(url, img);
       // 絵をほどき終えてから使う(差し替えたときに一瞬空になるのを防ぐ)
       img.onload = () => void img.decode().catch(() => undefined).then(() => resolve(url));
-      img.onerror = () => resolve(null);
+      img.onerror = () => { held.delete(url); resolve(null); };
       img.src = url;
     });
     cache.set(url, p);
@@ -113,6 +119,11 @@ export async function iconHtml(who: Who, face: Face = 'normal'): Promise<string>
   const ic = await charIcon(who, face);
   if (ic) return `<div class="icon crop" style="background-color:${c.color};border-color:${c.dark}">${cropImg(ic.url, ic.crop)}</div>`;
   return `<div class="icon" style="background-color:${c.color};border-color:${c.dark};color:#fff">${Array.from(c.name)[0]}</div>`;
+}
+
+/** 小物の絵(props/ に置いた画像)。無ければ null(付属の SVG を使う) */
+export function propImage(kind: string): Promise<string | null> {
+  return probe(`props/${kind}.png`);
 }
 
 export function bgImage(name: string): Promise<string | null> {
