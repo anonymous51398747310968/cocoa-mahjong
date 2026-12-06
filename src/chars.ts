@@ -159,6 +159,6 @@ export function placeholderSvg(who: Who, face: Face): string {
   <ellipse cx="58" cy="140" rx="13" ry="8" fill="#fff" opacity=".6"/>
   <ellipse cx="142" cy="140" rx="13" ry="8" fill="#fff" opacity=".6"/>
   <rect x="52" y="236" width="96" height="40" rx="20" fill="#fff" stroke="${c.dark}" stroke-width="4"/>
-  <text x="100" y="264" text-anchor="middle" font-size="24" font-weight="800" fill="${c.dark}" stroke="none" font-family="'M PLUS 1p', sans-serif">${c.name}</text>
+  <text x="100" y="264" text-anchor="middle" font-size="24" font-weight="800" fill="${c.dark}" stroke="none" font-family="'M PLUS 1', sans-serif">${c.name}</text>
 </svg>`;
 }

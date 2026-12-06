@@ -1,6 +1,6 @@
 export default async function (page, shot) {
   await shot('01-title');
-  const fontOk = await page.evaluate(() => document.fonts.check('800 40px "M PLUS 1p"', 'まーじゃん萬'));
+  const fontOk = await page.evaluate(() => document.fonts.check('800 40px "M PLUS 1"', 'まーじゃん萬'));
   console.log('font loaded:', fontOk);
   await page.click('#tNew');
   await page.waitForSelector('#nameInput');

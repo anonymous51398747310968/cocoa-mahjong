@@ -23,9 +23,9 @@ await build({
 });
 
 // フォント: woff2 だけを同梱する
-//   本文 M PLUS 1p(500/800)、文字のかざり Mochiy Pop One(400)、点数の数字 Fredoka(600)
+//   本文 M PLUS 1(500/800)、文字のかざり Mochiy Pop One(400)、点数の数字 Fredoka(600)
 const FONTS = [
-  { pkg: 'm-plus-1p', name: 'M PLUS 1p', weights: ['500', '800'] },
+  { pkg: 'm-plus-1', name: 'M PLUS 1', weights: ['500', '800'] },
   { pkg: 'mochiy-pop-one', name: 'Mochiy Pop One', weights: ['400'] },
   { pkg: 'fredoka', name: 'Fredoka', weights: ['600'] },
 ].map((f) => {

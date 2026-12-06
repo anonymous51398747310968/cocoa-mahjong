@@ -550,7 +550,7 @@ export class Field {
     c.fillStyle = '#ffd99a';
     c.font = `${canvasFont.decoW} 66px ${canvasFont.deco}`;
     c.fillText(`残り ${this.remaining}`, 256, 318);
-    c.font = '800 46px "M PLUS 1p", sans-serif';
+    c.font = '800 46px "M PLUS 1", sans-serif';
     for (let i = 0; i < 4; i++) {
       c.save();
       c.translate(256, 256);

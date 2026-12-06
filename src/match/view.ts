@@ -364,7 +364,7 @@ export class MatchView {
     const c = this.panelCanvas.getContext('2d')!;
     const W = 1024;
     c.clearRect(0, 0, W, W);
-    const font = '"M PLUS 1p", "Yu Gothic", sans-serif';
+    const font = '"M PLUS 1", "Yu Gothic", sans-serif';
     // 地
     const bg = c.createRadialGradient(W / 2, W / 2, 80, W / 2, W / 2, 720);
     bg.addColorStop(0, '#5d3f2e');

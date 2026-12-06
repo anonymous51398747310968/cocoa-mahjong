@@ -890,9 +890,9 @@ export class Table {
     c.fillStyle = '#fff3dc';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '800 96px "M PLUS 1p", sans-serif';
+    c.font = '800 96px "M PLUS 1", sans-serif';
     c.fillText('東1局', 256, 256);
-    c.font = '800 54px "M PLUS 1p", sans-serif';
+    c.font = '800 54px "M PLUS 1", sans-serif';
     for (let i = 0; i < 4; i++) {
       c.save();
       c.translate(256, 256);

@@ -12,7 +12,7 @@ const NAVY = '#2b3a67';
 const RED = '#d6453d';
 const GREEN = '#2e9e5b';
 const BLUE = '#2f6fb5';
-const FONT = '"M PLUS 1p", "Yu Gothic", "Meiryo", sans-serif';
+const FONT = '"M PLUS 1", "Yu Gothic", "Meiryo", sans-serif';
 
 const KANJI_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 const HONOR = ['東', '南', '西', '北', '白', '發', '中'];
@@ -281,7 +281,7 @@ export function clearTileTextures(): void {
   texCache.clear();
 }
 
-const TILE_FONT = '800 64px "M PLUS 1p"';
+const TILE_FONT = '800 64px "M PLUS 1"';
 const TILE_GLYPHS = KANJI_NUM.join('') + '萬' + HONOR.join('') + HONOR_READ.join('') + '0123456789';
 
 /** 図柄に使う字が、もう読み込めているか */

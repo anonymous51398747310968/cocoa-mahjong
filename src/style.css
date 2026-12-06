@@ -13,8 +13,8 @@
   --lav-line: #b996c3;
   /* 卓のまわりの主人公の名前の色(顔枠のオレンジに合わせる)。ほかの人は deco.ts が --tab-<だれ> を置く */
   --tab-you: #e39a4c;
-  /* 字。本文は M PLUS 1p。見出し・名札・ボタン・宣言は Mochiy Pop One(deco)、点数の数字は Fredoka(num)。fonts.ts と合わせる */
-  --f-main: "M PLUS 1p", "Yu Gothic", "Meiryo", sans-serif;
+  /* 字。本文は M PLUS 1。見出し・名札・ボタン・宣言は Mochiy Pop One(deco)、点数の数字は Fredoka(num)。fonts.ts と合わせる */
+  --f-main: "M PLUS 1", "Yu Gothic", "Meiryo", sans-serif;
   --f-deco: "Mochiy Pop One", var(--f-main);
   --f-deco-w: 400;
   --f-num: "Fredoka", var(--f-main);
@@ -23,7 +23,7 @@
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: #2b1d14;
-  font-family: "M PLUS 1p", "Yu Gothic", "Meiryo", sans-serif; font-weight: 500;
+  font-family: "M PLUS 1", "Yu Gothic", "Meiryo", sans-serif; font-weight: 500;
   -webkit-user-select: none; user-select: none;
 }
 button { font-family: inherit; cursor: pointer; }

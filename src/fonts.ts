@@ -1,5 +1,5 @@
 // 字の決まりごと。
-//   本文 … M PLUS 1p(500 と 800)
+//   本文 … M PLUS 1(500 と 800)
 //   文字のかざり … Mochiy Pop One(400)。見出し・名札・ボタン・宣言の字
 //   点数の数字 … Fredoka(600)
 // どれも build.mjs が本番用(dist/)に同梱する。確認版(dist-web/)は CDN から読む。
@@ -8,7 +8,7 @@
 // 読み終わる前に字を出すと、いったん代わりの字(細い)で出てから入れ替わって見える。
 // そこで、文を出す前に waitGlyphs() でその文の字を読んでおく。
 
-const MAIN = '"M PLUS 1p", "Yu Gothic", "Meiryo", sans-serif';
+const MAIN = '"M PLUS 1", "Yu Gothic", "Meiryo", sans-serif';
 
 /** canvas に描くときに使う字 */
 export const canvasFont = {
@@ -18,7 +18,7 @@ export const canvasFont = {
   numW: 600,
 };
 
-const BODY = ['500 40px "M PLUS 1p"', '800 40px "M PLUS 1p"'];
+const BODY = ['500 40px "M PLUS 1"', '800 40px "M PLUS 1"'];
 const DECO = ['400 40px "Mochiy Pop One"'];
 
 /** 読み終わるまで待つのは長くてもこれだけ。ネットが遅くても止まらないようにする */
