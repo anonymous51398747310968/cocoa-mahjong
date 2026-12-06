@@ -1,5 +1,5 @@
 // ノベルパートの進行役。シナリオの命令を順に実行し、画面に反映する。
-import { playBgm, sfx } from './audio';
+import { muteSfx, playBgm, sfx } from './audio';
 import { CAFE_BACK, CAFE_FRONT, svgUrl } from './art';
 import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
@@ -143,6 +143,10 @@ export class Novel {
   private restoring = false;
   /** 次のメッセージを、演出なしで一度に出す(続きからの最初のメッセージ) */
   private plainNext = false;
+  /** 続きからで、選択肢や牌えらびの札を出しきってから舞台を見せる */
+  private revealOnAsk = false;
+  /** 続きからの舞台づくりで、最後に通ったメッセージ(問題や選択肢から始めるとき、その問いかけを出しておく) */
+  private lastSay: { c: Extract<Cmd, { t: 'say' }>; key: string } | null = null;
   /** 舞台ができて、見せてよくなったとき(続きからは、作り終えてから) */
   onStageReady: (() => void) | null = null;
 
@@ -271,6 +275,7 @@ export class Novel {
     this.chapterId = ch.id;
     this.sceneId = fromScene ?? 'start';
     this.plainNext = false;
+    this.revealOnAsk = false;
     $('world').classList.remove('restoring');
     $('world').classList.add('playing');
     const bg = this.setBg('rabbithouse');
@@ -297,9 +302,19 @@ export class Novel {
     }
     try {
       if (restore) await this.restore(ch, setup, start, upto, bg, id);
-      // 続きからの最初がメッセージなら、それを出しきってから見せる(say の中で)
-      if (upto >= 0 && ch.script[upto].t === 'say') this.plainNext = true;
-      else this.revealStage();
+      if (upto >= 0 && ch.script[upto].t === 'say') {
+        // 続きからの最初がメッセージなら、それを出しきってから見せる(say の中で)
+        this.plainNext = true;
+      } else {
+        // 問題・選択肢・牌えらびから始めるときは、その前の問いかけを出し、選択肢や札も出しきってから見せる
+        if (upto >= 0 && this.lastSay) {
+          this.plainNext = true;
+          await this.showSay(this.lastSay.c, this.lastSay.key, id);
+        }
+        if (upto >= 0) this.revealOnAsk = true;
+        else this.revealStage();
+      }
+      this.lastSay = null;
       await this.runBlock(ch.script, `${ch.id}:`, id, upto >= 0 ? upto : start, true);
       this.check(id);
       this.chapterId = '';
@@ -353,6 +368,8 @@ export class Novel {
     const world = $('world');
     world.classList.add('restoring');
     this.restoring = true;
+    this.lastSay = null;
+    muteSfx(true);
     try {
       await bg;
       await this.runBlock(setup, `${ch.id}:setup.`, id);
@@ -369,7 +386,15 @@ export class Novel {
       throw e;
     } finally {
       this.restoring = false;
+      muteSfx(false);
     }
+  }
+
+  /** 顔枠の絵を読み終え、画面に描かれるまで待つ(続きからで、見せる直前) */
+  private async settle(id: number): Promise<void> {
+    await Promise.all(Array.from($('msgIcon').querySelectorAll('img')).map((im) => im.decode().catch(() => undefined)));
+    await nextFrames();
+    this.check(id);
   }
 
   /** 舞台を見せる。続きからの舞台づくりで止めていた動きを、組み終えた形を一度計算させてから戻す */
@@ -488,6 +513,7 @@ export class Novel {
     switch (c.t) {
       case 'say': {
         if (c.face) await this.setFace(c.who, c.face);
+        this.lastSay = { c, key };
         const { plain } = formatText(c.text, c.who);
         this.log.push({ who: c.who === 'narr' ? '' : CHARS[c.who].name, color: c.who === 'narr' ? '#8a6a55' : CHARS[c.who].dark, text: plain });
         return;
@@ -498,8 +524,11 @@ export class Novel {
         this.slots.delete(c.who);
         return;
       }
-      case 'clearChars':
       case 'mode3d':
+        // 切り替えるとメッセージ欄は空になる
+        this.lastSay = null;
+        return this.execState(c, key, id);
+      case 'clearChars':
       case 'seats':
       case 'assist':
       case 'bgm':
@@ -702,6 +731,35 @@ export class Novel {
 
   private async say(c: Extract<Cmd, { t: 'say' }>, key: string, id: number): Promise<void> {
     const read = !!save.read[key];
+    const plainShow = this.plainNext;
+    const { plain } = await this.showSay(c, key, id);
+    const who = c.who;
+    this.log.push({ who: who === 'narr' ? '' : CHARS[who].name, color: who === 'narr' ? '#8a6a55' : CHARS[who].dark, text: plain });
+    if (this.log.length > 300) this.log.shift();
+    $('msgNext').classList.add('on');
+    if (plainShow) {
+      // 続きから: 顔枠の絵を読み終え、メッセージが描かれてから見せる
+      await this.settle(id);
+      this.revealStage();
+    }
+    await new Promise<void>((resolve) => {
+      this.advance = () => {
+        clearTimeout(this.autoTimer);
+        this.advance = null;
+        resolve();
+      };
+      this.kick();
+    });
+    this.check(id);
+    $('msgNext').classList.remove('on');
+    if (!read) save.read[key] = 1;
+  }
+
+  /**
+   * メッセージを出す(文字送りが終わるまで)。送りの待ちとログは say が受け持つ
+   */
+  private async showSay(c: Extract<Cmd, { t: 'say' }>, key: string, id: number): Promise<{ plain: string }> {
+    const read = !!save.read[key];
     if (this.skip && !read) this.setSkip(false);
     const who = c.who;
     // 続きからの最初のメッセージは、演出(音、揺れ、跳ねる、漫符、文字送り)なしで一度に出す
@@ -797,28 +855,7 @@ export class Novel {
       units.forEach(reveal);
     }
     this.check(id);
-
-    this.log.push({ who: who === 'narr' ? '' : CHARS[who].name, color: who === 'narr' ? '#8a6a55' : CHARS[who].dark, text: plain });
-    if (this.log.length > 300) this.log.shift();
-    $('msgNext').classList.add('on');
-    if (plainShow) {
-      // 続きから: 顔枠の絵を読み終え、メッセージが描かれてから見せる
-      await Promise.all(Array.from($('msgIcon').querySelectorAll('img')).map((im) => im.decode().catch(() => undefined)));
-      await nextFrames();
-      this.check(id);
-      this.revealStage();
-    }
-    await new Promise<void>((resolve) => {
-      this.advance = () => {
-        clearTimeout(this.autoTimer);
-        this.advance = null;
-        resolve();
-      };
-      this.kick();
-    });
-    this.check(id);
-    $('msgNext').classList.remove('on');
-    if (!read) save.read[key] = 1;
+    return { plain };
   }
 
   private async choose(options: { label: string; glow?: boolean }[], id: number): Promise<number> {
@@ -840,6 +877,12 @@ export class Novel {
         });
         host.appendChild(b);
       });
+      // 続きから: 選択肢は出きった形で見せる
+      if (this.revealOnAsk) {
+        this.revealOnAsk = false;
+        host.querySelectorAll('.choice').forEach((b) => b.classList.add('instant'));
+        void this.settle(id).then(() => this.revealStage(), () => undefined);
+      }
       const watch = window.setInterval(() => {
         if (id !== this.runId) { clearInterval(watch); host.innerHTML = ''; reject(new Abort()); }
         else if (!host.firstChild) clearInterval(watch);
@@ -878,6 +921,12 @@ export class Novel {
     let wrong = 0;
     for (;;) {
       banner.classList.add('on');
+      // 続きから: 札は出きった形で見せる
+      if (this.revealOnAsk) {
+        this.revealOnAsk = false;
+        await this.settle(id);
+        this.revealStage();
+      }
       const hit = await new Promise<TileObj>((resolve, reject) => {
         this.table.pickable = true;
         this.table.onPick = (t) => {

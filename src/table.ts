@@ -882,8 +882,9 @@ export class Table {
       }
     }
     sfx('tiles');
-    setTimeout(() => sfx('tiles'), 500);
-    setTimeout(() => sfx('tiles'), 1000);
+    // 遅れて鳴らす音も動きとして持つ(finishAll で一緒に済ませられるように)
+    void this.tween(0, () => undefined, easeInOut, 0.5).then(() => sfx('tiles'));
+    void this.tween(0, () => undefined, easeInOut, 1.0).then(() => sfx('tiles'));
     await Promise.all(waits);
     await this.moveCam(V(0, 27, 35.5), V(0, 0, 0.6), 2.0);
   }

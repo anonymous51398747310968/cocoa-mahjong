@@ -62,7 +62,14 @@ export type Sfx =
   | 'select' | 'gatan' | 'koton' | 'open' | 'step' | 'pop' | 'tile' | 'tiles'
   | 'ok' | 'ng' | 'fanfare' | 'whoosh' | 'sparkle' | 'page';
 
+/** 効果音を止める(続きからの舞台づくりのあいだ) */
+let sfxMuted = false;
+export function muteSfx(on: boolean): void {
+  sfxMuted = on;
+}
+
 export function sfx(name: Sfx): void {
+  if (sfxMuted) return;
   switch (name) {
     case 'select':
       tone(880, 0.09, { type: 'triangle', vol: 0.22 });
