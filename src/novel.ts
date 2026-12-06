@@ -41,6 +41,10 @@ function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: S
 }
 
 const SPEED = [58, 32, 15, 0];
+/** 2コマ待つ(描かれたあとまで) */
+const nextFrames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+/** 操作を待つ命令(続きからは、ここから始める) */
+const WAITS = new Set<string>(['say', 'choice', 'quiz', 'pick']);
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -133,6 +137,14 @@ export class Novel {
   chapterId = '';
   /** 他の画面(設定など)が開いている間は送りを止める */
   blocked: () => boolean = () => false;
+  /** いまの場面(自動セーブに書く) */
+  private sceneId = 'start';
+  /** 続きからの舞台づくり中。演出(動き、音、待ち)を飛ばし、状態だけを作る */
+  private restoring = false;
+  /** 次のメッセージを、演出なしで一度に出す(続きからの最初のメッセージ) */
+  private plainNext = false;
+  /** 舞台ができて、見せてよくなったとき(続きからは、作り終えてから) */
+  onStageReady: (() => void) | null = null;
 
   constructor(private table: Table) {
     const world = $('world');
@@ -248,13 +260,20 @@ export class Novel {
     if (id !== this.runId) throw new Abort();
   }
 
-  /** 章を再生する。最後まで進んだら true、途中でやめたら false */
-  async play(ch: Chapter, fromScene?: string): Promise<boolean> {
+  /**
+   * 章を再生する。最後まで進んだら true、途中でやめたら false。
+   * fromScene から始めるときは、舞台を演出なしで作ってから見せる。at があれば、その場面の中の
+   * その命令(操作を待っているメッセージや問題)まで、状態だけを作って進める
+   */
+  async play(ch: Chapter, fromScene?: string, at?: number): Promise<boolean> {
     this.abort();
     const id = ++this.runId;
     this.chapterId = ch.id;
+    this.sceneId = fromScene ?? 'start';
+    this.plainNext = false;
+    $('world').classList.remove('restoring');
     $('world').classList.add('playing');
-    void this.setBg('rabbithouse');
+    const bg = this.setBg('rabbithouse');
     // 章で使う字を先に読ませておく(文を出すたびの待ちを減らす)
     const g = chapterGlyphs(ch.script);
     warmGlyphs(g.body, g.deco);
@@ -262,22 +281,26 @@ export class Novel {
     for (const who of g.speakers) for (const f of ['normal', 'smile', 'surprise', 'trouble', 'proud'] as Face[]) void charIcon(who, f);
     let start = 0;
     let setup: Cmd[] = [];
+    let upto = -1;
+    let restore = false;
     if (fromScene) {
       const i = ch.script.findIndex((c) => c.t === 'scene' && c.id === fromScene);
       const sc = ch.script[i];
       if (i >= 0 && sc.t === 'scene') {
+        restore = true;
         start = i;
         setup = sc.setup ?? [];
+        // 書き直しで番号がずれていたら(待つ命令でない、次の場面を越えている)、場面の頭から
+        const next = ch.script.findIndex((c, k) => k > i && c.t === 'scene');
+        if (at !== undefined && at > i && (next < 0 || at < next) && WAITS.has(ch.script[at]?.t)) upto = at;
       }
     }
     try {
-      if (setup.length) {
-        const was = this.skip;
-        this.skip = true; // 再開時の舞台づくりは一瞬で済ませる
-        await this.runBlock(setup, `${ch.id}:setup.`, id);
-        this.skip = was;
-      }
-      await this.runBlock(ch.script, `${ch.id}:`, id, start);
+      if (restore) await this.restore(ch, setup, start, upto, bg, id);
+      // 続きからの最初がメッセージなら、それを出しきってから見せる(say の中で)
+      if (upto >= 0 && ch.script[upto].t === 'say') this.plainNext = true;
+      else this.revealStage();
+      await this.runBlock(ch.script, `${ch.id}:`, id, upto >= 0 ? upto : start, true);
       this.check(id);
       this.chapterId = '';
       this.resetStage();
@@ -293,6 +316,12 @@ export class Novel {
     const url = await bgImage(name);
     const front = url ? await bgImage(`${name}_front`) : null;
     const table = await bgImage('table');
+    // 読み終えてから貼る(続きからは、これを待ってから見せる)
+    await Promise.all([url, front, table].filter((u): u is string => !!u).map((u) => {
+      const im = new Image();
+      im.src = u;
+      return im.decode().catch(() => undefined);
+    }));
     $('bg').style.backgroundImage = `url("${url ?? svgUrl(CAFE_BACK)}")`;
     // 手前の層は、付属の絵を使うときか、専用の画像があるときだけ重ねる
     $('front').style.backgroundImage = url ? (front ? `url("${front}")` : 'none') : `url("${svgUrl(CAFE_FRONT)}")`;
@@ -300,14 +329,61 @@ export class Novel {
     $('bg3d').classList.toggle('has-image', !!table);
   }
 
-  private async runBlock(cmds: Cmd[], path: string, id: number, start = 0): Promise<void> {
-    for (let i = start; i < cmds.length; i++) {
+  /**
+   * 命令を順に実行する。top は章の一番外側の並び(操作を待つたびに、続きからの場所を書く)。
+   * end を渡すと、その手前で止める
+   */
+  private async runBlock(cmds: Cmd[], path: string, id: number, start = 0, top = false, end = cmds.length): Promise<void> {
+    for (let i = start; i < end; i++) {
       this.check(id);
-      await this.exec(cmds[i], `${path}${i}`, id);
+      const c = cmds[i];
+      if (top && !this.restoring && WAITS.has(c.t)) {
+        save.progress = { chapter: this.chapterId, scene: this.sceneId, at: i };
+        persist();
+      }
+      await this.exec(c, `${path}${i}`, id);
     }
   }
 
+  /**
+   * 続きからの舞台づくり。タイトルの裏で、背景・立ち絵・卓・小物を演出なしで作り、絵を読み終えるまで待つ。
+   * 場面の準備(setup)のあと、場面の頭から upto の手前まで、状態を変える命令だけを実行する
+   */
+  private async restore(ch: Chapter, setup: Cmd[], start: number, upto: number, bg: Promise<void>, id: number): Promise<void> {
+    const world = $('world');
+    world.classList.add('restoring');
+    this.restoring = true;
+    try {
+      await bg;
+      await this.runBlock(setup, `${ch.id}:setup.`, id);
+      if (upto >= 0) await this.runBlock(ch.script, `${ch.id}:`, id, start + 1, false, upto);
+      this.check(id);
+      // 絵を読み終えるまで待つ(見せてから絵が出ると、ちらつく)
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('#chars img, #seats img'));
+      await Promise.all(imgs.map((im) => im.decode().catch(() => undefined)));
+      // 3D の卓が1コマ描かれるまで
+      await nextFrames();
+      this.check(id);
+    } catch (e) {
+      world.classList.remove('restoring');
+      throw e;
+    } finally {
+      this.restoring = false;
+    }
+  }
+
+  /** 舞台を見せる。続きからの舞台づくりで止めていた動きを、組み終えた形を一度計算させてから戻す */
+  private revealStage(): void {
+    const world = $('world');
+    if (world.classList.contains('restoring')) {
+      void world.offsetWidth;
+      world.classList.remove('restoring');
+    }
+    this.onStageReady?.();
+  }
+
   private async exec(c: Cmd, key: string, id: number): Promise<void> {
+    if (this.restoring) return this.restoreExec(c, key, id);
     switch (c.t) {
       case 'say': return this.say(c, key, id);
       case 'choice': {
@@ -384,6 +460,7 @@ export class Novel {
         return;
       }
       case 'scene':
+        this.sceneId = c.id;
         save.progress = { chapter: this.chapterId, scene: c.id };
         persist();
         return;
@@ -399,6 +476,74 @@ export class Novel {
         await this.pause(this.skip ? 60 : 400, id);
         return;
       }
+      case 'bgm': playBgm(c.name); return;
+    }
+  }
+
+  /**
+   * 続きからの舞台づくりでの命令。状態(背景、立ち絵と表情、卓、小物、暗転、顔枠、BGM)だけを作る。
+   * セリフはログに入れるだけ。選択肢・問題・牌えらび・音・待ち・章の札は飛ばす
+   */
+  private async restoreExec(c: Cmd, key: string, id: number): Promise<void> {
+    switch (c.t) {
+      case 'say': {
+        if (c.face) await this.setFace(c.who, c.face);
+        const { plain } = formatText(c.text, c.who);
+        this.log.push({ who: c.who === 'narr' ? '' : CHARS[c.who].name, color: c.who === 'narr' ? '#8a6a55' : CHARS[c.who].dark, text: plain });
+        return;
+      }
+      case 'show': return this.showChar(c.who, c.pos, c.face ?? 'normal', c.from);
+      case 'hide': {
+        this.slots.get(c.who)?.el.remove();
+        this.slots.delete(c.who);
+        return;
+      }
+      case 'clearChars':
+      case 'mode3d':
+      case 'seats':
+      case 'assist':
+      case 'bgm':
+        return this.execState(c, key, id);
+      case 'prop': {
+        const p = $('prop');
+        if (!c.kind) { p.classList.remove('on'); return; }
+        const holder = c.held ? this.slots.get(c.held) : undefined;
+        p.innerHTML = PROP_HTML[c.kind] ?? '';
+        p.classList.toggle('at-held', !!holder);
+        p.classList.toggle('at-front', !holder);
+        p.style.left = holder ? POS_X[holder.pos] : '50%';
+        p.classList.add('on');
+        return;
+      }
+      case 'fade': $('fade').classList.toggle('on', c.dir === 'out'); return;
+      case 'three': {
+        const p = this.table.act(c.act, c.args);
+        let done = false;
+        void p.then(() => { done = true; });
+        while (!done) {
+          this.table.finishAll();
+          await sleep(10);
+          this.check(id);
+        }
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /** 状態だけを変える命令(続きからの舞台づくりでも、ふつうと同じに実行する) */
+  private async execState(c: Cmd, _key: string, _id: number): Promise<void> {
+    switch (c.t) {
+      case 'clearChars':
+        this.slots.forEach((s) => s.el.remove());
+        this.slots.clear();
+        return;
+      case 'mode3d': this.setMode3d(c.on); return;
+      case 'seats': await this.setSeats(c.on); return;
+      case 'assist':
+        this.table.setAssist(c.mode === 'hide' ? false : save.settings.tileAssist);
+        return;
       case 'bgm': playBgm(c.name); return;
     }
   }
@@ -559,11 +704,14 @@ export class Novel {
     const read = !!save.read[key];
     if (this.skip && !read) this.setSkip(false);
     const who = c.who;
+    // 続きからの最初のメッセージは、演出(音、揺れ、跳ねる、漫符、文字送り)なしで一度に出す
+    const plainShow = this.plainNext;
+    this.plainNext = false;
     // 前のメッセージの漫符が残らないよう、ここで消す
     $('msgEmote').innerHTML = '';
     this.slots.forEach((s) => { (s.el.querySelector('.emote') as HTMLElement).innerHTML = ''; });
-    if (c.sfx) sfx(c.sfx);
-    if (c.shake) this.shake();
+    if (c.sfx && !plainShow) sfx(c.sfx);
+    if (c.shake && !plainShow) this.shake();
     if (c.face) await this.setFace(who, c.face);
     this.check(id);
     // 字を読み終えてから出す(読み終わる前に出すと、細い代わりの字から太い字に入れ替わって見える)
@@ -580,7 +728,7 @@ export class Novel {
       $('msgIcon').innerHTML = '';
     } else {
       // 話す人が替わったら(地の文のあとも)、名札に光を走らせる
-      const fresh = name.textContent !== CHARS[who].name || name.style.display === 'none';
+      const fresh = !plainShow && (name.textContent !== CHARS[who].name || name.style.display === 'none');
       name.style.display = '';
       if (fresh) {
         name.classList.remove('shine');
@@ -606,7 +754,7 @@ export class Novel {
       s.el.classList.toggle('speaking', w === who);
       s.el.classList.toggle('dim', who !== 'narr' && w !== who);
     });
-    if (c.jump) {
+    if (c.jump && !plainShow) {
       const s = this.slots.get(who);
       if (s) {
         s.el.classList.remove('jump');
@@ -614,7 +762,7 @@ export class Novel {
         s.el.classList.add('jump');
       }
     }
-    if (c.emote) this.emote(who, c.emote);
+    if (c.emote && !plainShow) this.emote(who, c.emote);
 
     const box = $('msgText');
     box.innerHTML = html;
@@ -627,7 +775,7 @@ export class Novel {
       u.classList.add('v');
       if (u.classList.contains('rb-last')) u.parentElement?.querySelector('rt')?.classList.add('v');
     };
-    const speed = this.skip ? 0 : SPEED[save.settings.textSpeed] ?? 32;
+    const speed = this.skip || plainShow ? 0 : SPEED[save.settings.textSpeed] ?? 32;
     if (speed > 0) {
       await new Promise<void>((resolve) => {
         let i = 0;
@@ -653,6 +801,13 @@ export class Novel {
     this.log.push({ who: who === 'narr' ? '' : CHARS[who].name, color: who === 'narr' ? '#8a6a55' : CHARS[who].dark, text: plain });
     if (this.log.length > 300) this.log.shift();
     $('msgNext').classList.add('on');
+    if (plainShow) {
+      // 続きから: 顔枠の絵を読み終え、メッセージが描かれてから見せる
+      await Promise.all(Array.from($('msgIcon').querySelectorAll('img')).map((im) => im.decode().catch(() => undefined)));
+      await nextFrames();
+      this.check(id);
+      this.revealStage();
+    }
     await new Promise<void>((resolve) => {
       this.advance = () => {
         clearTimeout(this.autoTimer);

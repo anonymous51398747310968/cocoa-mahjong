@@ -337,7 +337,7 @@ function showTitleNow(t: HTMLElement, html: string): void {
   t.querySelector('#tCont')!.addEventListener('click', () => {
     if (!save.progress) return;
     sfx('select');
-    void startChapter(save.progress.chapter, save.progress.scene);
+    void startChapter(save.progress.chapter, save.progress.scene, save.progress.at);
   });
   t.querySelector('#tChap')!.addEventListener('click', () => { sfx('select'); openChapters(); });
   t.querySelector('#tFree')!.addEventListener('click', () => { sfx('select'); void openFreeSetup(); });
@@ -446,17 +446,24 @@ function endMatch(): void {
 match.onMenu = openMenu;
 match.onExit = () => { endMatch(); showTitle(); };
 
-async function startChapter(id: string, sceneId?: string): Promise<void> {
+async function startChapter(id: string, sceneId?: string, at?: number): Promise<void> {
   let idx = CHAPTERS.findIndex((c) => c.id === id);
   if (idx < 0) idx = 0;
-  $('title').classList.remove('on');
+  // タイトルは、舞台ができてから下げる(続きからは、背景や立ち絵を組み終えてから見せる)
+  const run = ++startRun;
+  novel.onStageReady = () => {
+    novel.onStageReady = null;
+    if (run === startRun) $('title').classList.remove('on');
+  };
   let from = sceneId;
+  let fromAt = at;
   for (;;) {
     const ch = CHAPTERS[idx];
-    const finished = await novel.play(ch, from);
+    const finished = await novel.play(ch, from, fromAt);
     if (!finished) return;
     if (!save.cleared.includes(ch.id)) save.cleared.push(ch.id);
     from = undefined;
+    fromAt = undefined;
     idx++;
     if (idx >= CHAPTERS.length) break;
     save.progress = { chapter: CHAPTERS[idx].id, scene: 'start' };
@@ -471,6 +478,9 @@ async function startChapter(id: string, sceneId?: string): Promise<void> {
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>`, true);
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
+
+/** 章を始めた回数(続きからを2回押したときに、前の分がタイトルを下げないように) */
+let startRun = 0;
 
 // ボタンを押したあとも Enter や Space でメッセージを送れるよう、フォーカスを外す
 document.addEventListener('click', (e) => {

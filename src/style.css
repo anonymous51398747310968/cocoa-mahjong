@@ -238,6 +238,8 @@ ruby rt.v { opacity: 1; }
 .card-main { margin-top: 10px; font-size: 104px; font-weight: 800; color: var(--brown); letter-spacing: .06em; text-shadow: 5px 5px 0 #fff, -5px 5px 0 #fff, 5px -5px 0 #fff, -5px -5px 0 #fff, 0 12px 0 var(--caramel); }
 
 .fade { position: absolute; inset: 0; background: #2b1d14; opacity: 0; transition: opacity .5s; pointer-events: none; }
+/* 続きからの舞台づくり中は、動きなしで組み終えた形にする(タイトルの裏で作る) */
+#world.restoring *, #world.restoring *::before, #world.restoring *::after { transition: none !important; }
 .fade.on { opacity: 1; }
 .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .spark { position: absolute; font-weight: 800; line-height: 1; animation: spark .85s cubic-bezier(.2,.7,.3,1) both; text-shadow: 0 0 10px rgba(255,255,255,.9); }

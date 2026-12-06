@@ -19,6 +19,13 @@ export const CHARS: Record<Exclude<Who, 'narr'>, CharDef> = {
   tippy: { name: 'ティッピー', color: '#e6dccb', dark: '#9a8a70' },
 };
 
+/** ココアが、ほかのキャラを呼ぶときの名前(チノちゃん、リゼちゃんなど)。自分のことは「私」 */
+export function cocoaCalls(who: Exclude<Who, 'narr'>): string {
+  if (who === 'cocoa') return '私';
+  if (who === 'tippy') return 'ティッピー';
+  return CHARS[who].name + 'ちゃん';
+}
+
 /** そのキャラが主人公を呼ぶときの名前 */
 export function callName(who: Who): string {
   const nm = save.name || 'あなた';

@@ -45,7 +45,8 @@ export interface FreeSetup {
 export interface SaveData {
   name: string;
   settings: Settings;
-  progress: { chapter: string; scene: string } | null;
+  /** 続きから始める場所。at は章の命令の番号(その場面の、操作を待っているメッセージや問題)。無ければ場面の頭から */
+  progress: { chapter: string; scene: string; at?: number } | null;
   cleared: string[];
   read: Record<string, 1>;
   terms: string[];

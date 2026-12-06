@@ -9,7 +9,7 @@
 // 自分を 0 にして左回りに 1,2,3 と振るので、画面の席 v と id はいつも同じ。進行役の席 l(0 が東=親)は局ごとに回る。
 import { Game, Util, type HuleMsg, type Msg, type Paipu, type Reply } from '@kobalab/majiang-core';
 import { sfx } from '../audio';
-import { CHARS, iconHtml } from '../chars';
+import { CHARS, callName, cocoaCalls, iconHtml } from '../chars';
 import { persist, save, type AssistLevel } from '../state';
 import type { Face } from '../script';
 import type { Table } from '../table';
@@ -244,7 +244,12 @@ export class MatchGame {
       faces: () => this.table.assistOn,
       ctx: () => (this.active && this.human && this.seats.length ? this.human.assistCtx() : null),
       dapaiOf: (s) => this.dapaiOf(s),
-      namesByL: () => [0, 1, 2, 3].map((l) => this.names[this.vs(l)]),
+      // 「ココアに聞く」で話すのはココアなので、ココアの呼び方にする(チノちゃん、自分のことは「私」)
+      namesByL: () => [0, 1, 2, 3].map((l) => {
+        const v = this.vs(l);
+        const who = this.whoById[v];
+        return who ? cocoaCalls(who) : callName('cocoa');
+      }),
       cocoaSeat: () => {
         const v = this.whoById.indexOf('cocoa');
         return v > 0 ? v : null;
