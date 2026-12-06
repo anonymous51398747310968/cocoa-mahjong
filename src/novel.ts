@@ -75,6 +75,11 @@ const EMOTE_HTML: Record<Emote, string> = {
 const POS_X: Record<Pos, string> = { left: '24%', center: '50%', right: '76%' };
 
 const PROP_HTML: Record<string, string> = {
+  cookie: `<svg viewBox="0 0 360 220" width="420"><ellipse cx="180" cy="196" rx="160" ry="18" fill="rgba(90,60,40,.2)"/>
+    <ellipse cx="180" cy="160" rx="160" ry="38" fill="#fffaf0" stroke="#7a5136" stroke-width="8"/>
+    <ellipse cx="180" cy="156" rx="118" ry="22" fill="none" stroke="#e8d9c4" stroke-width="5"/>
+    <g stroke="#7a5136" stroke-width="7"><circle cx="120" cy="128" r="42" fill="#e0a86a"/><circle cx="236" cy="128" r="42" fill="#d79a5c"/><circle cx="178" cy="98" r="42" fill="#e8b777"/></g>
+    <g fill="#6b4434"><circle cx="106" cy="120" r="6"/><circle cx="132" cy="138" r="5"/><circle cx="226" cy="118" r="6"/><circle cx="248" cy="138" r="5"/><circle cx="166" cy="90" r="6"/><circle cx="190" cy="106" r="5"/></g></svg>`,
   box: `<svg viewBox="0 0 420 300" width="520"><ellipse cx="210" cy="270" rx="190" ry="20" fill="rgba(90,60,40,.2)"/>
     <rect x="40" y="110" width="340" height="150" rx="22" fill="#b98258" stroke="#7a5136" stroke-width="8"/>
     <rect x="28" y="70" width="364" height="64" rx="22" fill="#cf9a6c" stroke="#7a5136" stroke-width="8"/>
@@ -462,7 +467,7 @@ export class Novel {
         await this.pause(this.skip ? 30 : c.ms, id);
         return;
       case 'mode3d': this.setMode3d(c.on); return;
-      case 'seats': await this.setSeats(c.on); return;
+      case 'seats': await this.setSeats(c.on, c.winds, c.turn); return;
       case 'assist':
         this.table.setAssist(c.mode === 'hide' ? false : save.settings.tileAssist);
         return;
@@ -573,7 +578,7 @@ export class Novel {
         this.slots.clear();
         return;
       case 'mode3d': this.setMode3d(c.on); return;
-      case 'seats': await this.setSeats(c.on); return;
+      case 'seats': await this.setSeats(c.on, c.winds, c.turn); return;
       case 'assist':
         this.table.setAssist(c.mode === 'hide' ? false : save.settings.tileAssist);
         return;
@@ -657,10 +662,23 @@ export class Novel {
     }, 380);
   }
 
-  private async setSeats(on: boolean): Promise<void> {
+  /** 顔枠に出している席の風と、番の人(続きからでも同じに出せるよう、覚えておく) */
+  private seatWinds: number[] | null = null;
+  private seatTurn: number | null = null;
+
+  private async setSeats(on: boolean, winds?: number[] | null, turn?: number | null): Promise<void> {
     const el = $('seats');
     if (!on) {
       el.classList.remove('on');
+      this.seatWinds = null;
+      this.seatTurn = null;
+      return;
+    }
+    if (winds !== undefined) this.seatWinds = winds;
+    if (turn !== undefined) this.seatTurn = turn;
+    // もう出ていれば、印だけを書き替える
+    if (el.classList.contains('on') && el.querySelector('.seat')) {
+      this.applySeatMarks();
       return;
     }
     const seat = async (cls: string, who: Who | null, name: string): Promise<string> => {
@@ -674,7 +692,30 @@ export class Novel {
       (await seat('left', 'chino', CHARS.chino.name)) +
       (await seat('right', 'rize', CHARS.rize.name)) +
       (await seat('self', null, save.name || 'あなた'));
+    this.applySeatMarks();
     el.classList.add('on');
+  }
+
+  /** 顔枠の風の印(東は親の色)と、番の人の光 */
+  private applySeatMarks(): void {
+    const WIND = ['東', '南', '西', '北'];
+    const cls = ['self', 'right', 'top', 'left'];
+    cls.forEach((c, i) => {
+      const s = document.querySelector<HTMLElement>(`#seats .seat.${c}`);
+      if (!s) return;
+      let w = s.querySelector<HTMLElement>('.seat-wind');
+      const wind = this.seatWinds?.[i];
+      if (wind === undefined) w?.remove();
+      else {
+        if (!w) {
+          w = document.createElement('div');
+          s.appendChild(w);
+        }
+        w.className = `seat-wind${wind === 0 ? ' oya' : ''}`;
+        w.textContent = WIND[wind];
+      }
+      s.classList.toggle('turn', this.seatTurn === i);
+    });
   }
 
   /** 卓のまわりの顔枠を、話している人は face に、ほかの人は今の顔にそろえる */

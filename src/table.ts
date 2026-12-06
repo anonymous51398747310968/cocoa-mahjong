@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sfx } from './audio';
+import { Field } from './field';
 import { canvasFont, waitGlyphs } from './fonts';
 import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileTexture, type TileObj } from './tiles';
 
@@ -95,6 +96,28 @@ export class Table {
   overlay: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   /** 毎コマ、描く直前に呼ぶ(対局画面の動き) */
   onFrame: ((now: number) => void) | null = null;
+  /** 第3章からの「場」(山、4人の手牌、捨て牌、ドラ表示) */
+  private field = new Field({
+    group: this.extra,
+    tween: (d, f, e, dl) => this.tween(d, f, e, dl),
+    assist: () => this.assist,
+    setPickable: (list) => {
+      this.tiles = list;
+      if (this.hovered && !list.includes(this.hovered)) this.hovered = null;
+    },
+    busy: this.busy,
+    moveCam: (pos, look, dur, shift) => {
+      const s0 = this.shift;
+      const p0 = this.camera.position.clone();
+      const l0 = this.look.clone();
+      return this.tween(dur, (e) => {
+        this.camera.position.lerpVectors(p0, pos, e);
+        this.look.lerpVectors(l0, look, e);
+        this.shift = s0 + (shift - s0) * e;
+        this.applyShift();
+      });
+    },
+  });
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -439,6 +462,7 @@ export class Table {
     this.tiles = [];
     this.hovered = null;
     this.extra.clear();
+    this.field.reset();
     this.clearLabels();
   }
 
@@ -484,6 +508,18 @@ export class Table {
       case 'hl': return this.glow(this.select(args));
       case 'clear': return this.actClear();
       case 'tableau': return this.actTableau();
+      // 場(第3章から)
+      case 'field': return this.actField(args.round ?? '東1局');
+      case 'deal': return this.field.deal(args.hand as string[], (args.dealer as number) ?? 0);
+      case 'draw': return this.field.draw(args.seat as number, args.code as string | undefined);
+      case 'discard': return this.field.discard(args.seat as number, args.code as string);
+      case 'ron': return this.field.ron(args.from as number);
+      case 'dora': return this.field.flipDora(args.code as string);
+      case 'round':
+        await waitGlyphs('', String(args.text));
+        this.field.setRound(String(args.text));
+        return;
+      case 'view': return this.field.view(args.name ?? 'table');
       default:
         console.warn('unknown 3d act', name);
     }
@@ -789,6 +825,21 @@ export class Table {
       }, easeInOut, i * 0.008);
     }));
     this.clearTiles();
+  }
+
+  /** 場を作る: 山を積み、真ん中の表示を置き、上から見下ろしたところから自分の席の視点へ */
+  private async actField(round: string): Promise<void> {
+    this.finishAll();
+    this.clearTiles();
+    this.boxGroup.visible = false;
+    this.matGroup.visible = true;
+    this.shift = 0.2;
+    this.applyShift();
+    this.camera.position.set(0, 44, 0.5);
+    this.look.set(0, 0, 0);
+    await waitGlyphs('', round + '残り0123456789');
+    const built = this.field.build(round);
+    await Promise.all([built, this.field.view('table', 2.0)]);
   }
 
   /** 卓のお披露目。山と手牌を並べ、自分の席からの視点に落ち着く */
