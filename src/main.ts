@@ -11,6 +11,7 @@ import type { CpuStyle } from './match/cpu';
 import { MatchGame, type MatchSetup } from './match/game';
 import { Table } from './table';
 import { openCropTool } from './croptool';
+import { openWinTool } from './wintool';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { ASSIST_GLYPHS } from './match/assist-ui';
 import { LINE_GLYPHS } from './match/lines';
@@ -320,12 +321,12 @@ function showTitle(): void {
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
     <div class="foot">確認版　オープニングと第1章〜第4章、フリー対局(東風戦・半荘戦)を遊べます</div>
-    ${document.documentElement.dataset.build === 'web' ? '<button class="tool-btn" id="tCrop">顔枠の調整</button>' : ''}`;
+    ${document.documentElement.dataset.build === 'web' ? '<div class="tool-btns"><button class="tool-btn" id="tWin">ウィンドウの調整</button><button class="tool-btn" id="tCrop">顔枠の調整</button></div>' : ''}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
   probe.innerHTML = html;
   const deco = (probe.querySelector('.logo')?.textContent ?? '') + (probe.querySelector('.menu')?.textContent ?? '');
-  void waitGlyphs((probe.querySelector('.foot')?.textContent ?? '') + (probe.querySelector('.tool-btn')?.textContent ?? ''), deco).then(() => showTitleNow(t, html));
+  void waitGlyphs((probe.querySelector('.foot')?.textContent ?? '') + (probe.querySelector('.tool-btns')?.textContent ?? ''), deco).then(() => showTitleNow(t, html));
 }
 
 function showTitleNow(t: HTMLElement, html: string): void {
@@ -355,12 +356,19 @@ function showTitleNow(t: HTMLElement, html: string): void {
   t.querySelector('#tGloss')!.addEventListener('click', () => { sfx('select'); openGlossary(); });
   t.querySelector('#tSet')!.addEventListener('click', () => { sfx('select'); openSettings(); });
   t.querySelector('#tCrop')?.addEventListener('click', () => { sfx('select'); openCrop(); });
+  t.querySelector('#tWin')?.addEventListener('click', () => { sfx('select'); openWin(); });
 }
 
 /** 顔枠の調整(作者用。確認版のタイトルから開く) */
 function openCrop(): void {
   const p = openPanel('<h2>顔枠の調整</h2><div class="body center">絵を読み込んでいます…</div>');
   void openCropTool(p, closePanel);
+}
+
+/** ウィンドウの調整(作者用。確認版のタイトルから開く)。本物のメッセージ枠を見ながら変える */
+function openWin(): void {
+  const p = openPanel('');
+  void openWinTool(p, closePanel);
 }
 
 // ---- フリー対局 ----
@@ -550,4 +558,4 @@ void preloadTileFont().then(() => {
 });
 
 // 動作確認用
-(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch, openCrop, chapters: CHAPTERS };
+(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch, openCrop, openWin, chapters: CHAPTERS };

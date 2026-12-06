@@ -78,6 +78,8 @@ src/state.ts       セーブデータと設定(localStorage)
 src/fonts.ts       字の決まりごと。文を出す前に、その字を読み終えるのを待つ(waitGlyphs)
 src/icon-crops.ts  顔枠の切り抜き位置。作者が「顔枠の調整」で決めた値を書き込む
 src/croptool.ts    顔枠の調整(作者用。確認版のタイトルから開く)
+src/window-design.ts メッセージ枠の大きさ・位置・話す人ごとの色。作者が「ウィンドウの調整」で決めた値を書き込む
+src/wintool.ts     ウィンドウの調整(作者用。確認版のタイトルから開く。本物の枠に見本を出して変える)
 src/testmode.ts    動作確認の速い進行(window.__fastTest)。自動操作だけが使う
 src/style.css      見た目すべて。舞台は 1920×1080 で作り、ウィンドウに合わせて拡縮する
 static/            そのまま dist/ にコピーされるもの(index.html、README、assets/、props/)。props/ は生成した小物の絵(作者のものではない)
