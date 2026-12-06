@@ -490,13 +490,14 @@ export class MatchGame {
 
   /**
    * 打っているあいだの一言。割合 p で言う。ほかの吹き出しが出ているとき、局の終わり、話したばかりのときは言わない。
-   * thought は考えている吹き出しにする(stopThink で消す)。言ったら true
+   * thought は考えている吹き出しにする(stopThink で消す)。pair は直前の一言の続き(迷ったあとのほっとした一言)で、
+   * 間をあけずに言う(ほかの吹き出しを上書きしないのは同じ)。言ったら true
    */
-  private chat(v: number, scene: Scene, p: number, o: { delay?: number; thought?: boolean } = {}): boolean {
+  private chat(v: number, scene: Scene, p: number, o: { delay?: number; thought?: boolean; pair?: boolean } = {}): boolean {
     const who = this.whoById[v];
     if (!who || this.quiet || this.hud.busy(v) || chatRand() >= p) return false;
     const now = performance.now();
-    if (now < this.chatAt[v] + CHAT.seatGap * this.pace || now < this.chatAny + CHAT.anyGap * this.pace) return false;
+    if (!o.pair && (now < this.chatAt[v] + CHAT.seatGap * this.pace || now < this.chatAny + CHAT.anyGap * this.pace)) return false;
     this.chatAt[v] = now;
     this.chatAny = now;
     const text = line(who, scene, chatRand);
@@ -658,7 +659,7 @@ export class MatchGame {
     if (this.relieved > 0) {
       const o = this.relieved;
       this.relieved = -1;
-      this.chat(o, 'relief', CHAT.relief, { delay: 120 });
+      this.chat(o, 'relief', CHAT.relief, { delay: 120, pair: true });
     }
     if (!this.saidLate && this.board.shan.paishu <= CHAT.lateAt) {
       this.saidLate = true;
