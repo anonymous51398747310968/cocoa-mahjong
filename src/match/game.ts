@@ -1101,8 +1101,8 @@ export class MatchGame {
     const tenpai = (o: number): boolean => !!p.shoupai[this.lOf(o)];
     const n = [0, 1, 2, 3].filter(tenpai).length;
     const note = p.name === '流し満貫'
-      ? '流し満貫です(捨てた牌がすべて1・9・字牌で、鳴かれなかった)'
-      : '山の牌がなくなりました。' + (n === 0 ? '全員ノーテンなので、点数は動きません' : n === 4 ? '全員テンパイなので、点数は動きません' : 'テンパイしていない人が、テンパイの人に点数を払います');
+      ? '流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)'
+      : '山の牌がなくなりました。' + (n === 0 ? '全員ノーテンなので点数は動きません' : n === 4 ? '全員テンパイなので点数は動きません' : 'テンパイしていない人がテンパイの人に点数を払います');
     const hands = [0, 1, 2, 3].filter(tenpai).map((o) => `<div class="tp"><span class="nm">${this.names[o]}</span>${this.handHtml(p.shoupai[this.lOf(o)], false)}</div>`).join('');
     const body = `<div class="mt-res"><p class="note">${note}</p>${hands}${this.scoreRows(before, delta, (o) => `<span class="tag ${tenpai(o) ? 'on' : ''}">${tenpai(o) ? 'テンパイ' : 'ノーテン'}</span>`)}</div>`;
     await this.hud.showPanel('流局', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
@@ -1121,10 +1121,11 @@ export class MatchGame {
     const rows = order.map((o) => `<div class="row rank${paipu.rank[o]}"><span class="rk">${paipu.rank[o]}位</span><span class="nm">${this.names[o]}</span><span class="sc after">${paipu.defen[o]}</span></div>`).join('');
     const mine = paipu.rank[0];
     recordGame(mine);
-    const msg = mine === 1 ? 'トップ！　おめでとう！' : `${mine}位でした。おつかれさま！`;
+    const rankMsgs = ['トップ！　おめでとう！', '2位！　あと一歩だったね！', '3位！　次は巻き返そう！', '4位！　いい練習になったね！'];
+    const msg = rankMsgs[mine - 1] ?? `${mine}位！　おつかれさま！`;
     // 持ち点が0点未満になって途中で終わったときは、そのわけを書く(早く終わって戸惑わないように)
     const bust = order.filter((o) => paipu.defen[o] < 0).map((o) => this.names[o]);
-    const why = bust.length ? `<p class="note why">${bust.join('と')}が0点を下回ったので、ここで終わりです</p>` : '';
+    const why = bust.length ? `<p class="note why">${bust.join('と')}の持ち点が0点を下回ったため、ここで終わりです</p>` : '';
     sfx(mine === 1 ? 'ok' : 'pop');
     const id = await this.hud.showPanel('終局', `<div class="mt-res final">${why}<p class="note">${msg}</p><div class="rows">${rows}</div></div>`, [
       { id: 'title', label: 'タイトルへ' },

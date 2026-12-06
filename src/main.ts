@@ -124,9 +124,9 @@ function openSettings(): void {
         <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
         <div class="row"><div><div class="label">真ん中の点数の向き</div><div class="note">「各席向き」は本物の卓と同じく、それぞれの席の方を向きます</div></div>${seg('facing', [['me', '自分向き'], ['seat', '各席向き']], s.scoreFacing)}</div>
         <div class="row"><div><div class="label">相手の打牌の速さ</div><div class="note">「ふつう」は1手1秒ほどで、ときどき考えこみます。「はやい」は0.5秒ほどです</div></div>${seg('cpu', [['normal', 'ふつう'], ['fast', 'はやい']], s.cpuSpeed)}</div>
-        <div class="row"><div><div class="label">リーチ後の打牌</div><div class="note">「自動」でも、ツモやカンができるときは止まります</div></div>${seg('rauto', [['1', '自動'], ['0', '自分で']], s.riichiAuto ? '1' : '0')}</div>
-        <div class="row"><div><div class="label">対局中の補助</div><div class="note">「ひかえめ」は、注意と「ココアに聞く」だけ出します</div></div>${seg('alevel', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], s.assistLevel)}</div>
-        <div class="row"><div><div class="label">カットイン</div><div class="note">「あがりだけ」は、リーチのカットインを出しません</div></div>${seg('cutin', [['always', 'いつも'], ['win', 'あがりだけ'], ['off', 'なし']], s.cutin)}</div>
+        <div class="row"><div><div class="label">リーチ後の打牌</div><div class="note">「自動」でもツモやカンができるときは止まります</div></div>${seg('rauto', [['1', '自動'], ['0', '自分で']], s.riichiAuto ? '1' : '0')}</div>
+        <div class="row"><div><div class="label">対局中の補助</div><div class="note">「ひかえめ」は注意と「ココアに聞く」だけを出します</div></div>${seg('alevel', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], s.assistLevel)}</div>
+        <div class="row"><div><div class="label">カットイン</div><div class="note">「あがりだけ」はリーチのカットインを出しません</div></div>${seg('cutin', [['always', 'いつも'], ['win', 'あがりだけ'], ['off', 'なし']], s.cutin)}</div>
       </div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
@@ -211,7 +211,7 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
   const learned = YAKU_IDS.filter((id) => save.terms.includes(id));
   const yaku = learned.length
     ? learned.map((id) => `<div class="term"><span class="w">${TERMS[id].word}</span><div class="d">${TERMS[id].desc}</div></div>`).join('') +
-      '<div class="term locked">ほかの役は、第7章で習います</div>'
+      '<div class="term locked">ほかの役は第7章で習います</div>'
     : '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
@@ -384,7 +384,7 @@ async function openFreeSetup(keep?: CpuStyle[]): Promise<void> {
   let picked = (keep ?? f.opponents).filter((w) => FREE_CHARS.includes(w)).slice(0, 3);
   const cards = await Promise.all(FREE_CHARS.map(async (w) => `<button class="fs-char" data-who="${w}" style="--c:${CHARS[w].dark}">${await iconHtml(w)}<span class="nm">${CHARS[w].name}</span><span class="ck">✓</span></button>`));
   // 卒業する前は、ココアが「先に特訓しない？」と一言添える(止めはしない)
-  const cocoa = graduated() ? '' : `<div class="fs-cocoa">${await iconHtml('cocoa', 'smile')}<div class="say">先に特訓しない？　……なーんてね。打ってみるのも、いい練習だよ！</div></div>`;
+  const cocoa = graduated() ? '' : `<div class="fs-cocoa">${await iconHtml('cocoa', 'smile')}<div class="say">先に特訓しない？　……なーんてね。まずは打ってみるのもいい練習だよ！</div></div>`;
   const opt = (label: string, note: string, html: string): string => `<div class="fs-opt"><div class="label">${label}</div>${html}<div class="note">${note}</div></div>`;
   const p = openPanel(`
     <h2>フリー対局</h2>
@@ -394,8 +394,8 @@ async function openFreeSetup(keep?: CpuStyle[]): Promise<void> {
       <div class="fs-chars">${cards.join('')}</div>
       <div class="fs-opts">
         ${opt('対局の長さ', '東風戦は4局ほど、半荘戦は8局ほど', seg('len', [['tonpu', '東風戦'], ['hanchan', '半荘戦']], f.length))}
-        ${opt('相手の強さ', '「やさしい」は、ときどきミスをします', seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level))}
-        ${opt('補助', '対局中も、左の「補助」ボタンで変えられます', seg('al', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], save.settings.assistLevel))}
+        ${opt('相手の強さ', '「やさしい」はときどきミスをします', seg('lv', [['easy', 'やさしい'], ['normal', 'ふつう']], f.level))}
+        ${opt('補助', '対局中も左の「補助」ボタンで変えられます', seg('al', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], save.settings.assistLevel))}
       </div>
     </div>
     <div class="foot"><button class="btn" id="pClose">もどる</button><button class="btn" id="fsRec">記録</button><button class="btn primary" id="fsStart">はじめる</button></div>`);
@@ -536,7 +536,7 @@ void preloadTileFont().then(() => {
   showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人が、テンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位でした。おつかれさま！トップ！おめでとう！からこの対局は保存されません0点を下回ったので、ここで終わりです先に特訓しない？　……なーんてね。打ってみるのも、いい練習だよ！東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！あと一歩だったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)先に特訓しない？　……なーんてね。まずは打ってみるのもいい練習だよ！東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
     'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
       'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );
