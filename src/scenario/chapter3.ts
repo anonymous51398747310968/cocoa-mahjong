@@ -282,12 +282,13 @@ export const chapter3: Chapter = {
       ['あがれてうれしい', [cocoa('でしょ〜！\nあの瞬間がたまらないんだよね！', { emote: 'heart' })]],
     ),
     prop(null),
-    chino('東2局を始める前に\n私からも1つ質問していいですか？'),
-    chino('親になるのは\n東・南・西・北のどの席でしたか？'),
+    chino('次は私が親の東2局……\nやっぱり少し緊張します。', { emote: 'sweat' }),
+    chino('{n}、一緒に確かめてもらえますか？\n親になるのは、どの席でしたっけ？'),
     quiz(['◎東', '南', '北'], [
       cocoa('親は最初に牌を引く人。\n最初の人の席は……？'),
     ]),
-    chino('正解です。東の席の人が親ですね。\nでは私が親の東2局、始めましょう。', { face: 'proud' }),
+    cocoa('正解！　親はいつも東の席だよ。\n今はチノちゃんが東だね！', { emote: 'heart' }),
+    chino('確かめられて安心しました。\nでは、東2局を始めましょう。', { face: 'smile' }),
 
     // ---- 東2局: 引いた牌を捨てる ----
     scene('kyoku2', cafe),
@@ -460,7 +461,7 @@ export const chapter3: Chapter = {
     ]),
     { t: 'assist', mode: 'restore' },
     se('fanfare'),
-    cocoa('全問正解！\n{n}、もう立派に打てちゃうね！', { emote: 'heart' }),
+    cocoa('全問クリア！\n{n}、もう立派に打てちゃうね！', { emote: 'heart' }),
     chino('今日は覚えることがたくさんありました。'),
     rize('だがこれで1局を通して戦えるな！', { face: 'smile' }),
 

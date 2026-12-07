@@ -338,7 +338,7 @@ export const chapter4: Chapter = {
     ]),
     { t: 'assist', mode: 'restore' },
     se('fanfare'),
-    cocoa('全問正解！\n{n}、もう立派な麻雀仲間だよ〜！', { emote: 'heart' }),
+    cocoa('全問クリア！\n{n}、もう立派な麻雀仲間だよ〜！', { emote: 'heart' }),
     chino('最後の問題はタンヤオがあるから\nリーチなしでもロンできるんですね。'),
     rize('役を知っていれば\nあがれるかどうかが一目でわかるな！', { face: 'smile' }),
 

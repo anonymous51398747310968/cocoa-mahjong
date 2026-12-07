@@ -283,8 +283,10 @@ export class Table {
     }
     for (const t of this.field.pondTiles) {
       if (this.busy.has(t)) continue;
-      const pulse = 0.6 + 0.4 * Math.sin(time * 6);
-      t.body.emissive.setRGB(0.55 * t.glow * pulse, 0.36 * t.glow * pulse, 0.08 * t.glow * pulse);
+      const g = t.glow * (0.7 + 0.3 * Math.sin(time * 6));
+      // 牌の地はもともと白に近く、光(足す色)だけでは白のまま見えて気づけなかったので、地の色そのものを黄色に寄せる
+      t.body.color.setRGB(BODY_COLOR.r, BODY_COLOR.g * (1 - 0.16 * g), BODY_COLOR.b * (1 - 0.62 * g));
+      t.body.emissive.setRGB(0.3 * g, 0.18 * g, 0);
       t.group.position.y = t.home.y + t.glow * (0.24 + 0.07 * Math.sin(time * 5));
     }
     this.onFrame?.(now);
@@ -547,7 +549,7 @@ export class Table {
       case 'view': return this.field.view(args.name ?? 'table');
       case 'arrows': return this.field.setArrows(args.on !== false);
       case 'riichi': return this.field.riichi((args.seat as number) ?? 0);
-      case 'pondHl': return this.field.hlPond((args.seat as number) ?? 0, (args.codes as string[]) ?? []);
+      case 'pondHl': return this.actPondHl((args.seat as number) ?? 0, (args.codes as string[]) ?? [], args.label as string | undefined);
       default:
         console.warn('unknown 3d act', name);
     }
@@ -780,6 +782,23 @@ export class Table {
     }
     sfx('pop');
     await this.tween(0.35, () => undefined);
+  }
+
+  /** 捨て牌を光らせ、label があれば最初の1枚の上(画面では牌の少し上)に札を出す。codes を空にすると光りも札も消す */
+  private async actPondHl(seat: number, codes: string[], label?: string): Promise<void> {
+    this.clearLabels();
+    const hl = this.field.hlPond(seat, codes);
+    const t = label ? this.field.pondMatch(seat, codes)[0] : undefined;
+    if (t && label) {
+      await waitGlyphs('', label);
+      const sp = this.makeLabel(label);
+      sp.position.set(t.home.x, TD + 0.9, t.home.z - TH / 2 - 0.25);
+      sp.scale.multiplyScalar(0.001);
+      this.labels.add(sp);
+      const sx = sp.userData.w as number;
+      await this.tween(0.35, (e) => { sp.scale.set(sx * e + 0.001, 0.62 * e + 0.001, 1); }, easeBounce);
+    }
+    await hl;
   }
 
   private makeLabel(text: string): THREE.Sprite {

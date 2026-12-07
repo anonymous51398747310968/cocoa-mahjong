@@ -215,7 +215,7 @@ export const chapter1: Chapter = {
     ]),
     { t: 'assist', mode: 'restore' },
     se('fanfare'),
-    cocoa('全問正解！\n{n}、すごいよ〜！', { emote: 'heart' }),
+    cocoa('全問クリア！\n{n}、すごいよ〜！', { emote: 'heart' }),
     chino('おめでとうございます。\nよく覚えましたね。'),
     rize('見事だ。\n初日の特訓としては上出来だな！'),
 

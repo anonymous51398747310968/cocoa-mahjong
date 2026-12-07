@@ -58,11 +58,12 @@ interface WallSlot {
   tile: TileObj | null;
 }
 
-/** 卓の見え方。table: 自分の席から卓全体、hand: 自分の手牌と捨て牌に寄る、center: 真ん中の表示(局と残り)に寄る */
+/** 卓の見え方。table: 自分の席から卓全体、hand: 自分の手牌と捨て牌に寄る、center: 真ん中の表示(局と残り)に寄る、pond: 自分の捨て牌に寄る(メッセージ枠より上に大きく映す) */
 const VIEWS = {
   table: { pos: V(0, 27, 35.5), look: V(0, 0, 0.6), shift: 0.12 },
   hand: { pos: V(0, 15.5, 25.5), look: V(0, 0, 8.2), shift: 0.16 },
   center: { pos: V(0, 12.5, 8), look: V(0, 0, 0.4), shift: 0.1 },
+  pond: { pos: V(0, 9.5, 12.5), look: V(0, 0, 3.4), shift: 0.05 },
 } as const;
 
 export class Field {
@@ -416,7 +417,7 @@ export class Field {
   }
 
   /** カメラを動かす。dora はドラ表示に寄る */
-  view(name: 'table' | 'hand' | 'center' | 'dora', dur = 1.2): Promise<void> {
+  view(name: 'table' | 'hand' | 'center' | 'pond' | 'dora', dur = 1.2): Promise<void> {
     if (name === 'dora') {
       const slot = this.wall[this.deadStacks[this.deadStacks.length - 3] * 2 + 1];
       if (slot) return this.host.moveCam(V(slot.pos.x * 0.55, 11, slot.pos.z + 10.5), V(slot.pos.x * 0.8, 0, slot.pos.z - 1.2), dur, 0.1);
@@ -553,10 +554,15 @@ export class Field {
     }, easeOut, delay);
   }
 
+  /** その席の捨て牌のうち、codes に当たるもの(seat が負なら全員の捨て牌から) */
+  pondMatch(seat: number, codes: string[]): TileObj[] {
+    const pool = seat < 0 ? this.ponds.flat() : (this.ponds[seat] ?? []);
+    return pool.filter((t) => codes.includes(t.code));
+  }
+
   /** 捨て牌を光らせる(フリテンなどの説明用)。codes を空にすると消す */
   hlPond(seat: number, codes: string[]): Promise<void> {
-    const pool = seat < 0 ? this.ponds.flat() : (this.ponds[seat] ?? []);
-    const targets = new Set(pool.filter((t) => codes.includes(t.code)));
+    const targets = new Set(this.pondMatch(seat, codes));
     for (const t of this.ponds.flat()) {
       const to = targets.has(t) ? 1 : 0;
       const from = t.glow;

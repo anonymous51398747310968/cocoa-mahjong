@@ -47,7 +47,7 @@ const turn = (seat: number | null): Cmd => seatMarks(undefined, seat);
 
 const cafeIntro: Cmd[] = [show('chino', 'left'), show('cocoa', 'center'), show('sharo', 'right')];
 const cafeBreak: Cmd[] = [show('chiya', 'left', 'smile'), show('cocoa', 'center', 'smile'), show('sharo', 'right', 'normal')];
-const cafeMerit: Cmd[] = [show('rize', 'left'), show('chino', 'center'), show('sharo', 'right')];
+const cafeMerit: Cmd[] = [show('rize', 'left'), show('cocoa', 'center'), show('sharo', 'right')];
 const cafeMatomeA: Cmd[] = [show('chino', 'left', 'smile'), show('cocoa', 'center', 'smile'), show('rize', 'right', 'normal')];
 const cafeEnd: Cmd[] = [show('cocoa', 'center', 'smile'), show('chiya', 'left', 'smile'), show('sharo', 'right', 'smile')];
 
@@ -143,19 +143,20 @@ export const chapter5: Chapter = {
     cocoa('そう！　しかもポンは、ほかの3人の\n*誰が捨てた牌からでも*できるんだよ！', { emote: 'sparkle' }),
     choice(
       ['ポン！', [se('sparkle'), cocoa('いい声〜！　ばっちり決まったね！', { emote: 'heart', jump: true })]],
-      ['白をもらいます、ポン！', [chino('ていねいに宣言しても\nちゃんとポンになりますよ。', { emote: 'note' })]],
+      ['白をもらいます、ポン！', [cocoa('ていねいに宣言しても\nちゃんとポンになるよ！', { emote: 'note' })]],
     ),
     meld(0, 2, ['z5', 'z5']),
     turn(0),
     three('view', { name: 'table' }),
     chiya('あらあら、私の白が\nお嫁に行ってしまったわ〜。', { emote: 'bang' }),
-    chino('もらった牌は手牌の2枚といっしょに\n右手前に表にして並べます。'),
-    rize('真ん中の白が横向きになっているな。\n向かいの千夜からもらった目印だ。'),
+    cocoa('もらった牌は手牌の2枚といっしょに\n右手前に表にして並べるの。'),
+    rize('真ん中の白が横向きになっているな。\nこれは何の目印なんだ？', { emote: 'question' }),
+    cocoa('向かいの千夜ちゃんからもらったよ、\nっていう目印なの！'),
     sharo('って、ちょっと待ってよ！\n千夜の次は私の番だったのに……！？', { emote: 'bang' }),
     cocoa('ふふっ、それがポンのすごいところ！\nポンした人がそのまま番をもらうから……', { face: 'smile' }),
     cocoa('間に入っていた人の番は\n*飛ばされちゃう*んだよ！', { emote: 'note' }),
     sharo('ひゃあ、飛ばされた……！\nいきなり自分の番が消えちゃうの！？', { emote: 'sweat' }),
-    chino('そしてポンしたあとは\n山から引かずに、手牌から1枚捨てます。'),
+    cocoa('そしてポンしたあとは\n山から引かずに、手牌から1枚捨てるの。'),
     three('view', { name: 'hand' }),
     cocoa('さあ{n}、仲間がいない字牌を\n1枚えらんで捨ててみよう！'),
     pick('捨てる牌をえらんでね', ['z4'], [
@@ -210,7 +211,7 @@ export const chapter5: Chapter = {
     ),
     meld(0, 3, ['m2', 'm3']),
     turn(0),
-    chino('チーした牌は、左の席からもらった印に\n左はしを横向きにして並べます。'),
+    cocoa('チーした牌は、左の席からもらった印に\n左はしを横向きにして並べるの。'),
     cocoa('チーのあともポンと同じで\n手牌から1枚捨てるよ！'),
     three('view', { name: 'hand' }),
     cocoa('仲間がいない1枚を捨てたら\nあと1枚であがりの形になるよ！'),
@@ -265,7 +266,7 @@ export const chapter5: Chapter = {
     meld(0, 2, ['z5', 'z5', 'z5']),
     turn(0),
     sharo('あれっ、4枚そろえると手牌の枚数が\n1枚足りなくならない？', { face: 'surprise', emote: 'question' }),
-    chino('いいところに気づきましたね、シャロさん。\nだからカンしたあとは、とっておいた14枚の\nはしから1枚引くんです。', { face: 'smile' }),
+    cocoa('シャロちゃん、いいところに気づいたね！\nだからカンしたあとは、とっておいた14枚の\nはしから1枚引くんだよ。', { face: 'smile' }),
     three('view', { name: 'hand' }),
     three('rinshan', { seat: 0, code: 'z4' }),
     cocoa('北が来たね！\nあがりの形じゃないから、そのまま捨てよう！'),
@@ -284,7 +285,8 @@ export const chapter5: Chapter = {
     three('hl', { codes: ['s7'] }),
     chiya('まあ、{n}の手牌に7のソーズが2枚も！\n一気にドラだらけね〜！', { emote: 'sparkle' }),
     three('hl', { codes: [] }),
-    rize('ただし、増えたドラはほかの3人にも効くからな。\n相手まで強くなることもあるぞ。'),
+    rize('待てよ。増えたドラは\nほかの3人にも効くんじゃないか？', { emote: 'question' }),
+    cocoa('そうなの！　だから相手まで\n強くなっちゃうこともあるんだよ。'),
     three('view', { name: 'table' }),
     turn(1),
     draw(1),
@@ -299,8 +301,9 @@ export const chapter5: Chapter = {
     turn(null),
     se('fanfare'),
     chiya('あらあら、さっき増えたドラごと\nやられてしまったわ〜。', { emote: 'sweat' }),
-    rize('ちなみに、自分の手牌だけで同じ牌が\n4枚そろったときもカンができるぞ。'),
-    chino('人の捨て牌をもらっていないので\nその場合は門前のままです。'),
+    cocoa('ちなみに、自分の手牌だけで同じ牌が\n4枚そろったときもカンができるよ。'),
+    chino('人の捨て牌をもらっていないなら\nそのときは門前のままですか？', { emote: 'question' }),
+    cocoa('そう！　門前のままだよ。'),
     cocoa('最初は「カンするとドラが増える」って\n覚えておけば大丈夫だよ！'),
 
     // ---- ひと休み＆復習 ----
@@ -330,9 +333,12 @@ export const chapter5: Chapter = {
     sharo('バッチリよ！\nポンは誰からでもOKで、チーは左の人だけ！', { face: 'proud', emote: 'sparkle' }),
     hide('chiya'),
     show('rize', 'left', 'normal', 'left'),
-    rize('いいぞ2人とも！\n……さて、ここからが後半戦、\nいちばん大事な話だ。'),
-    sharo('いちばん大事な話、ですか？', { emote: 'question' }),
-    rize('鳴きは早くて強いが、*損をすることもある*。\nこれを知らないと痛い目を見るぞ。'),
+    rize('いいぞ2人とも！'),
+    hide('chino'),
+    show('cocoa', 'center', 'normal', 'right'),
+    cocoa('じゃあここからが後半！\nいちばん大事なお話だよ。', { face: 'smile' }),
+    sharo('いちばん大事な話……？', { emote: 'question' }),
+    cocoa('鳴きは早くて強いけど、*損をすることもある*の。\nこれを知らないと痛い目を見ちゃうよ！'),
 
     // ---- 鳴きの得と損 ----
     scene('merit', onMat(cafeMerit, [NO_YAKU])),
@@ -355,8 +361,8 @@ export const chapter5: Chapter = {
     rize('タンヤオは1や9や北が入っているからダメ。\n役牌も、三元牌も東も南もないな。'),
     sharo('わわっ、せっかく急いで鳴いたのに\nあがれないなんて大ピンチじゃない……！', { emote: 'sweat' }),
     chiya('ほかにも損はあるのかしら？', { emote: 'question' }),
-    chino('はい。鳴いた牌はみんなに見せるので\n狙いが相手にバレやすくなります。'),
-    rize('それに手牌の枚数が減るぶん\n相手がリーチしたとき守る牌も減るんだ。'),
+    cocoa('うん。鳴いた牌はみんなに見せるから\n狙いが相手にバレやすくなるの。'),
+    rize('それに手牌の枚数が減るぶん\n相手がリーチしたとき、守る牌も減る……か。'),
     three('label', { items: [] }),
     three('lay', { rows: [TANYAO_CALL] }),
     three('label', { items: [{ at: '0/4', text: 'ポンした組' }] }),
@@ -396,12 +402,13 @@ export const chapter5: Chapter = {
     wait(300),
     cocoa('それじゃあ仕上げのおさらいテスト！\nいつものように牌の補助表示はかくすよ！', { jump: true }),
     { t: 'assist', mode: 'hide' },
-    chiya('全6問よ。\n落ち着いて考えてみてね、{n}。', { emote: 'note' }),
+    cocoa('今日はみんなにも\n1問ずつ出してもらおうかな！', { face: 'smile', emote: 'note' }),
+    chiya('うふふ、まかせて。\n落ち着いて考えてみてね、{n}。', { emote: 'note' }),
     cocoa('第1問！　同じ牌が2枚あるとき\n誰かの捨て牌をもらって刻子にする鳴きは？'),
     quiz(['◎ポン', 'チー', 'カン'], [
       cocoa('同じ牌を3枚そろえて刻子にする鳴きだよ！'),
     ]),
-    sharo('正解よ！　ポンは誰からでもできるわね！', { emote: 'sparkle' }),
+    cocoa('正解！　ポンは誰からでもできるよ！', { emote: 'sparkle' }),
     rize('第2問！　チーができるのは\nどの席の人が捨てた牌だ？'),
     quiz(['◎自分の左の人', '自分の右の人', '誰からでもよい'], [
       rize('打つ順で、自分のすぐ前に打つ人だぞ！'),
@@ -431,7 +438,7 @@ export const chapter5: Chapter = {
     ]),
     { t: 'assist', mode: 'restore' },
     se('fanfare'),
-    cocoa('全問正解ーっ！\n{n}、もう鳴きのマスターだよ！', { emote: 'sparkle', jump: true }),
+    cocoa('全問クリアーっ！\n{n}、もう鳴きのマスターだよ！', { emote: 'sparkle', jump: true }),
     sharo('すごいじゃない、{n}！\n判断がばっちりだったわね！', { emote: 'heart' }),
 
     // ---- まとめ ----
