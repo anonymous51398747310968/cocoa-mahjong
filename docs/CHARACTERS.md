@@ -13,6 +13,10 @@
 本名・初期学年：[マンガペディアの登場人物欄](https://mangapedia.com/ご注文はうさぎですか？-siwiz0wj9#登場人物・キャラクター)。声の出演：[TV公式](https://gochiusa.com/bloom/staffcast/)。シャロの特待生は [第7羽 20:28](https://nadeshiko.co/en/sentence/wJ9KYe2fGboa)。身長は公式ゲーム掲載時の値。
 
 ### ココア
+- **外見・好きなもの。** 茶色系の髪に桜の花びら形の髪飾り。ラビットハウスの制服はピンク。うさぎをはじめ、ふわふわしたものに目がない。[公式キャラクター紹介・立ち絵](https://gochiusa.com/chara/cocoa.html)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **家族と下宿。** 母とモカは実家のベーカリーで働く。母とチノの母・サキは学生時代からの友人。ココアが店に立つのは、下宿先の家を手伝うという学校の方針による。[母の公式紹介](https://gochiusa.com/chara/cocoas_mother.html)・[モカの公式紹介](https://gochiusa.com/chara/mocha.html)・[第1羽](https://nadeshiko.co/en/sentence/xzD31voArru5)・[Wikipedia「あらすじ」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#あらすじ)
+- **人づきあい。** 初対面の相手にも自分から話しかけ、すぐに仲良くなろうとする。千夜とは登校初日から打ち解け、放課後にラビットハウスへ誘う。[第2羽](https://nadeshiko.co/en/sentence/iiFjzz4w9K6P)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **店に出すパンと手品。** ティッピーの形をしたパンを作る。原作ではほかに、厚切りトーストが店のメニューになる。母の道具を借りて手品も練習している。[公式のティッピーパン紹介](https://gochiusa.com/news/n00870000.html)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)・[原作6巻の試し読み・画面12](https://comic-fuz.com/book/viewer/118)
 - 兄2人と姉モカがいる末っ子。街に来てチノを妹のようにかわいがる。ココアからモカへの姉呼びと、チノに向けて自分を姉と言う場合がある。[原作紹介](https://mangapedia.com/ご注文はうさぎですか？-siwiz0wj9)・[公式キャラクター紹介](https://gochiusa.com/chara/cocoa.html)・[BLOOM第12羽](https://gochiusa.com/bloom/story/12.html)。
 - パンを作れる。第2羽では仲間と成形・焼成し、第4羽ではセロリが苦手なチノにセロリ入りのパンを作る。[第2羽 13:15](https://nadeshiko.co/en/sentence/cSfDOFzAHdTt)・[第4羽 07:17](https://nadeshiko.co/en/sentence/UYUZLVgG8MRs)
 - 暗算、数学、物理が得意。リゼに聞かれた430円×29杯を12,470円と答える。本人の話では、文系科目が足を引っ張り総合順位は平均程度。[第1羽 11:57](https://nadeshiko.co/en/sentence/Kbm2zYzJtFpc)・[第1羽 12:03](https://nadeshiko.co/en/sentence/JNzynycSDeTO)・[第4羽 17:09](https://nadeshiko.co/en/sentence/JqUjopgQzAq2)・[第4羽 17:30](https://nadeshiko.co/en/sentence/jN8SewXLN_Rd)
@@ -21,6 +25,10 @@
 - チノとマヤ・メグの仲を喜びながら、自分の知らないチノを二人が知っているのは少し寂しいとリゼに打ち明ける。[第6羽 18:48](https://nadeshiko.co/en/sentence/dOOJODiuHfyu)・[第6羽 18:57](https://nadeshiko.co/en/sentence/3bbNSaloqJca)
 
 ### チノ
+- **外見。** 淡い青系の長い髪の左右に、×字のヘアピン。ラビットハウスの制服は青。ティッピーを頭に乗せることが多い。[チノの公式立ち絵](https://gochiusa.com/chara/chino.html)・[ティッピーの公式紹介](https://gochiusa.com/chara/tippy.html)
+- **家族。** 母の名はサキ（声：水樹奈々）。『Sing For You』では、チノが合唱のソロに選ばれ、リゼと練習する。サキの歌も登場する。[OVA公式](https://gochiusa.com/sfy/)・[公式上映レポート](https://gochiusa.com/special/c04980000.html)
+- **手を動かす趣味。** パズルやチェスのほか、瓶の中に船の模型を組むボトルシップを作る。第6羽では、もう少しで完成する一隻を家で仕上げようとする。[第6羽 02:37](https://nadeshiko.co/en/sentence/PXFCGRodBZ6z)・[02:48](https://nadeshiko.co/en/sentence/yIzbPiI2YHuA)
+- **年齢より幼く見られること。** 背の低さを気にしている。セロリだけでなく、カルシウムが取れて背が伸びるかもしれないと聞いた牛乳寒天にも手を出す。[第4羽 03:55](https://nadeshiko.co/en/sentence/BRbvV0IL3qDk)・[第7羽 15:33](https://nadeshiko.co/en/sentence/QxcEHgmDIv7e)・[15:37](https://nadeshiko.co/en/sentence/zRGG6yBST8NG)
 - コーヒーの香りで銘柄を当てられる。飲むときは砂糖とミルクを入れる。コーヒー占いもする。将来の夢は店を継いでバリスタになること。[第1羽 11:18](https://nadeshiko.co/en/sentence/zmYzo1IkeeIk)・[第1羽 11:24](https://nadeshiko.co/en/sentence/7jslajtUiBkb)・[第4羽 09:43](https://nadeshiko.co/en/sentence/K-1opF2S4Yv5)・[第4羽 19:15](https://nadeshiko.co/en/sentence/hkXw48J363-M)
 - 幼い頃から祖父と遊んだ。パン作りのときは祖父の形を作る。パズルを毎日少しずつ進めるのが楽しみで、祖父が作った知恵の輪も持っている。チェスはティッピーと指す。[第2羽 13:15](https://nadeshiko.co/en/sentence/cSfDOFzAHdTt)・[第7羽 03:17](https://nadeshiko.co/en/sentence/RnRdQwAOBk5R)・[第7羽 09:10](https://nadeshiko.co/en/sentence/ANwE-FGPD_Wg)・[第8羽 07:23](https://nadeshiko.co/en/sentence/y7zR1K4e4JYd)
 - セロリが苦手。好き嫌いを克服すれば背が伸びると思い、食べようとする。[第4羽 00:46](https://nadeshiko.co/en/sentence/bOW1tyBEsTYk)・[第4羽 03:55](https://nadeshiko.co/en/sentence/BRbvV0IL3qDk)
@@ -29,6 +37,10 @@
 - ココアがいない晩にマヤとメグを泊める。電話で、ココアと暮らした経験がなければ家に呼べなかったかもしれないと話す。『Dear My Sister』では自分からみんなを花火大会に誘う。[第10羽 03:16](https://nadeshiko.co/en/sentence/IhLIS73UEwST)・[第10羽 18:47](https://nadeshiko.co/en/sentence/XXvq5o1RMHAb)・[第10羽 18:53](https://nadeshiko.co/en/sentence/akGmiQ4GuU97)・[公式あらすじ](https://gochiusa.com/dms/)。
 
 ### リゼ
+- **外見と持ち物。** 濃い紫系のツインテール。ラビットハウスの制服は紫。持ち歩いているのはモデルガン。演劇の役作りを千夜に手伝ってもらう際には、服と髪を変えるのと同時にモデルガンを預ける。[公式紹介・立ち絵](https://gochiusa.com/chara/rize.html)・[第9羽 06:08](https://nadeshiko.co/en/sentence/gUAk3b5oikhP)
+- **家族。** 裕福な家の娘で、父とタカヒロは古くからの友人。シャロとは、お嬢様らしく見えるかどうかと、実際の暮らし向きが対照的。[リゼの父の公式紹介](https://gochiusa.com/chara/rizes_father.html)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **学校での立場。** 演劇部だけでなく、ほかの部活からも助っ人を頼まれる。第2期第6羽では、シャロと部活の手伝いを回る中で、学校に伝わるミス・エメラルドの話を聞く。[TV第2期公式・第6羽](https://gochiusa.com/02/story/index.html)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **かわいいものと手芸。** ぬいぐるみを楽しむだけでなく自作もする。原作でチノに贈るうさぎのぬいぐるみと、シャロが後に飼う実物のうさぎは、どちらもワイルドギースと呼ばれるが別物。[第7羽 20:35](https://nadeshiko.co/en/sentence/E82hKlZMpCni)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
 - ラビットハウスではココアより先に働き、メニューを覚えるよう指示する。自分はメニューを一目で覚えたと言う。父の影響で護身術などを習い、ココアを教える役を引き受ける。[第1羽 09:09](https://nadeshiko.co/en/sentence/h8QNWmbkaHQ9)・[第1羽 09:54](https://nadeshiko.co/en/sentence/zf9zqc4dksCp)・[第1羽 11:03](https://nadeshiko.co/en/sentence/vVvuQh0AXjkn)・[第1羽 11:12](https://nadeshiko.co/en/sentence/zrz_VOYcoZul)・[公式紹介](https://gochiusa.com/chara/rize.html)。
 - チノのバドミントン練習に付き合い、パトリオットサーブを教える。運動が得意でも、深いプールで泳ぐ経験はなく、シャロに教わる。[第5羽 01:24](https://nadeshiko.co/en/sentence/hiavrX1kNSs1)・[第5羽 09:31](https://nadeshiko.co/en/sentence/gCp8S-uA7txS)・[第8羽 10:18](https://nadeshiko.co/en/sentence/cjpyoR3U4kVr)・[第8羽 11:25](https://nadeshiko.co/en/sentence/sxcY1o6TAaCH)・[サーブ名の公式資料](https://gochiusa.com/themovie/news/aj2026report.html)。
 - 父のワインを割り、父の日に買い直そうと甘兎庵などで掛け持ちをする。価格に手が届かず、シャロと別の贈り物を選ぶ。[第5羽 11:59](https://nadeshiko.co/en/sentence/sN-oh4LCIAjH)・[第5羽 12:59](https://nadeshiko.co/en/sentence/3jXr0EuGMVjm)・[第5羽 19:29](https://nadeshiko.co/en/sentence/pbzO01keKk-d)・[第5羽 19:54](https://nadeshiko.co/en/sentence/KFvvn0f9Ue0u)・[第5羽 20:10](https://nadeshiko.co/en/sentence/WgHR7Q39CsHw)
@@ -37,6 +49,10 @@
 - BLOOMでは小学校の先生を目指す。その進路で父とけんかし、ラビットハウスに泊まる。[BLOOM第8羽](https://gochiusa.com/bloom/story/08.html)。
 
 ### 千夜
+- **外見・家族。** 姫カットの黒い長髪。甘兎庵では緑系の和装を着るが、普段は洋服も着る。店を営むのは祖母（声：一城みゆ希）で、千夜はそこで働く。[千夜の公式立ち絵](https://gochiusa.com/chara/chiya.html)・[祖母の公式紹介](https://gochiusa.com/chara/chiyas_grand_mother.html)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **お品書きの実例。** 白玉栗ぜんざいは「海に映る月と星々」、あんみつと団子の組み合わせは「花の都三つ子の宝石」、桜餅は「黒曜を抱く桜華」。名前だけで料理が分からないリゼやチノに対し、ココアは品物を当てることがある。[第2羽 18:48–18:57](https://nadeshiko.co/en/sentence/ziqDRkDHVsA8)・[第5羽 13:43](https://nadeshiko.co/en/sentence/9lPyLifoBlD6)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **怪談やホラー。** 怖い話やホラー映画が好きで、苦手なシャロを誘うことがある。BLOOM第2羽では浮かれて甘兎庵をホラー週間にする。[BLOOM第2羽](https://gochiusa.com/bloom/story/02.html)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **運動での得手不得手。** マラソンが不安で練習するなど持久力には自信がない一方、ボートは勢いよく漕ぐ。[BLOOM第5羽](https://gochiusa.com/bloom/story/05.html)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
 - 自作の栗ようかんがきっかけでココアと知り合う。甘兎庵の和菓子名を考える。白玉栗ぜんざい、団子付きのあんみつ、桜餅などに、それぞれ違う名前を付ける。初めての客には説明用の紙があると話す。[第2羽 05:54](https://nadeshiko.co/en/sentence/iiFjzz4w9K6P)・[第2羽 06:17](https://nadeshiko.co/en/sentence/lviSKtIH6mBY)・[第2羽 18:48](https://nadeshiko.co/en/sentence/ziqDRkDHVsA8)・[第2羽 18:51](https://nadeshiko.co/en/sentence/9kXGfiWLsFIz)・[第2羽 18:53](https://nadeshiko.co/en/sentence/GnIWp3VUh7TQ)・[第2羽 18:57](https://nadeshiko.co/en/sentence/OitO_p-9HL4c)・[第5羽 13:43](https://nadeshiko.co/en/sentence/9lPyLifoBlD6)・[第5羽 13:59](https://nadeshiko.co/en/sentence/_OLBsbR3LU6Z)
 - 手相を見られるとココアに話し、自分とココアの両方に同じ相があると言う。自分の力で甘兎庵をもっと繁盛させたいと語る。[第4羽 12:10](https://nadeshiko.co/en/sentence/432S5PLTJ42G)・[第4羽 12:21](https://nadeshiko.co/en/sentence/bu4WwrpLdZNr)・[第4羽 19:15](https://nadeshiko.co/en/sentence/hkXw48J363-M)
 - あんこを飼っている。小さい頃のシャロはあんこに噛まれたことがあり、のちにシャロのうさぎ嫌いについて話す。[第4羽 13:42](https://nadeshiko.co/en/sentence/rz9lloPm5cwM)・[第4羽 14:14](https://nadeshiko.co/en/sentence/dJ7HEv6mxwHq)・[原作紹介・あんこ](https://mangapedia.com/ご注文はうさぎですか？-siwiz0wj9)。
@@ -45,12 +61,28 @@
 - BLOOMでは文化祭の実行委員長になり、ココアと喫茶店を準備。生徒会長候補にもなる。マラソンに向けて特訓するが体力には自信がない。[第3羽](https://gochiusa.com/bloom/story/03.html)・[第4羽](https://gochiusa.com/bloom/story/04.html)・[第5羽](https://gochiusa.com/bloom/story/05.html)・[第9羽](https://gochiusa.com/bloom/story/09.html)。
 
 ### シャロ
+- **外見・住まい。** ウェーブのある金髪にカチューシャ。フルール・ド・ラパンでは垂れ耳の付いた制服。両親が出稼ぎに出ており、普段は甘兎庵の隣の小さな家で暮らす。卒業旅行では親に会うため一行と別行動を取る。[公式立ち絵](https://gochiusa.com/chara/syaro.html)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)・[きららMAX 2019年5月号](https://www.dokidokivisual.com/magazine/kirara-max/2019/05/10795/)
+- **コーヒーとハーブティー。** 苦手なのはコーヒーの味ではなく、カフェインで普段の調子を崩すこと。第1期では自分からカフェインを避ける発言がある一方、ハーブティー専門店では客に合わせて種類を薦めている。[第4羽 04:25](https://nadeshiko.co/en/sentence/KoqeZoVwBXY5)・[公式紹介](https://gochiusa.com/chara/syaro.html)・[Wikipedia「主要人物」](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **うさぎとの変化。** 当初は野良うさぎを怖がるが、第2期第2羽では家に来たうさぎの件をきっかけに、ワイルドギースを飼うようになる。原作では小屋も手作りする。甘兎庵のあんことは別のうさぎ。[第2期第2羽の公式あらすじ](https://gochiusa.com/news_archives/n03300000.html)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)・[アニヲタWiki](https://w.atwiki.jp/aniwotawiki/pages/30965.html)
+- **特技と苦手なもの。** 水泳ではリゼを教える側。原作では幼いころに甘兎庵で遊んだ吹き矢も得意。怪談や肝試しには消極的で、ホラーを好む千夜と反応が対照的。[第8羽 11:25](https://nadeshiko.co/en/sentence/sxcY1o6TAaCH)・[BLOOM第2羽](https://gochiusa.com/bloom/story/02.html)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
 - 幼なじみの千夜の隣に住む。リゼに苦手な野良うさぎから助けてもらったことがあり、学校の先輩として慕っている。裕福そうに見られるが、特待生で学費が免除されている。[公式ゲームの人物紹介](https://game.mages.co.jp/gochiusa/character/syaro/)・[第7羽 00:22](https://nadeshiko.co/en/sentence/OiBcguxo909C)・[第7羽 20:17](https://nadeshiko.co/en/sentence/smmb9JQ3PqgS)・[第7羽 20:28](https://nadeshiko.co/en/sentence/wJ9KYe2fGboa)
 - フルール・ド・ラパンで客に合わせてハーブティーを選ぶ。ココアにリンデンフラワー、千夜にローズマリー、チノにカモミール、リゼにラベンダーを勧める。[第3羽 12:32](https://nadeshiko.co/en/sentence/BTtAjPDjjyyk)・[第3羽 12:36](https://nadeshiko.co/en/sentence/O08OIn7Ax2Ns)・[第3羽 12:38](https://nadeshiko.co/en/sentence/qN2ihqRAapP_)・[第3羽 12:46](https://nadeshiko.co/en/sentence/tibPoWfsRKhd)・[第3羽 12:51](https://nadeshiko.co/en/sentence/VCBLbB_bLfPK)
 - 陶器やグラスを見て喜ぶ。贈り物選びではグラスの透明感やセットの値段を話す。ココアたちがクレープ屋台で出会った時もそこで働いている。[第5羽 19:43](https://nadeshiko.co/en/sentence/FXwiQUnmMioc)・[第5羽 19:54](https://nadeshiko.co/en/sentence/KFvvn0f9Ue0u)・[第6羽 04:37](https://nadeshiko.co/en/sentence/nZzbVF5wjqFy)
 - 学業が得意で、図書館でチノに問題を教える。教え方を褒められ、チノのような妹なら毎日教えたいと言う。[第4羽 17:55](https://nadeshiko.co/en/sentence/ucsqbnJT_fHX)・[第4羽 17:59](https://nadeshiko.co/en/sentence/DBloUhB5Nw3e)・[第4羽 18:05](https://nadeshiko.co/en/sentence/-ROFoJj1oQHm)
 - コーヒーを飲むと普段よりテンションが上がる。第3羽ではリゼが淹れたものを飲んだ後にチノに抱きつく。一方、第11羽では仕事帰りにラビットハウスへ加勢し、注文を次々さばく。[第3羽 15:41](https://nadeshiko.co/en/sentence/6CZgt0yy_D6t)・[第3羽 16:00](https://nadeshiko.co/en/sentence/wOOtk3tRTrI1)・[第11羽 11:45](https://nadeshiko.co/en/sentence/v_74nT294p9A)・[第11羽 12:18](https://nadeshiko.co/en/sentence/cZDNISbEHcQQ)・[第11羽 13:12](https://nadeshiko.co/en/sentence/zgH2RnYQ-5nK)・[公式紹介](https://gochiusa.com/chara/syaro.html)。
 - 千夜に気の合う友達ができたことを喜び、ココアにこれからも千夜と仲良くしてほしいと伝える。[第10羽 16:11](https://nadeshiko.co/en/sentence/5cJnNZ_3J9mU)・[第10羽 16:15](https://nadeshiko.co/en/sentence/-1q9yzu2wqgX)
+
+### 原作の進級と身長
+
+| 人物 | 原作序盤 → 進級後 | 身長：初期 → 後年の資料 |
+|---|---|---|
+| ココア | 高1 → 高2 → 高3。千夜とは高1・高2で同じクラス、高3で別クラス | 154 → 156cm |
+| チノ | 中2 → 中3 → 高1。進学先はココアと同じ高校で、新しいクラスではフユと同級 | 144 → 149cm |
+| リゼ | 高2 → 高3 → 大学1年 | 初期160cm。変更値は記載なし |
+| 千夜 | 高1 → 高2 → 高3 | 157 → 158cm |
+| シャロ | 高1 → 高2 → 高3 | 151 → 153cm |
+
+進級は原作の時系列。[芳文社のチノ進学回紹介](https://www.dokidokivisual.com/magazine/kirara-max/2020/08/10810/)・[進級祝いの回](https://www.dokidokivisual.com/magazine/kirara-max/2020/11/10813/)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)。後年の身長は、[ごちうさ展 Café Lumière](https://gochiusa-exhibition.com/)のパンフレットを参照した[身長資料](https://note.com/botamochi129/n/nd47bd4ffb8bc)および[秋空ねっとの設定索引](https://akizoranet.blog.fc2.com/blog-entry-473.html)による。パンフレット本文は未確認。
 
 ## 2. 呼称と口調
 
@@ -176,6 +208,109 @@ TV第1期の同じ場面の短い往復。〔状況〕は要約、「　」の�
 - **ココア**「チノちゃん さっき 何て言ったの?」 [23:31](https://nadeshiko.co/en/sentence/KxjboekavbOS)
 - **チノ**「何も言ってません!」 [23:31](https://nadeshiko.co/en/sentence/KxjboekavbOS)
 
+
+### 口調が分かる実際の掛け合い｜第1期から13例
+
+以下は台詞の抜粋。長い場面は、冒頭と末尾のリンクから前後を追える。各台詞の時刻にも字幕と場面画像へのリンクを付けた。
+
+#### 1. レジの先輩と、暗算の得意な新人｜第1羽
+場面：[11:03](https://nadeshiko.co/en/sentence/vVvuQh0AXjkn)〜[12:10](https://nadeshiko.co/en/sentence/QnSxCChrZaQy)
+
+- **リゼ**「ココア 430円のブレンドコーヒーを- 29杯 頼んだら いくらになる?」 [11:57](https://nadeshiko.co/en/sentence/Kbm2zYzJtFpc)
+- **ココア**「1万2,470円だよ あっ...」 [12:03](https://nadeshiko.co/en/sentence/JNzynycSDeTO)
+- **ココア**「私も 何か特技あったらなぁ」 [12:07](https://nadeshiko.co/en/sentence/XTwF8Lx1BvcM)
+- **リゼ**「こいつ 意外な特技を...」 [12:10](https://nadeshiko.co/en/sentence/QnSxCChrZaQy)
+
+#### 2. 甘兎庵のお品書きが読めるココア｜第2羽
+場面：[17:51](https://nadeshiko.co/en/sentence/b-6-BdPvX6ZB)〜[19:10](https://nadeshiko.co/en/sentence/J5eKBv5mVQMF)
+
+- **リゼ**「何だ? この 漫画の必殺技みたいなメニューは...」 [17:55](https://nadeshiko.co/en/sentence/uv-x_wfUDkT0)
+- **ココア**「わあ! 抹茶パフェもいいし クリームあんみつも 白玉も捨て難いな」 [18:00](https://nadeshiko.co/en/sentence/5pItqN-ELNaQ)
+- **リゼ**「分かるのか?」 [18:05](https://nadeshiko.co/en/sentence/bOjWKJbZi18H)
+
+#### 3. シャロが客に合わせてお茶を選ぶ｜第3羽
+場面：[12:32](https://nadeshiko.co/en/sentence/BTtAjPDjjyyk)〜[12:51](https://nadeshiko.co/en/sentence/VCBLbB_bLfPK)
+
+- **シャロ**「チノちゃんは 甘い香りで飲みやすい- カモミールは どう?」 [12:46](https://nadeshiko.co/en/sentence/tibPoWfsRKhd)
+- **チノ**「子供じゃないです」 [12:46](https://nadeshiko.co/en/sentence/tibPoWfsRKhd)
+- **シャロ**「リゼ先輩は 最近 眠れないって言ってましたから- ラベンダーがオススメです」 [12:51](https://nadeshiko.co/en/sentence/VCBLbB_bLfPK)
+- **リゼ**「ほう...」 [12:51](https://nadeshiko.co/en/sentence/VCBLbB_bLfPK)
+
+#### 4. リゼが淹れたコーヒーを飲む前のシャロ｜第3羽
+場面：[15:31](https://nadeshiko.co/en/sentence/5HRvXY9orHjX)〜[16:16](https://nadeshiko.co/en/sentence/S5GXwPoYOPN5)
+
+- **リゼ**「お待たせ コーヒー苦手なのに 大丈夫か?」 [15:31](https://nadeshiko.co/en/sentence/5HRvXY9orHjX)
+- **シャロ**「す... 少しなら平気です」 [15:35](https://nadeshiko.co/en/sentence/Mcdd4KPC8qs3)
+- **シャロ（心の声）**「先輩が入れてくれたコーヒーだもの」 [15:41](https://nadeshiko.co/en/sentence/6CZgt0yy_D6t)
+
+#### 5. チノに似合う制服｜第4羽
+場面：[18:18](https://nadeshiko.co/en/sentence/aefl260lF9zg)〜[18:35](https://nadeshiko.co/en/sentence/5qe7LL4_E8dK)
+
+- **ココア**「チノちゃんには セーラー服が似合うよ」 [18:24](https://nadeshiko.co/en/sentence/F5DfwZiMcGAq)
+- **シャロ**「ブレザーのほうが絶対かわいいわよ」 [18:24](https://nadeshiko.co/en/sentence/F5DfwZiMcGAq)
+- **千夜**「私は袴姿がいいと思うの」 [18:30](https://nadeshiko.co/en/sentence/5tct57DzLDCM)
+- **シャロ**「いつの時代よ!」 [18:30](https://nadeshiko.co/en/sentence/5tct57DzLDCM)
+
+#### 6. 千夜が甘兎庵でリゼを迎える｜第5羽
+場面：[12:51](https://nadeshiko.co/en/sentence/OoiQU-lXKPbq)〜[13:21](https://nadeshiko.co/en/sentence/m6ymLuvyYrXM)
+
+- **千夜**「リゼちゃんが来てくれるから ミリタリー月間にしようと思うの」 [12:59](https://nadeshiko.co/en/sentence/3jXr0EuGMVjm)
+- **リゼ**「しなくていい!」 [12:59](https://nadeshiko.co/en/sentence/3jXr0EuGMVjm)
+- **千夜**「抹茶の迷彩ラテアートよ」 [13:05](https://nadeshiko.co/en/sentence/7R6MnG4ebtx2)
+- **リゼ**「悪くはないが 気持ち悪い!」 [13:07](https://nadeshiko.co/en/sentence/GTV59GjVUp0m)
+
+#### 7. 友達のことを千夜に相談するチノ｜第6羽
+場面：[16:30](https://nadeshiko.co/en/sentence/IigNcyYr5BuF)〜[17:11](https://nadeshiko.co/en/sentence/PtQFXIl8q2bN)
+
+- **チノ**「それに モヤモヤするんです」 [16:38](https://nadeshiko.co/en/sentence/g3uJazSDl4Sz)
+- **千夜**「嫉妬してるのね」 [16:42](https://nadeshiko.co/en/sentence/Ugslyr-4pI_v)
+- **チノ**「嫉妬? 誰にですか?」 [16:44](https://nadeshiko.co/en/sentence/kKJDWbfo3_1-)
+- **千夜**「自覚がないのね」 [16:44](https://nadeshiko.co/en/sentence/kKJDWbfo3_1-)
+
+#### 8. シャロの家が知られたあと｜第7羽
+場面：[20:17](https://nadeshiko.co/en/sentence/smmb9JQ3PqgS)〜[21:06](https://nadeshiko.co/en/sentence/Q0py0cZ6Nc3V)
+
+- **リゼ**「そっか ウチの学校の 特待生って シャロだったんだな」 [20:28](https://nadeshiko.co/en/sentence/wJ9KYe2fGboa)
+- **シャロ**「その... 言いだせなくて」 [20:28](https://nadeshiko.co/en/sentence/wJ9KYe2fGboa)
+- **リゼ**「よし フェアになるよう- 私の秘密も教えよう」 [20:35](https://nadeshiko.co/en/sentence/E82hKlZMpCni)
+- **シャロ**「えっ?」 [20:35](https://nadeshiko.co/en/sentence/E82hKlZMpCni)
+
+#### 9. チェスの賭けに巻き込まれるココア｜第8羽
+場面：[08:21](https://nadeshiko.co/en/sentence/F37uQ_9m2ET9)〜[08:52](https://nadeshiko.co/en/sentence/6uUzMU0a4n8K)
+
+- **チノ**「ココアさんに 私を『お姉さん』と 呼んでもらうことにしましょう」 [08:43](https://nadeshiko.co/en/sentence/HUmPEz0fbOB9)
+- **ココア**「なんで巻き込まれてるの?」 [08:43](https://nadeshiko.co/en/sentence/HUmPEz0fbOB9)
+- **千夜**「まずは息止め勝負!」 [08:52](https://nadeshiko.co/en/sentence/6uUzMU0a4n8K)
+
+#### 10. 芝居のために上品さを学びたいリゼ｜第9羽
+場面：[09:18](https://nadeshiko.co/en/sentence/5nAlKU1tmNUj)〜[09:36](https://nadeshiko.co/en/sentence/eRqydrc-UyeR)
+
+- **リゼ**「お面は関係ないぞ」 [09:24](https://nadeshiko.co/en/sentence/edTpVPHEi7F4)
+- **シャロ**「違うんですか?」 [09:24](https://nadeshiko.co/en/sentence/edTpVPHEi7F4)
+- **リゼ**「シャロに習いたいのは上品さなんだ コツを教えてくれ」 [09:28](https://nadeshiko.co/en/sentence/pgZRfLH2n5AF)
+- **シャロ**「コ... コツと言われても...」 [09:33](https://nadeshiko.co/en/sentence/Ml1YfvLK1Uss)
+
+#### 11. 千夜のことを頼むシャロと、シャロのことを頼む千夜｜第10羽
+場面：[16:11](https://nadeshiko.co/en/sentence/5cJnNZ_3J9mU)〜[16:42](https://nadeshiko.co/en/sentence/0wbGUYzKC3j_)
+
+- **シャロ**「これからも仲良くしてあげてね」 [16:15](https://nadeshiko.co/en/sentence/-1q9yzu2wqgX)
+- **ココア**「えっ? お湯流す音で聞こえなかったよ」 [16:17](https://nadeshiko.co/en/sentence/CGMHFrGlQCAL)
+- **シャロ**「どっちにしろ恥ずかしい...」 [16:23](https://nadeshiko.co/en/sentence/bgGNWUspnu0p)
+- **千夜（別の場面）**「これからも仲良くしてあげてね」 [16:40](https://nadeshiko.co/en/sentence/qjYJLaLoOeux)
+
+#### 12. 仕事帰りに手伝いへ入るシャロ｜第11羽
+場面：[11:45](https://nadeshiko.co/en/sentence/v_74nT294p9A)〜[13:25](https://nadeshiko.co/en/sentence/fqlo9qJjhdDW)
+
+- **シャロ**「よ... ようやく お仕事から 解放されたと思ってたのに」 [12:01](https://nadeshiko.co/en/sentence/HC0oJlFH5UDR)
+- **ココア**「シャロちゃんは座ってていいよ」 [12:06](https://nadeshiko.co/en/sentence/njXznPZDZC4n)
+- **シャロ**「座ってろ ...ですって?」 [12:09](https://nadeshiko.co/en/sentence/StYaGxIWrnmP)
+- **シャロ**「そんなの 自分自身を許せないわ!」 [12:12](https://nadeshiko.co/en/sentence/fdYdKiBTDMaM)
+
+#### 13. 風邪を引いたシャロに付き添う千夜｜第12羽
+場面：[15:12](https://nadeshiko.co/en/sentence/SPYTmhPZunJq)〜[15:39](https://nadeshiko.co/en/sentence/Kc6MhCx_og1E)
+
+- **シャロ**「何してんの?」 [15:38](https://nadeshiko.co/en/sentence/CR71DBS8K6zs)
+- **千夜**「寝るまで いるわ この本 読み終わるのに 時間かかるし」 [15:39](https://nadeshiko.co/en/sentence/Kc6MhCx_og1E)
 
 ## 5. TV第1期 全12羽｜出来事・会話の時系列
 
@@ -322,6 +457,13 @@ TV第1期の同じ場面の短い往復。〔状況〕は要約、「　」の�
 | **原作8〜10巻** | 8巻で旅に出る。9巻は帰郷後の進級、10巻ではフユらが街で暮らす。日本語Wikipediaの原作参照では9巻93頁にココア・千夜のクラス分け、9巻96頁にチノとフユの新クラスの記載がある。該当頁は試し読みでは未確認。[芳文社8巻](https://www.dokidokivisual.com/comics/4983/)・[9巻](https://www.dokidokivisual.com/comics/5214/)・[10巻](https://www.dokidokivisual.com/comics/5410/)・[原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物) |
 | **原作12〜14巻** | 12巻は文化祭、13巻はハロウィン、14巻はラビットハウスのクリスマスコンサート。[芳文社12巻](https://www.dokidokivisual.com/comics/5750/)・[13巻](https://www.dokidokivisual.com/comics/12531/)・[14巻](https://www.dokidokivisual.com/comics/13589/) |
 
+### 原作後半の進路
+
+- **ココア：** 初期はいくつもの職業を口にするが、後にパン職人に絞り、高校卒業後は百の橋と輝きの都で修業することを考える。[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **チノ：** ココアと同じ高校へ進む。バリスタになる目標に加え、祖父の店を継ぎながら、自分なりの喫茶店にしていきたいと考える。[芳文社のチノ進学回紹介](https://www.dokidokivisual.com/magazine/kirara-max/2020/08/10810/)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **リゼ：** 高校を卒業して大学に進む。小学校教員を目指すのは高校在学中に語っている。[BLOOM第8羽](https://gochiusa.com/bloom/story/08.html)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+- **千夜とシャロ：** 千夜は甘兎庵で働きながら地元の大学へ進むことを考える。シャロは都会の国立大学を志望し、その話を聞いた千夜は動揺する。[きららMAX 2021年11月号](https://www.dokidokivisual.com/magazine/kirara-max/2021/11/10825/)・[Wikipediaの原作参照](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)
+
 ### 原作の公開ページで確認した場面
 
 ページ番号は紙版ではなくCOMIC FUZの試し読み画面の表示。以下は台詞の引用ではなく、人物と出来事の記録。
@@ -343,4 +485,5 @@ TV第1期の同じ場面の短い往復。〔状況〕は要約、「　」の�
 
 - TV第1期の時刻と会話：[Nadeshiko](https://nadeshiko.co/en/media/gochuumon-wa-usagi-desu-ka)の公開字幕2,314件、全12羽。各リンク先は字幕の開始時刻。個別の発話は前後の場面画像と文脈で照合。
 - 原作：[芳文社のコミックス一覧](https://www.dokidokivisual.com/comics/?f=Koi)、[第1巻試し読み](https://comic-fuz.com/book/viewer/113)、[マンガペディア](https://mangapedia.com/ご注文はうさぎですか？-siwiz0wj9)の初期巻のあらすじ・人物紹介。
+- 追加プロフィール：[シリーズ公式の人物紹介](https://gochiusa.com/chara/)、[TV第2期公式の各話紹介](https://gochiusa.com/02/story/index.html)、[ごちうさ展 Café Lumière](https://gochiusa-exhibition.com/)。原作の本文を直接確認していない設定は、原作への参照を持つ補助資料を項目ごとに示した。
 - 補助資料：[Wikipediaの主要人物と原作脚注](https://ja.wikipedia.org/wiki/ご注文はうさぎですか%3F#主要人物)、[アニヲタWiki](https://w.atwiki.jp/aniwotawiki/pages/28649.html)、[呼称Wiki](https://w.atwiki.jp/charactercall/pages/17.html)、[秋空ねっとの原作ページ索引](https://akizoranet.blog.fc2.com/blog-entry-473.html)。ピクシブ百科事典は本文未確認、英語Fandomは検索抜粋のみのため採録なし。
