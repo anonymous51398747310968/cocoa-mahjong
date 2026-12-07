@@ -38,7 +38,7 @@ const cafe: Cmd[] = [show('cocoa', 'center'), show('chino', 'left'), show('rize'
 // 東1局の流れ(続きからの舞台づくりでも、ここまでを並べ直す)
 const K_A: Cmd[] = [draw(2), discard(2, 'z6'), draw(3), discard(3, 'm6')];
 const K_B: Cmd[] = [...K_A, draw(0, 'z2'), three('riichi', { seat: 0 }), discard(0, 'z2')];
-const K_C: Cmd[] = [...K_B, draw(1), discard(1, 's1'), draw(2), discard(2, 'p9'), draw(3), discard(3, 'm9'), three('ron', { from: 3 })];
+const K_C: Cmd[] = [...K_B, draw(1), discard(1, 's1'), draw(2), discard(2, 'p9'), draw(3), discard(3, 'm9'), three('ron', { from: 3 }), three('riichiBack', { seat: 0 })];
 
 /** 東1局の場を、moves まで進めた形で作る。turnSeat は、その場面に入ったときに光っている番の席 */
 const kyoku = (moves: Cmd[], turnSeat: number | null = null, view = 'table'): Cmd[] => [
@@ -138,7 +138,7 @@ export const chapter4: Chapter = {
     term('riichi'),
     cocoa('あと1枚であがれる形のときに\n「リーチ」って宣言すると役になるの。'),
     chino('言うだけで役になるんですか？'),
-    cocoa('条件があるよ。まず\n1000点を卓に出すこと。'),
+    cocoa('条件があるよ。まず持ち点から\n1000点の点棒を卓に出すこと。'),
     cocoa('それから手牌が\n「[門前|メンゼン]」であること。'),
     term('menzen'),
     cocoa('手を作っている途中で人の捨て牌をもらわず\n自分で引いた牌だけで作ることだよ。'),
@@ -163,8 +163,9 @@ export const chapter4: Chapter = {
     three('view', { name: 'table' }),
     cocoa('リーチの牌は横にして置くの。\nリーチしたよ、っていう合図だよ！'),
     three('view', { name: 'center' }),
-    cocoa('1000点の棒も\n真ん中の手前に出したよ。'),
-    chino('最初の25000点から1000点減って\n24000点になりましたね。'),
+    cocoa('1000点の点棒も\n真ん中の手前に出したよ。'),
+    chino('赤い点が1つ……\n前に教わった1000点の点棒ですね。'),
+    rize('持ち点は25000点から1000点減って\n24000点になったわけだな。'),
 
     // ---- リーチでロン ----
     scene('riichiRon', kyoku(K_B, 0)),
@@ -193,6 +194,13 @@ export const chapter4: Chapter = {
     chino('……またやられました。', { emote: 'sweat' }),
     cocoa('さっきはロンできなかったのに\n今度はあがれたね！', { face: 'smile' }),
     rize('リーチという役が\nついたからだな！'),
+    three('view', { name: 'center' }),
+    chino('リーチで出した1000点の点棒は\nどうなるんですか？', { emote: 'question' }),
+    cocoa('その局であがった人がもらえるよ。\n今回は{n}があがったから\nちゃんと手元に戻ってくるね！'),
+    three('riichiBack', { seat: 0 }),
+    rize('持ち点が25000点に戻ったな。\nあがれなければ戻ってこないのか……', { emote: 'sweat' }),
+    cocoa('そう！　ほかの人があがったら\nその人のものになっちゃうの。'),
+    three('view', { name: 'table' }),
 
     // ---- メンゼンツモ ----
     scene('tsumo', kyoku(K_C)),
@@ -326,7 +334,7 @@ export const chapter4: Chapter = {
     ]),
     cocoa('お見事！　ひっかけにも強いね！\n第5問！　リーチするとき卓に出す点数は？', { face: 'smile' }),
     quiz(['100点', '◎1000点', '10000点'], [
-      cocoa('棒を1本出したよね。\n{n}の点数はいくつ減ったかな？'),
+      cocoa('点棒を1本出したよね。\n{n}の持ち点はいくつ減ったかな？'),
     ]),
     three('lay', { rows: [TEST_TANYAO] }),
     cocoa('ラスト問題！　リーチしていないこの手牌。\n人の捨て牌でロンできるかな？'),
@@ -347,7 +355,7 @@ export const chapter4: Chapter = {
     cocoa('今日もよくがんばったね！\n覚えた4つの役をふりかえろう！', { face: 'smile', jump: true }),
     cocoa('あがるには形のほかに「[役|ヤク]」が\n1つ以上いるの。ドラは役じゃないよ。'),
     chino('「[門前|メンゼン]」は途中で人の捨て牌を\nもらわずに手牌を作ることですね。'),
-    rize('門前であと1枚の形なら「リーチ」。\n1000点を出して手牌は変えられない。'),
+    rize('門前であと1枚の形なら「リーチ」。\n1000点の点棒を出して手牌は変えられない。'),
     cocoa('門前のままツモであがると\n「メンゼンツモ」！'),
     three('mat'),
     { t: 'mode3d', on: true },

@@ -90,6 +90,8 @@ export class Field {
   private scores = [25000, 25000, 25000, 25000];
   /** リーチした人(次に捨てる牌を横にする)と、横にした捨て牌の番号 */
   private riichiNext = [false, false, false, false];
+  /** リーチで卓に出した1000点の棒(席ごと) */
+  private riichiSticks: (THREE.Group | null)[] = [null, null, null, null];
   private sideways: Set<number>[] = [new Set(), new Set(), new Set(), new Set()];
   private round = '東1局';
   built = false;
@@ -113,6 +115,7 @@ export class Field {
     this.arrows = null;
     this.scores = [25000, 25000, 25000, 25000];
     this.riichiNext = [false, false, false, false];
+    this.riichiSticks = [null, null, null, null];
     this.sideways = [new Set(), new Set(), new Set(), new Set()];
     this.built = false;
   }
@@ -284,10 +287,32 @@ export class Field {
     stick.position.copy(home);
     stick.position.y += 3;
     this.host.group.add(stick);
+    this.riichiSticks[seat] = stick;
     sfx('pop');
     return this.host.tween(0.45, (e) => {
       stick.position.y = home.y + 3 * (1 - e);
     }, easeOut);
+  }
+
+  /**
+   * リーチで出した1000点の棒が、その人の手元に戻る(リーチした人が、その局であがったとき)。
+   * 棒を自分の側へ引いて消し、点数を1000もどす
+   */
+  riichiBack(seat: number): Promise<void> {
+    const stick = this.riichiSticks[seat];
+    if (!stick) return Promise.resolve();
+    this.riichiSticks[seat] = null;
+    this.scores[seat] += 1000;
+    const from = stick.position.clone();
+    const to = local(seat, 0, 0.6, PANEL / 2 + 3.2);
+    sfx('pop');
+    return this.host.tween(0.6, (e) => {
+      stick.position.lerpVectors(from, to, e);
+      stick.scale.setScalar(1 - 0.85 * e);
+    }, easeOut).then(() => {
+      stick.removeFromParent();
+      this.drawPanel();
+    });
   }
 
   /** ロン: seat の最後の捨て牌をもらって、自分の手牌の右に置く */

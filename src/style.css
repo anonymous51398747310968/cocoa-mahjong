@@ -105,6 +105,8 @@ button { font-family: inherit; cursor: pointer; }
 .prop svg { display: block; height: auto; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 14px 14px rgba(80,50,30,.3)); }
 .prop.at-front { bottom: 316px; }
 .prop.at-front svg { width: 290px; }
+/* 横に長い小物(点棒)は、模様が見える大きさに */
+.prop.at-front svg.wide { width: 400px; }
 .prop.at-held { bottom: 332px; }
 .prop.at-held svg { width: 380px; }
 /* 生成した小物の絵(props/)。余白は切ってあるので、下の線がそのまま置いた位置になる */

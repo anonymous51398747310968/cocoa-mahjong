@@ -21,7 +21,7 @@ export interface SayOpt {
 export const THREE_ACTS = [
   'box', 'boxOpen', 'boxLook', 'boxPick', 'mat', 'lay', 'arrange', 'label', 'focus', 'hl', 'clear', 'tableau',
   // 場(第3章から)
-  'fieldPrep', 'field', 'deal', 'draw', 'discard', 'meld', 'rinshan', 'ron', 'dora', 'round', 'view', 'arrows', 'riichi', 'pondHl',
+  'fieldPrep', 'field', 'deal', 'draw', 'discard', 'meld', 'rinshan', 'ron', 'dora', 'round', 'view', 'arrows', 'riichi', 'riichiBack', 'pondHl',
 ] as const;
 export type ThreeAct = (typeof THREE_ACTS)[number];
 /**
