@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sfx } from './audio';
+import { BOX_OUT_D, BOX_OUT_W, BOX_TOP_Y, buildBoxSet, type BoxSet } from './boxset';
 import { Field } from './field';
 import { canvasFont, waitGlyphs } from './fonts';
 import type { ThreeAct } from './script';
@@ -82,7 +83,8 @@ export class Table {
   private boxGroup = new THREE.Group();
   private matGroup = new THREE.Group();
   private extra = new THREE.Group();
-  private lid = new THREE.Group();
+  /** オープニングの麻雀セット(最初に箱を出すときに組み立てる) */
+  private box: BoxSet | null = null;
   private assist = true;
   private shift = 0.13;
   private bufW = 1920;
@@ -190,6 +192,7 @@ export class Table {
     this.boxGroup.traverse((o) => { if (o.userData.tile) all.push(o.userData.tile as TileObj); });
     this.extra.traverse((o) => { if (o.userData.tile) all.push(o.userData.tile as TileObj); });
     for (const t of all) t.face.map = tileTexture(t.code, on);
+    if (this.box) this.box.mark.map = tileTexture('z1', false);
   }
 
   /** 図柄のキャッシュを消したあと、表示中の牌に描き直した図柄を貼り直す */
@@ -429,57 +432,18 @@ export class Table {
     this.matGroup.add(top, rim, edge, mat);
   }
 
+  /** カウンター(麻雀セットを置く台)。セットの中身は、最初に箱を出すときに組み立てる(ensureBox) */
   private buildBox(): void {
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(70, 1, 40), new THREE.MeshPhysicalMaterial({ map: this.woodTexture('#e6bd90', '#b98258', 5), roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.35 }));
-    counter.position.y = -0.5;
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(170, 1, 120), new THREE.MeshPhysicalMaterial({ map: this.woodTexture('#e6bd90', '#b98258', 11), roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.35 }));
+    counter.position.set(0, -0.5, -18);
     counter.receiveShadow = true;
-    const wood = new THREE.MeshPhysicalMaterial({ map: this.woodTexture('#c08a5e', '#8a5a3c', 1), roughness: 0.5, clearcoat: 0.3 });
-    const inner = new THREE.MeshStandardMaterial({ color: '#7d4f8a', roughness: 0.95 });
-    const W = 10.6;
-    const D = 6.9;
-    const Hh = 1.15;
-    const th = 0.4;
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(W + th * 2, 0.2, D + th * 2), inner);
-    floor.position.y = 0.1;
-    floor.receiveShadow = true;
-    const mk = (w: number, d: number, x: number, z: number): THREE.Mesh => {
-      const m = new THREE.Mesh(new RoundedBoxGeometry(w, Hh, d, 3, 0.12), wood);
-      m.position.set(x, Hh / 2, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      return m;
-    };
-    const walls = [
-      mk(W + th * 2, th, 0, -(D + th) / 2),
-      mk(W + th * 2, th, 0, (D + th) / 2),
-      mk(th, D, -(W + th) / 2, 0),
-      mk(th, D, (W + th) / 2, 0),
-    ];
-    // ふた。奥の辺を軸に開く
-    this.lid.position.set(0, Hh, -(D + th * 2) / 2);
-    const lidMesh = new THREE.Mesh(new RoundedBoxGeometry(W + th * 2 + 0.2, 0.4, D + th * 2 + 0.2, 3, 0.14), wood);
-    lidMesh.position.set(0, 0.2, (D + th * 2) / 2);
-    lidMesh.castShadow = true;
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshStandardMaterial({ color: '#f1cfa6' }));
-    knob.position.set(0, 0.5, D + th * 2 - 0.5);
-    this.lid.add(lidMesh, knob);
+    this.boxGroup.add(counter);
+  }
 
-    const rows: string[][] = [
-      ALL_CODES.slice(0, 9),
-      ALL_CODES.slice(9, 18),
-      ALL_CODES.slice(18, 27),
-      [...ALL_CODES.slice(27, 34), 'p1', 's1'],
-    ];
-    const gx = 1.08;
-    const gz = 1.5;
-    rows.forEach((row, ri) => row.forEach((code, ci) => {
-      const t = makeTile(code, this.assist);
-      t.group.rotation.x = -Math.PI / 2;
-      t.group.position.set(-4 * gx + ci * gx, 0.2 + TD / 2, -1.5 * gz + ri * gz);
-      t.home.copy(t.group.position);
-      this.boxGroup.add(t.group);
-    }));
-    this.boxGroup.add(counter, floor, ...walls, this.lid);
+  /** 麻雀セット(牌136枚と付属品)を組み立てる。オープニングでしか使わないので、最初に箱を出すときに1回だけ */
+  private ensureBox(): BoxSet {
+    if (!this.box) this.box = buildBoxSet(this.boxGroup, (base, line, repeat) => this.woodTexture(base, line, repeat), this.assist);
+    return this.box;
   }
 
   private clearTiles(): void {
@@ -524,6 +488,7 @@ export class Table {
     switch (name) {
       case 'box': return this.actBox();
       case 'boxOpen': return this.actBoxOpen();
+      case 'boxLook': return this.actBoxLook(String(args.part ?? 'all'));
       case 'boxPick': return this.actBoxPick();
       case 'mat': return this.actMat();
       case 'lay': return this.actLay(args.rows as string[][]);
@@ -562,9 +527,10 @@ export class Table {
   private actBox(): Promise<void> {
     this.finishAll();
     this.clearTiles();
+    const box = this.ensureBox();
     this.matGroup.visible = false;
     this.boxGroup.visible = true;
-    this.lid.rotation.x = 0;
+    box.lid.rotation.x = 0;
     this.boxGroup.traverse((o) => {
       const t = o.userData.tile as TileObj | undefined;
       if (t) {
@@ -575,34 +541,55 @@ export class Table {
     });
     this.shift = 0.13;
     this.applyShift();
-    this.camera.position.set(0, 7.5, 14);
-    this.look.set(0, 0.6, 0);
+    // ふたを閉じた箱を、ななめ上から(箱の幅が画面の7割ほど)
+    const d = BOX_OUT_W * 1.36;
+    this.camera.position.set(0, 1.1 + d * 0.44, d * 0.9);
+    this.look.set(0, 1.1, 0);
     return Promise.resolve();
   }
 
+  /** 箱の中の全体が、メッセージの枠の上に収まる見え方 */
+  private boxViewAll(): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    const look = V(0, BOX_TOP_Y - 0.4, 0.4);
+    const d = Math.max(BOX_OUT_W * 1.0, BOX_OUT_D * 1.78);
+    const elev = 0.9;
+    return { pos: V(0, look.y + d * Math.sin(elev), look.z + d * Math.cos(elev)), look };
+  }
+
   private async actBoxOpen(): Promise<void> {
+    const box = this.ensureBox();
     sfx('open');
-    const cam = this.moveCam(V(0, 13.5, 7.2), V(0, 0.4, 0.2), 1.6);
-    await this.tween(1.0, (e) => { this.lid.rotation.x = -2.0 * e; }, easeOut);
+    const v = this.boxViewAll();
+    const cam = this.moveCam(v.pos, v.look, 1.6);
+    await this.tween(1.0, (e) => { box.lid.rotation.x = -2.0 * e; }, easeOut);
     await cam;
   }
 
+  /** 箱の中の見るところを変える。part: 'side' は付属品(点棒・サイコロ・親の目印)に寄る、'all' は全体に戻る */
+  private actBoxLook(part: string): Promise<void> {
+    const box = this.ensureBox();
+    if (part === 'side') {
+      // 箱の右からのぞきこむ(細長い仕切りが、画面の横いっぱいに入る)
+      const c = box.accCenter;
+      return this.moveCam(V(c.x + 7.4, c.y + 10.2, c.z), V(c.x - 0.5, c.y, c.z), 1.3);
+    }
+    const v = this.boxViewAll();
+    return this.moveCam(v.pos, v.look, 1.0);
+  }
+
   private async actBoxPick(): Promise<void> {
-    let target: TileObj | null = null;
-    this.boxGroup.traverse((o) => {
-      const t = o.userData.tile as TileObj | undefined;
-      if (t && t.code === 'z7') target = t;
-    });
-    if (!target) return;
-    const t = target as TileObj;
+    const t = this.ensureBox().pick;
     const g = t.group;
     const p0 = g.position.clone();
-    const p1 = V(0, 5.2, 2.4);
+    // カメラと見ている点を結ぶ線の上、カメラの手前へ持ち上げて、面をカメラに向ける
+    const dir = this.look.clone().sub(this.camera.position).normalize();
+    const p1 = this.camera.position.clone().addScaledVector(dir, 9.5);
+    const tilt = -Math.atan2(-dir.y, -dir.z);
     sfx('tile');
     await this.tween(1.1, (e) => {
       g.position.lerpVectors(p0, p1, e);
-      g.rotation.x = -Math.PI / 2 + (Math.PI / 2 - 1.05) * e;
-      g.scale.setScalar(1 + 1.1 * e);
+      g.rotation.x = -Math.PI / 2 + (Math.PI / 2 + tilt) * e;
+      g.scale.setScalar(1 + 0.7 * e);
     }, easeOut);
     sfx('sparkle');
     // ゆっくり左右に振って全体を見せる

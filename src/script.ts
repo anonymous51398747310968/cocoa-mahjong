@@ -19,7 +19,7 @@ export interface SayOpt {
  * 足すときは、ここと table.ts の act() の両方に書く(片方だけだと型チェックで止まる)
  */
 export const THREE_ACTS = [
-  'box', 'boxOpen', 'boxPick', 'mat', 'lay', 'arrange', 'label', 'focus', 'hl', 'clear', 'tableau',
+  'box', 'boxOpen', 'boxLook', 'boxPick', 'mat', 'lay', 'arrange', 'label', 'focus', 'hl', 'clear', 'tableau',
   // 場(第3章から)
   'fieldPrep', 'field', 'deal', 'draw', 'discard', 'meld', 'rinshan', 'ron', 'dora', 'round', 'view', 'arrows', 'riichi', 'pondHl',
 ] as const;
