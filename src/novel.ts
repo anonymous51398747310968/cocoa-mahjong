@@ -210,8 +210,10 @@ export class Novel {
   private revealOnAsk = false;
   /** 続きからの舞台づくりで、最後に通ったメッセージ(問題や選択肢から始めるとき、その問いかけを出しておく) */
   private lastSay: { c: Extract<Cmd, { t: 'say' }>; key: string } | null = null;
-  /** 舞台ができて、見せてよくなったとき(続きからは、作り終えてから) */
-  onStageReady: (() => void) | null = null;
+  /** 舞台ができて、見せてよくなったとき(続きからは、作り終えてから)。見せる演出(章の切り替えの幕)が終わる約束を返してよい */
+  onStageReady: (() => void | Promise<void>) | null = null;
+  /** 舞台を見せる演出(幕が開ききる)が終わる約束。章の札と、章の最初のメッセージは、これを待ってから出す */
+  private stageShown: Promise<void> = Promise.resolve();
   /** 章を最後まで進めたとき、舞台を片づける前に待つもの(章の切り替えの幕) */
   onChapterEnd: (() => Promise<void>) | null = null;
 
@@ -345,6 +347,7 @@ export class Novel {
     this.sceneId = fromScene ?? 'start';
     this.plainNext = false;
     this.revealOnAsk = false;
+    this.stageShown = Promise.resolve();
     // 前に遊んでいた章の文や選択肢が残らないように
     this.clearMsg();
     $('choices').innerHTML = '';
@@ -387,7 +390,7 @@ export class Novel {
           await this.showSay(this.lastSay.c, this.lastSay.key, id);
         }
         if (upto >= 0) this.revealOnAsk = true;
-        else this.revealStage();
+        else this.revealStage(true);
       }
       this.lastSay = null;
       await this.runBlock(ch.script, `${ch.id}:`, id, upto >= 0 ? upto : start, true);
@@ -476,13 +479,15 @@ export class Novel {
   }
 
   /** 舞台を見せる。続きからの舞台づくりで止めていた動きを、組み終えた形を一度計算させてから戻す */
-  private revealStage(): void {
+  private revealStage(head = false): void {
     const world = $('world');
     if (world.classList.contains('restoring')) {
       void world.offsetWidth;
       world.classList.remove('restoring');
     }
-    this.onStageReady?.();
+    const shown = Promise.resolve(this.onStageReady?.()).catch(() => undefined);
+    // 場面の頭から始めるときだけ、幕が開ききるのを待たせる(続きからは、止めたところをすぐ送れるように待たせない)
+    if (head) this.stageShown = shown;
   }
 
   private async exec(c: Cmd, key: string, id: number): Promise<void> {
@@ -568,7 +573,8 @@ export class Novel {
         persist();
         return;
       case 'card': {
-        await waitGlyphs('', c.main + (c.sub ?? ''));
+        // 章の切り替えの幕が開ききってから出す(開いていく途中の幕に重ねない)
+        await Promise.all([waitGlyphs('', c.main + (c.sub ?? '')), this.stageShown]);
         this.check(id);
         const el = $('card');
         el.innerHTML = `<div class="card-sub">${c.sub ?? ''}</div><div class="card-main">${c.main}</div>`;
@@ -899,6 +905,11 @@ export class Novel {
   private async say(c: Extract<Cmd, { t: 'say' }>, key: string, id: number): Promise<void> {
     const read = !!save.read[key];
     const plainShow = this.plainNext;
+    if (!plainShow) {
+      // 章の頭では、切り替えの幕が開ききってから出す(オープニングのように、札なしで始まる章のため)
+      await this.stageShown;
+      this.check(id);
+    }
     const { plain } = await this.showSay(c, key, id);
     const who = c.who;
     this.log.push({ who: who === 'narr' ? '' : CHARS[who].name, color: who === 'narr' ? '#8a6a55' : CHARS[who].dark, text: plain });

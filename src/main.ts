@@ -484,11 +484,12 @@ async function startChapter(id: string, sceneId?: string, at?: number): Promise<
   let fromAt = at;
   for (;;) {
     const ch = CHAPTERS[idx];
+    // 幕が開ききる約束を返す(章の札と最初のメッセージは、それを待って出る)
     novel.onStageReady = () => {
       novel.onStageReady = null;
       if (run !== startRun) return;
       $('title').classList.remove('on');
-      void openCurtain();
+      return openCurtain();
     };
     // 章を最後まで進めたら、片づける前に幕を閉じる(次の章も、タイトルも、幕が開いて見える)
     novel.onChapterEnd = () => closeCurtain();

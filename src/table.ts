@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { sfx } from './audio';
 import { Field } from './field';
 import { canvasFont, waitGlyphs } from './fonts';
+import type { ThreeAct } from './script';
 import { fastTest } from './testmode';
 import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileTexture, type TileObj } from './tiles';
 
@@ -519,7 +520,7 @@ export class Table {
 
   // ---- 演出の入口 ----
 
-  async act(name: string, args: any = {}): Promise<void> {
+  async act(name: ThreeAct, args: any = {}): Promise<void> {
     switch (name) {
       case 'box': return this.actBox();
       case 'boxOpen': return this.actBoxOpen();
@@ -550,8 +551,11 @@ export class Table {
       case 'arrows': return this.field.setArrows(args.on !== false);
       case 'riichi': return this.field.riichi((args.seat as number) ?? 0);
       case 'pondHl': return this.actPondHl((args.seat as number) ?? 0, (args.codes as string[]) ?? [], args.label as string | undefined);
-      default:
-        console.warn('unknown 3d act', name);
+      default: {
+        // THREE_ACTS に足した名前をここに書き忘れると、型チェックで止まる
+        const missing: never = name;
+        console.warn('unknown 3d act', missing);
+      }
     }
   }
 

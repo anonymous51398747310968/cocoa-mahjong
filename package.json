@@ -9,6 +9,7 @@
     "verify": "npm run typecheck && npm run check:text && npm run build",
     "play:full": "node scripts/shot.mjs dist/index.html x ./flow-full.mjs",
     "play:chapter": "node scripts/shot.mjs dist/index.html x ./flow-full.mjs",
+    "play:scene": "node scripts/shot.mjs dist/index.html x ./flow-scene.mjs",
     "play:resume": "node scripts/shot.mjs dist/index.html x ./flow-resume-diff.mjs",
     "play:panels": "node scripts/shot.mjs dist/index.html x ./flow-panels.mjs",
     "play:match": "node scripts/shot.mjs dist/index.html x ./flow-match.mjs",

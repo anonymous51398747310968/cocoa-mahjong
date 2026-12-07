@@ -1,8 +1,9 @@
 // シナリオの行の長さを確かめる。1行は全角26文字以内、1メッセージは3行以内。
 import { TERMS } from '../src/glossary';
 import { CHAPTERS } from '../src/scenario';
-import type { Cmd } from '../src/script';
+import { THREE_HIDDEN_OK, type Cmd } from '../src/script';
 import { BANTER_TABLE, LINE_TABLE } from '../src/match/lines';
+import { KEYS } from './shot-keys.mjs';
 
 declare const process: { exit(code: number): never };
 
@@ -49,6 +50,44 @@ function walk(cmds: Cmd[], where: string): void {
 for (const ch of CHAPTERS) {
   walk(ch.script, ch.id);
 }
+
+// 卓を隠したまま(mode3d が off のあいだ)の演出。動きのある演出は、卓が隠れているあいだ進まないので、
+// 終わるのを待つと先へ進めなくなる(速い進行の自動操作では、動きを飛ばすので気づけない)。
+// 章の頭は off。選択肢の先や、まちがえたときのヒントは、その問いの時点の状態から読む
+function hidden3d(cmds: Cmd[], where: string, on: boolean): boolean {
+  cmds.forEach((c, i) => {
+    const at = `${where}[${i}]`;
+    if (c.t === 'mode3d') on = c.on;
+    else if (c.t === 'three' && !on && !c.nowait && !THREE_HIDDEN_OK.includes(c.act)) {
+      bad++; console.log(`卓を隠したままの演出 ${at}: three('${c.act}') の前に mode3d を on にする`);
+    } else if (c.t === 'choice') {
+      // どの選択肢を通っても同じ状態で戻る書き方だけを認める
+      const ends = c.options.map((o, j) => hidden3d(o.then, `${at}.${j}`, on));
+      if (ends.some((e) => e !== ends[0])) { bad++; console.log(`選択肢で卓の出し入れがそろっていない ${at}`); }
+      on = ends[0] ?? on;
+    } else if (c.t === 'quiz' || c.t === 'pick') {
+      if (hidden3d(c.hint, `${at}.hint`, on) !== on) { bad++; console.log(`ヒントの中で卓の出し入れが変わる ${at}`); }
+    }
+  });
+  return on;
+}
+for (const ch of CHAPTERS) hidden3d(ch.script, ch.id, false);
+
+// 通しの自動操作(scripts/flow-full.mjs)が撮る目印の文が、その章の本文にあるか。
+// セリフを書きかえて目印が古くなったのを、ブラウザを動かさずに見つける。
+// 通しは選択肢の1つめだけを選ぶので、1つめの先のメッセージだけを見る。画面に出る形(ふりがなは本文のあとに続く)で比べる
+const shown = (s: string): string => s.replace(/\[([^|\]]+)\|([^\]]+)\]/g, '$1$2').replace(/\*/g, '').replace(/\n/g, '');
+const firstPath = (cmds: Cmd[]): string[] =>
+  cmds.flatMap((c) => (c.t === 'say' ? [shown(c.text)] : c.t === 'choice' ? firstPath(c.options[0]?.then ?? []) : []));
+for (const [id, keys] of Object.entries(KEYS)) {
+  const ch = CHAPTERS.find((c) => c.id === id);
+  if (!ch) { bad++; console.log(`目印の章が無い: ${id}`); continue; }
+  const says = firstPath(ch.script);
+  for (const [k, name] of keys) {
+    if (!says.some((t) => t.includes(k))) { bad++; console.log(`目印の文が本文に無い ${id} ${name}: ${k}(scripts/shot-keys.mjs を直す)`); }
+  }
+}
+for (const ch of CHAPTERS) if (!KEYS[ch.id]) { bad++; console.log(`目印が無い章: ${ch.id}(scripts/shot-keys.mjs に足す)`); }
 
 // 章の終わりの「まとめ」(scene 'matome' から章の終わりまで)に、その章で習った用語がすべて出てくるか
 const sayText = (cmds: Cmd[]): string =>

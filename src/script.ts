@@ -14,6 +14,22 @@ export interface SayOpt {
   sfx?: Sfx;
 }
 
+/**
+ * 3Dの卓の演出の名前(three() の1つめ)。ここに無い名前は型チェックで止まる。
+ * 足すときは、ここと table.ts の act() の両方に書く(片方だけだと型チェックで止まる)
+ */
+export const THREE_ACTS = [
+  'box', 'boxOpen', 'boxPick', 'mat', 'lay', 'arrange', 'label', 'focus', 'hl', 'clear', 'tableau',
+  // 場(第3章から)
+  'fieldPrep', 'field', 'deal', 'draw', 'discard', 'meld', 'rinshan', 'ron', 'dora', 'round', 'view', 'arrows', 'riichi', 'pondHl',
+] as const;
+export type ThreeAct = (typeof THREE_ACTS)[number];
+/**
+ * 卓を隠したまま(mode3d が off のあいだ)呼んでよい演出。動きが無く、すぐ終わるものだけ。
+ * ほかの演出は、卓が隠れているあいだは動きが進まず、終わるのを待つと先へ進めなくなる(check:text が確かめる)
+ */
+export const THREE_HIDDEN_OK: readonly ThreeAct[] = ['box', 'mat', 'fieldPrep'];
+
 export type Cmd =
   | ({ t: 'say'; who: Who; text: string } & SayOpt)
   | { t: 'choice'; options: { label: string; then: Cmd[] }[] }
@@ -27,7 +43,7 @@ export type Cmd =
   | { t: 'prop'; kind: string | null; held?: Who }
   | { t: 'fade'; dir: 'out' | 'in' }
   | { t: 'wait'; ms: number }
-  | { t: 'three'; act: string; args?: unknown; nowait?: boolean }
+  | { t: 'three'; act: ThreeAct; args?: unknown; nowait?: boolean }
   | { t: 'mode3d'; on: boolean }
   /**
    * 卓のまわりの顔枠。winds は席ごとの風(席は 0:自分 1:右 2:向かい 3:左、風は 0:東 1:南 2:西 3:北。東が親)、
@@ -65,7 +81,7 @@ export const wait = (ms: number): Cmd => ({ t: 'wait', ms });
 export const prop = (kind: string | null, held?: Who): Cmd => ({ t: 'prop', kind, held });
 /** 卓のまわりの顔枠に、席の風(東南西北)と番の印を出す。members は [右, 向かい, 左] の席のキャラ */
 export const seatMarks = (winds?: number[] | null, turn?: number | null, members?: [Who, Who, Who]): Cmd => ({ t: 'seats', on: true, winds, turn, members });
-export const three = (act: string, args?: unknown, nowait = false): Cmd => ({ t: 'three', act, args, nowait });
+export const three = (act: ThreeAct, args?: unknown, nowait = false): Cmd => ({ t: 'three', act, args, nowait });
 /** 自動セーブの区切り。setup は「つづきから」でここから再開するときだけ実行する */
 export const scene = (id: string, setup: Cmd[] = []): Cmd => ({ t: 'scene', id, setup });
 export const term = (id: string): Cmd => ({ t: 'term', id });

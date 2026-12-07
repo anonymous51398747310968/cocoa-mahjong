@@ -5,6 +5,7 @@
 // スクリーンショットの保存先は SHOT_DIR (既定は OS の一時フォルダ内の shots)。
 // ふだんは速い進行で動かす(window.__fastTest。演出の待ちをなくし、3Dは撮るときだけ描く)。
 // 間や動きの長さそのものを確かめたいときだけ SLOW=1 で、遊ぶときと同じ速さにする。
+// 流れが失敗したとき(投げたとき)と、ページでエラーや警告が出たときは、終了コード 1 で終わる。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,8 +61,23 @@ const shot = async (n) => {
 const settle = (ms) => (fast ? frames() : page.waitForTimeout(ms));
 const mod = await import(process.argv[4] ?? './flow-title.mjs');
 const t0 = Date.now();
-await mod.default(page, shot, { fast, settle });
+// 流れが途中で失敗した(投げた)とき、ページでエラーや警告が出たときは、失敗で終わる(終了コード 1)。
+// 「通った」と読みまちがえないように、最後の行に結果を書く
+let failed = null;
+try {
+  await mod.default(page, shot, { fast, settle });
+} catch (e) {
+  failed = e;
+  await page.screenshot({ path: path.join(shotDir, 'failed.png') }).catch(() => {});
+}
 console.log(`time: ${((Date.now() - t0) / 1000).toFixed(1)}s${fast ? '' : ' (SLOW)'}`);
 console.log('errors:', errors.length ? errors.join('\n') : 'none');
 console.log('screenshots:', shotDir);
 await browser.close();
+if (failed) console.log('FAILED:', failed?.message ?? String(failed));
+if (failed || errors.length) {
+  console.log(`result: NG (${failed ? '流れが失敗' : ''}${failed && errors.length ? '、' : ''}${errors.length ? 'ページのエラー ' + errors.length + ' 件' : ''})`);
+  process.exitCode = 1;
+} else {
+  console.log('result: OK');
+}
