@@ -30,7 +30,7 @@ export const chapter1: Chapter = {
     rize('先生、最初の指示をくれ。'),
     cocoa('リゼちゃんは素直でえらい！', { face: 'smile', emote: 'heart' }),
     chino('リゼさんまで乗らないでください……', { emote: 'sweat' }),
-    cocoa('最初の授業は、この子たちと仲良くなること！'),
+    cocoa('最初の授業は、この子たちと仲良くなること！', { face: 'smile' }),
     n('ココアは箱の中身をテーブルに広げはじめた。'),
 
     scene('pai', cafe),
@@ -38,13 +38,13 @@ export const chapter1: Chapter = {
     { t: 'mode3d', on: true },
     wait(400),
     three('lay', ALL),
-    cocoa('じゃーん！　これで全部の種類だよ。'),
+    cocoa('じゃーん！　これで全部の種類だよ。', { face: 'smile' }),
     cocoa('この四角い子たちのことを\n「[牌|パイ]」って呼ぶの。'),
     term('pai'),
     rize('パイ、か。よし覚えたぞ。'),
     cocoa('牌は全部で*34種類*！'),
     chino('34……多いですね。\n全部覚えられるでしょうか。', { emote: 'sweat' }),
-    cocoa('だいじょうぶ！\n仲間に分けるとたったの4つなんだよ。'),
+    cocoa('だいじょうぶ！\n仲間に分けるとたったの4つなんだよ。', { face: 'smile' }),
     cocoa('上の列から順番に見ていこうね。'),
 
     scene('man', onTable),
@@ -141,7 +141,7 @@ export const chapter1: Chapter = {
     three('hl', { codes: [] }),
     cocoa('字牌は7種類だけだから\nすぐ仲良くなれるよ。'),
     three('focus', {}),
-    cocoa('ここで抜き打ちチェック！', { emote: 'bang' }),
+    cocoa('ここで抜き打ちチェック！', { face: 'proud', emote: 'bang' }),
     cocoa('さっきの「いたずらっ子」、覚えてるかな？\n「1のソーズ」をえらんでね。'),
     pick('「1のソーズ」をえらんでね', ['s1'], [
       cocoa('竹の仲間なのに竹じゃない絵の牌だよ。\n上から3列目を探してみて！'),
@@ -174,7 +174,7 @@ export const chapter1: Chapter = {
     cocoa('「3のマンズ」なら\n「サンマン」って読むの。'),
     rize('暗号みたいで格好いいな！', { emote: 'sparkle' }),
     chino('一度には覚えられそうにないです……', { emote: 'sweat' }),
-    cocoa('今は覚えなくて平気だよ！\n「3のマンズ」でちゃんと通じるからね。'),
+    cocoa('今は覚えなくて平気だよ！\n「3のマンズ」でちゃんと通じるからね。', { face: 'smile' }),
     cocoa('用語集にも入れておいたから\n気になったときにのぞいてみてね。'),
 
     scene('test', onTable),
@@ -196,11 +196,11 @@ export const chapter1: Chapter = {
       cocoa('「白」はまっしろな牌だったよね。\n一番下の列を見てみて！'),
     ]),
     chino('不良品ではありませんでしたね。'),
-    cocoa('ふふっ、第3問いくよ！\n「2のピンズ」をえらんでね。'),
+    cocoa('ふふっ、第3問いくよ！\n「2のピンズ」をえらんでね。', { face: 'smile' }),
     pick('「2のピンズ」をえらんでね', ['p2'], [
       cocoa('ピンズは丸い模様の牌！\n丸が2つの牌を探してね。'),
     ]),
-    cocoa('はやいね〜！　第4問！\n「三元牌」をどれか1つえらんでね。'),
+    cocoa('はやいね〜！　第4問！\n「三元牌」をどれか1つえらんでね。', { face: 'smile' }),
     pick('「三元牌」を1つえらんでね', ['z5', 'z6', 'z7'], [
       cocoa('三元牌は字牌の右側の3つ。\n白・發・中だよ！'),
     ]),
@@ -220,7 +220,7 @@ export const chapter1: Chapter = {
     rize('見事だ。\n初日の特訓としては上出来だな！'),
 
     scene('table', onTable),
-    cocoa('がんばったごほうびに\nいいものを見せてあげる！'),
+    cocoa('がんばったごほうびに\nいいものを見せてあげる！', { face: 'smile' }),
     three('clear'),
     cocoa('本番では牌をこんなふうに並べるんだよ。\nえいっ！'),
     three('tableau'),

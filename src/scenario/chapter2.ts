@@ -48,10 +48,10 @@ export const chapter2: Chapter = {
     chino('四角い跡が並んでいますね。\nよく見たら「萬」の字に見えます……'),
     cocoa('えへへ……\n牌を並べて予習してたら寝ちゃった。', { emote: 'sweat' }),
     chino('牌を枕にする人は初めて見ました。', { emote: 'dots' }),
-    rize('まあ、それだけ準備してくれたんだな。\nありがとう、ココア。'),
+    rize('まあ、それだけ準備してくれたんだな。\nありがとう、ココア。', { face: 'smile' }),
     cocoa('ふふっ、おかげで\n今日の授業の準備はバッチリだよ！', { face: 'proud', jump: true }),
     rize('前回の続きだな。\n「ある形」にそろえた人の勝ち、だったか。'),
-    cocoa('そう！　今日はその形を教えるね。'),
+    cocoa('そう！　今日はその形を教えるね。', { face: 'smile' }),
     choice(
       ['楽しみ！', [cocoa('ふふっ、期待しててね！', { emote: 'note' })]],
       ['むずかしそう……', [cocoa('大丈夫！\nパズルみたいで楽しいんだよ。', { emote: 'heart' })]],
@@ -63,13 +63,13 @@ export const chapter2: Chapter = {
     { t: 'mode3d', on: true },
     wait(400),
     three('lay', { rows: [HAND1] }),
-    cocoa('じゃーん！\nこれが勝ちの形のひとつだよ。'),
+    cocoa('じゃーん！\nこれが勝ちの形のひとつだよ。', { face: 'proud' }),
     cocoa('自分の前に並べて持つ牌を\n「[手牌|テハイ]」って呼ぶの。'),
     term('tehai'),
     cocoa('手牌を決まった形にそろえることを\n「あがり」って言うんだよ。'),
     term('agari'),
     chino('……でも、ばらばらに見えます。', { emote: 'question' }),
-    cocoa('ふふっ、見ててね。\nこうやって分けてみると……'),
+    cocoa('ふふっ、見ててね。\nこうやって分けてみると……', { face: 'smile' }),
     three('arrange', { rows: [HAND1_G] }),
     rize('おお、5つに分かれた！', { emote: 'bang' }),
     three('focus', { at: ['0/0', '0/1', '0/2', '0/3'] }),
@@ -111,7 +111,7 @@ export const chapter2: Chapter = {
     cocoa('正解！\n6、7、8のピンズで順子だね。', { emote: 'heart' }),
     rize('待てよ。5のピンズでも\n順番になるんじゃないか？'),
     cocoa('さすがリゼちゃん、大正解！\n5、6、7でも順子になるんだよ。', { emote: 'sparkle' }),
-    cocoa('これで順子はバッチリだね！'),
+    cocoa('これで順子はバッチリだね！', { face: 'smile' }),
     chino('ココアさん。面子には\n2つの種類があると言っていましたよね。'),
     cocoa('あっ、そうそう！\nもう1つのほうも見てみよう！'),
 
@@ -131,7 +131,7 @@ export const chapter2: Chapter = {
     ]),
     cocoa('正解！　東・南・西は\n順番に見えるけど面子じゃないの。'),
     chino('なんだか意地悪な問題ですね……', { emote: 'sweat' }),
-    cocoa('えへへ、引っかからないように練習だよ！'),
+    cocoa('えへへ、引っかからないように練習だよ！', { face: 'smile' }),
     rize('順子と刻子。\n3枚の組はこの2つだけなんだな。'),
     cocoa('うん！　3枚の組はこれでおしまい。\n残るは2枚の組だけだよ。'),
 
@@ -199,10 +199,10 @@ export const chapter2: Chapter = {
       cocoa('1、2、3のピンズが2枚ずつあるよね。\n順子を2つ作れないかな？'),
     ]),
     three('arrange', { rows: [HAND4_G] }),
-    cocoa('お見事！\n同じ順子が2つ入っていたんだね。'),
+    cocoa('お見事！\n同じ順子が2つ入っていたんだね。', { face: 'smile' }),
     chino('並べ方を変えると隠れた形が見えてくる……\nパズルみたいでおもしろいです。', { face: 'smile' }),
     cocoa('やったー！　チノちゃんがハマってくれた！', { emote: 'heart' }),
-    chino('ハ、ハマってはいません。\nただ少し楽しいだけです。'),
+    chino('ハ、ハマってはいません。\nただ少し楽しいだけです。', { face: 'trouble' }),
 
     scene('test', onTable([['s3', 's4'], ['m5', 's7', 's5', 'p2', 's1']])),
     three('focus', {}),
@@ -215,7 +215,7 @@ export const chapter2: Chapter = {
     pick('上の2枚と順子になる牌をえらんでね', ['s5'], [
       cocoa('上の2枚は竹の絵のソーズ。\n竹の本数を数えて続きを探してみて！'),
     ]),
-    cocoa('ばっちり！　第2問はちょっと前の復習だよ！\n麻雀の牌は全部で何種類だったかな？'),
+    cocoa('ばっちり！　第2問はちょっと前の復習だよ！\n麻雀の牌は全部で何種類だったかな？', { face: 'smile' }),
     quiz(['27種類', '◎34種類', '136種類'], [
       cocoa('数牌が27種類で字牌が7種類。\n合わせると……？'),
     ]),
@@ -225,7 +225,7 @@ export const chapter2: Chapter = {
     pick('刻子の牌をえらんでね', ['z4'], [
       cocoa('刻子は同じ牌が3枚の組。\nペアの2枚とまちがえないでね！'),
     ]),
-    rize('よし、北の3枚組を見抜いたな！'),
+    rize('よし、北の3枚組を見抜いたな！', { face: 'smile' }),
     cocoa('第4問！\nあがりの形に雀頭のペアは\n何組入るかな？'),
     quiz(['◎1組(2枚)', '2組(4枚)', '4組(8枚)'], [
       cocoa('3枚の組を4つとペアを……？'),
@@ -239,7 +239,7 @@ export const chapter2: Chapter = {
     se('fanfare'),
     cocoa('全問クリア！\n{n}、もうパズル名人だね！', { emote: 'heart' }),
     chino('最後のひっかけ、私でも一瞬迷いました。\nすごいですね。'),
-    rize('今日の特訓も上出来だな！'),
+    rize('今日の特訓も上出来だな！', { face: 'smile' }),
 
     // まとめ: この章で習ったことを、全部もう一度だけ見せる
     scene('matome', onTable([HAND1])),

@@ -13,11 +13,16 @@ import type { TileObj } from './tiles';
 
 class Abort extends Error {}
 
-/**
- * 漫符から、そのセリフのあいだだけの顔(顔枠のアイコン用)。表情の指定(face)があれば、そちらが優先。
- * 指定の無い漫符(？や…)は、今の顔のまま。
- */
+/** 漫符から決まる顔。表情の指定(face)が無いセリフに使う。指定の無い漫符(？や…)は、ふつうの顔 */
 const EMOTE_FACE: Partial<Record<Emote, Face>> = { heart: 'smile', note: 'smile', sparkle: 'smile', sweat: 'trouble', bang: 'surprise' };
+
+/**
+ * セリフの顔は、そのセリフだけのもの。表情の指定 → 漫符から決まる顔 → ふつうの顔 の順に選ぶ。
+ * 前のセリフの顔は引きつがない(困った顔のまま何十行も続くのを防ぐ。2026-12-07 作者の指摘)
+ */
+export function lineFace(c: { face?: Face; emote?: Emote }): Face {
+  return c.face ?? (c.emote ? EMOTE_FACE[c.emote] : undefined) ?? 'normal';
+}
 
 /** 章で使う字を、本文の字(body)と、かざりの字(deco)に分けて集める。先読みに使う */
 function chapterGlyphs(script: Cmd[]): { body: string; deco: string; speakers: Set<Who> } {
@@ -176,6 +181,11 @@ export class Novel {
   private faces = new Map<Who, Face>();
   /** 卓のまわりの顔枠に、いま出している顔 */
   private seatFaces = new Map<Who, Face>();
+  /** 顔を変えたときのメッセージの番号。話していない人の顔は、次のメッセージまでで、ふつうに戻す */
+  private faceAt = new Map<Who, number>();
+  private msgCount = 0;
+  /** 最後に顔を決めたメッセージ(続きからで、同じメッセージを二度数えないため) */
+  private faceKey = '';
   private advance: (() => void) | null = null;
   private finishTyping: (() => void) | null = null;
   private curRead = false;
@@ -302,6 +312,9 @@ export class Novel {
     this.slots.clear();
     this.faces.clear();
     this.seatFaces.clear();
+    this.faceAt.clear();
+    this.msgCount = 0;
+    this.faceKey = '';
     this.seatMembers = ['rize', 'cocoa', 'chino'];
     $('prop').innerHTML = '';
     $('choices').innerHTML = '';
@@ -577,7 +590,7 @@ export class Novel {
   private async restoreExec(c: Cmd, key: string, id: number): Promise<void> {
     switch (c.t) {
       case 'say': {
-        if (c.face) await this.setFace(c.who, c.face);
+        await this.lineFaces(c, key);
         this.lastSay = { c, key };
         const { plain } = formatText(c.text, c.who);
         this.log.push({ who: c.who === 'narr' ? '' : CHARS[c.who].name, color: c.who === 'narr' ? '#8a6a55' : CHARS[c.who].dark, text: plain });
@@ -823,6 +836,7 @@ export class Novel {
   // ---- キャラクター ----
 
   private async showChar(who: Who, pos: Pos, face: Face, from?: 'left' | 'right'): Promise<void> {
+    this.faceAt.set(who, this.msgCount);
     let s = this.slots.get(who);
     if (!s) {
       const el = document.createElement('div');
@@ -840,6 +854,25 @@ export class Novel {
       s.pos = pos;
       await this.setFace(who, face);
     }
+  }
+
+  /**
+   * メッセージごとの顔。話す人はそのセリフの顔(lineFace)に。話していない人は、顔を変えたメッセージの次まで
+   * その顔(相手のセリフへの反応)で、そのあとは、ふつうの顔に戻す
+   */
+  private async lineFaces(c: Extract<Cmd, { t: 'say' }>, key: string): Promise<void> {
+    if (key === this.faceKey) return;
+    this.faceKey = key;
+    this.msgCount++;
+    const jobs: Promise<void>[] = [];
+    for (const [w, f] of this.faces) {
+      if (w !== c.who && f !== 'normal' && this.msgCount - (this.faceAt.get(w) ?? 0) >= 2) jobs.push(this.setFace(w, 'normal'));
+    }
+    if (c.who !== 'narr') {
+      this.faceAt.set(c.who, this.msgCount);
+      jobs.push(this.setFace(c.who, lineFace(c)));
+    }
+    await Promise.all(jobs);
   }
 
   private async setFace(who: Who, face: Face, force = false): Promise<void> {
@@ -904,7 +937,7 @@ export class Novel {
     this.slots.forEach((s) => { (s.el.querySelector('.emote') as HTMLElement).innerHTML = ''; });
     if (c.sfx && !plainShow) sfx(c.sfx);
     if (c.shake && !plainShow) this.shake();
-    if (c.face) await this.setFace(who, c.face);
+    await this.lineFaces(c, key);
     this.check(id);
     // 字を読み終えてから出す(読み終わる前に出すと、細い代わりの字から太い字に入れ替わって見える)
     const { html, plain } = formatText(c.text, who);
@@ -932,8 +965,8 @@ export class Novel {
       (name.querySelector('span') as HTMLElement).textContent = CHARS[who].name;
       name.style.setProperty('--c1', CHARS[who].color);
       name.style.setProperty('--c2', CHARS[who].dark);
-      // 顔枠は、表情の指定 → 漫符から決まる顔 → 今の顔 の順に選ぶ
-      const face = c.face ?? (c.emote ? EMOTE_FACE[c.emote] : undefined) ?? this.faces.get(who) ?? 'normal';
+      // 顔枠は、表情の指定 → 漫符から決まる顔 → ふつうの顔 の順に選ぶ(lineFace)
+      const face = lineFace(c);
       const html = await iconHtml(who, face);
       this.check(id);
       // 同じ人の顔が変わったときだけ、顔枠を弾ませる
