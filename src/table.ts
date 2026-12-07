@@ -281,6 +281,12 @@ export class Table {
         t.group.position.y = t.home.y + t.glow * (0.24 + 0.07 * Math.sin(time * 5)) + t.hover * 0.16;
       }
     }
+    for (const t of this.field.pondTiles) {
+      if (this.busy.has(t)) continue;
+      const pulse = 0.6 + 0.4 * Math.sin(time * 6);
+      t.body.emissive.setRGB(0.55 * t.glow * pulse, 0.36 * t.glow * pulse, 0.08 * t.glow * pulse);
+      t.group.position.y = t.home.y + t.glow * (0.24 + 0.07 * Math.sin(time * 5));
+    }
     this.onFrame?.(now);
     // 動作確認の速い進行では、頼まれたときだけ描く(ソフトウェア描画では1コマに0.3秒以上かかり、ほかの処理が止まるため)
     this.camera.lookAt(this.look);
@@ -541,6 +547,7 @@ export class Table {
       case 'view': return this.field.view(args.name ?? 'table');
       case 'arrows': return this.field.setArrows(args.on !== false);
       case 'riichi': return this.field.riichi((args.seat as number) ?? 0);
+      case 'pondHl': return this.field.hlPond((args.seat as number) ?? 0, (args.codes as string[]) ?? []);
       default:
         console.warn('unknown 3d act', name);
     }
