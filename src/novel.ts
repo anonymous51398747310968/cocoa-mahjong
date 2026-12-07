@@ -138,6 +138,9 @@ const PROP_HTML: Record<string, string> = {
     <rect x="20" y="214" width="240" height="18" rx="9" fill="#fffaf0" stroke="#7a5136" stroke-width="7"/></svg>`,
 };
 
+// ラテ(ラテアート)の絵が無いときは、コーヒーの簡単な絵で代える
+PROP_HTML.latte = PROP_HTML.coffee;
+
 export function formatText(raw: string, who: Who): { html: string; plain: string } {
   const src = raw.replace(/\{n\}/g, callName(who)).replace(/\{name\}/g, playerName());
   let html = '';

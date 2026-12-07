@@ -309,7 +309,7 @@ export const chapter5: Chapter = {
     { t: 'seats', on: false },
     { t: 'mode3d', on: false },
     wait(500),
-    prop('coffee', 'cocoa'),
+    prop('latte', 'cocoa'),
     cocoa('ここでひと休み！\n淹れたてのコーヒーを持ってきたよ〜！', { face: 'smile', jump: true }),
     sharo('わわっ、私にはハーブティーって\n頼んだはずでしょ……！', { face: 'surprise', emote: 'bang', shake: true }),
     chiya('うふふ、シャロちゃん、もう\n香りだけで目がキラキラしてるわよ。', { face: 'smile' }),

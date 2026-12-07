@@ -72,7 +72,7 @@ export const opening: Chapter = {
 
     scene('invite', cafe),
     cocoa('麻雀かあ！　私、できるよ！', { face: 'smile', jump: true, emote: 'sparkle' }),
-    cocoa('実家でね、お姉ちゃんや\n家族みんなでよく打ってたんだ〜'),
+    cocoa('実家でね、お姉ちゃんや\nお兄ちゃんたちとよく打ってたんだ〜'),
     rize('ココアが？　それは意外だな……', { face: 'surprise' }),
     rize('私は父の部下たちが遊ぶのを\n見たことがあるくらいだ。', { face: 'normal' }),
     chino('私もルールは知りません。'),
