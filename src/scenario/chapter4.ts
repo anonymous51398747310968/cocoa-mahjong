@@ -266,6 +266,8 @@ export const chapter4: Chapter = {
     term('jikaze'),
     rize('さっきの東1局で私は北の席……\n東と北の刻子が役になるのか！', { face: 'surprise' }),
     cocoa('リゼちゃんバッチリ！', { emote: 'sparkle' }),
+    chino('では、東1局の親は東の席なので……\n場風も自風も東、ですか？', { emote: 'question' }),
+    cocoa('そうなの！　だから親が東の刻子を作ると\n場風と自風で、役が2つもつくんだよ！', { emote: 'sparkle' }),
     three('lay', { rows: [triples('z4', 'z2', 'z3')] }),
     cocoa('問題！　東2局で{n}は南の席。\n役になる刻子はどれかな？'),
     pick('役になる刻子をえらんでね', ['z2'], [

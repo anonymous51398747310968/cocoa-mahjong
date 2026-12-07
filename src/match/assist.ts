@@ -1,5 +1,5 @@
 // 対局の補助(仕様書「補助機能」)。主人公の手と盤面から、次のものを数える。
-// ・捨てるとテンパイになる牌と、そのときの待ち・残り枚数
+// ・捨てるとテンパイになる牌と、そのときの待ち・見えていない枚数
 // ・テンパイしているときの待ち、フリテンと役なしの注意
 // ・今の手で狙える役の候補
 // ・「ココアに聞く」のおすすめの一打と、その理由
@@ -279,10 +279,10 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
     const lines = [`${t}を捨てるとテンパイ！`, `待ちは${waitNames}だよ。`];
     const anyYaku = waits.some((w) => w.yakuRon);
     // left は、自分から見えていない枚数(山に残っているとは限らない)
-    let tail = `見えてない待ちは${left}枚。`;
-    if (opts.riichi.includes(best.p)) tail += anyYaku ? 'リーチもかけられるね！' : '役がないからリーチしよう！';
-    else if (!waits.some((w) => w.yakuTsumo)) tail += '役がないからあがれないよ。';
-    lines.push(tail);
+    lines.push(`見えていない待ちは${left}枚。`);
+    // ひとこと足すときは行を分ける(1行に入れると吹き出しの幅で途中から折り返す)
+    if (opts.riichi.includes(best.p)) lines.push(anyYaku ? 'リーチもかけられるね！' : '役がないからリーチしよう！');
+    else if (!waits.some((w) => w.yakuTsumo)) lines.push('役がないからあがれないよ。');
     return { p: best.p, text: lines.join('\n') };
   }
   const k = norm(best.key);

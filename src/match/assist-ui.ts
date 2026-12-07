@@ -1,6 +1,6 @@
 // 対局の補助を画面に出す。数えるのは assist.ts、出す場所は hud.ts。
 // 段階(設定の assistLevel):
-// ・フル: 捨てるとテンパイになる牌の印と待ち、ねらえる役、テンパイ中の待ちと残り枚数、注意、ココアに聞く
+// ・フル: 捨てるとテンパイになる牌の印と待ち、ねらえる役、テンパイ中の待ちと見えていない枚数、注意、ココアに聞く
 // ・ひかえめ: 注意(フリテン、役なし)と、ココアに聞く
 // ・なし: 何も出さない
 import { iconHtml } from '../chars';
@@ -48,10 +48,11 @@ export class AssistUi {
     return save.settings.assistLevel;
   }
 
+  /** 待ちの牌と、その下に見えていない枚数(山に残っているとは限らないので「残り」とは書かない) */
   private tiles(waits: WaitInfo[]): string {
     return `<div class="waits">${waits
-      .map((w) => `<div class="w${w.left ? '' : ' out'}">${tileImg(w.tile, this.h.faces())}<b>残り${w.left}</b></div>`)
-      .join('')}</div>`;
+      .map((w) => `<div class="w${w.left ? '' : ' out'}">${tileImg(w.tile, this.h.faces())}<b>${w.left}枚</b></div>`)
+      .join('')}</div><p class="wcap">数字は、見えていない枚数</p>`;
   }
 
   /** 自分の番が来た(14枚)。riichi はリーチの牌を選んでいるところか */
@@ -126,7 +127,7 @@ export class AssistUi {
       if (lv === 'full') {
         const yk = yakuHints(ctx);
         if (yk.length) parts.push(this.yakuHtml(yk));
-        if (t) parts.push(`<div class="sec line"><div class="hd">待ち</div>${this.tiles(t.waits)}</div>`);
+        if (t) parts.push(`<div class="sec line"><div class="hd">待ち</div><div>${this.tiles(t.waits)}</div></div>`);
       }
       if (t) {
         // ツモであがれるか(リーチしていれば、どの待ちでも役がある)
