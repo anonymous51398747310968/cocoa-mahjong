@@ -60,7 +60,7 @@ export const chapter1: Chapter = {
     pick('「5のマンズ」をえらんでね', ['m5'], [
       cocoa('おしい！\n「五」と「萬」が書いてある牌を探してみて。'),
     ]),
-    cocoa('正解！　一発バッチリだね！', { emote: 'heart' }),
+    cocoa('正解！　バッチリだね！', { emote: 'heart' }),
 
     scene('pin', onTable),
     three('focus', { row: 1 }),
@@ -136,7 +136,7 @@ export const chapter1: Chapter = {
     three('hl', { codes: ['z5'] }),
     chino('ココアさん。\nこの牌だけ何も描いてありません。'),
     chino('……不良品でしょうか。', { emote: 'question' }),
-    cocoa('ううん、それで合ってるの！\nまっしろだから「白」だよ。'),
+    cocoa('ううん、それで合ってるの！\n字牌でこの子だけは何も書いてないの。\nまっしろだから「白」だよ。'),
     rize('潔いな。なんだか嫌いじゃないぞ。'),
     three('hl', { codes: [] }),
     cocoa('字牌は7種類だけだから\nすぐ仲良くなれるよ。'),
@@ -255,7 +255,7 @@ export const chapter1: Chapter = {
     three('focus', { rows: [0, 1, 2] }),
     cocoa('この3つは1から9まであるから\nまとめて「[数牌|シューパイ]」！'),
     three('focus', { row: 3 }),
-    chino('漢字が1文字の牌は「[字牌|ジハイ]」。\n7種類だけでした。'),
+    chino('数字がない牌は「[字牌|ジハイ]」。\n7種類だけで、白だけは無地でした。'),
     three('hl', { codes: ['z1', 'z2', 'z3', 'z4'] }),
     rize('東・南・西・北は方角の「[風牌|カゼハイ]」。'),
     three('hl', { codes: ['z5', 'z6', 'z7'] }),

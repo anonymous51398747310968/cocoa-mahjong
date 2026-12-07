@@ -129,9 +129,15 @@ export class AssistUi {
         if (t) parts.push(`<div class="sec line"><div class="hd">待ち</div>${this.tiles(t.waits)}</div>`);
       }
       if (t) {
-        if (t.furiten && !this.ronOffered) warns.push(['フリテン', 'ロンはできません。\nツモならあがれます']);
+        // ツモであがれるか(リーチしていれば、どの待ちでも役がある)
+        const tsumoOk = t.riichi || t.waits.some((w) => w.yakuTsumo);
+        // 次の自分の番でリーチできそうか。リーチは持ち点1000点以上、引いたあとの山が4枚以上のときだけ。
+        // 自分の番までにほかの3人も引くので、山は少し多めに見る
+        const b = ctx.board;
+        const canRiichi = sp.menqian && b.shan.paishu >= 8 && b.defen[b.player_id[ctx.seat]] >= 1000;
+        if (t.furiten && !this.ronOffered) warns.push(['フリテン', tsumoOk ? 'ロンはできません。\nツモならあがれます' : 'ロンはできません。\n役もないので、このままではあがれません']);
         else if (!t.riichi && !t.waits.some((w) => w.yakuRon)) {
-          if (sp.menqian) warns.push(['役なし', 'ロンはできません。\nリーチかツモならあがれます']);
+          if (sp.menqian) warns.push(['役なし', canRiichi ? 'ロンはできません。\nリーチかツモならあがれます' : 'ロンはできません。\nツモならあがれます']);
           else if (t.waits.some((w) => w.yakuTsumo)) warns.push(['役なし', 'ロンはできません。\nツモならあがれます']);
           else warns.push(['役なし', 'このままではあがれません']);
         }
@@ -172,7 +178,9 @@ export class AssistUi {
     if (d.furiten) notes.push('<p class="warn">捨てるとフリテン(ロンはできません)</p>');
     else if (!d.waits.some((w) => w.yakuRon)) {
       const after = ctx.shoupai.clone().dapai(slot.code);
-      notes.push(after.menqian ? '<p class="note">役なし: リーチかツモであがれます</p>' : '<p class="warn">役なし: このままではロンできません</p>');
+      // リーチできるか(持ち点や山の残りも含めて)は、進行役が数えた「リーチして捨てられる牌」で見る
+      const canRiichi = this.turnOpts!.riichi.includes(this.h.dapaiOf(slot));
+      notes.push(after.menqian ? `<p class="note">役なし: ${canRiichi ? 'リーチかツモ' : 'ツモ'}であがれます</p>` : '<p class="warn">役なし: このままではロンできません</p>');
     }
     this.h.hud.showTip(slot.x, `<div class="hd">捨てたときの待ち</div>${this.tiles(d.waits)}${notes.join('')}`);
   }

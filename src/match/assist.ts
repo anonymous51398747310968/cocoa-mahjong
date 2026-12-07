@@ -238,7 +238,7 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
   const sp = ctx.shoupai;
   if (opts.tsumo) return { p: null, text: 'ツモであがれるよ！\n「ツモ」を押してね！' };
   if (!opts.dapai.length) return { p: null, text: 'うーん、いまは捨てられる牌がないみたい。' };
-  if (sp.lizhi) return { p: opts.dapai[0], text: 'リーチしたあとは\n引いた牌をそのまま捨てるよ。' };
+  if (sp.lizhi) return { p: opts.dapai[0], text: 'リーチしたあとは\n引いた牌をそのまま捨てよう！' };
 
   const seen = visibleTiles(ctx.board);
   const hidden = new Map<string, number>();
@@ -262,11 +262,11 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
     const t = tileLabel(safe.key);
     if (who === '私') {
       return safe.d === 0
-        ? { p: safe.p, text: `えへへ、私がリーチ中だよ！\n${t}は私が捨てた牌だから\nロンされないよ〜。` }
+        ? { p: safe.p, text: `えへへ、私がリーチ中だよ！\n${t}は私が捨てた牌だから\n私にはロンされないよ〜。` }
         : { p: safe.p, text: `えへへ、私がリーチ中だよ！\n${t}ならほかの牌よりは\nあたりにくいはず！` };
     }
     return safe.d === 0
-      ? { p: safe.p, text: `${who}がリーチしてるから守ろう！\n${t}は${who}が捨てた牌だから\nロンされないよ。` }
+      ? { p: safe.p, text: `${who}がリーチしてるから守ろう！\n${t}は${who}が捨てた牌だから\n${who}にはロンされないよ。` }
       : { p: safe.p, text: `${who}がリーチしてるから守ろう！\n${t}ならほかの牌よりは\nあたりにくいはずだよ。` };
   }
 
@@ -278,9 +278,10 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
     const waitNames = waits.slice(0, 3).map((w) => tileLabel(w.tile)).join('、') + (waits.length > 3 ? 'など' : '');
     const lines = [`${t}を捨てるとテンパイ！`, `待ちは${waitNames}だよ。`];
     const anyYaku = waits.some((w) => w.yakuRon);
-    let tail = `あと${left}枚あるよ。`;
+    // left は、自分から見えていない枚数(山に残っているとは限らない)
+    let tail = `見えてない待ちは${left}枚。`;
     if (opts.riichi.includes(best.p)) tail += anyYaku ? 'リーチもかけられるね！' : '役がないからリーチしよう！';
-    else if (!waits.some((w) => w.yakuTsumo)) tail += 'でも役がないからあがれないよ。';
+    else if (!waits.some((w) => w.yakuTsumo)) tail += '役がないからあがれないよ。';
     lines.push(tail);
     return { p: best.p, text: lines.join('\n') };
   }

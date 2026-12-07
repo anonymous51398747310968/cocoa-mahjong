@@ -185,7 +185,7 @@ export const chapter5: Chapter = {
     sharo('えっ！？　順子ができるのに\nどうしてダメなのよ！？', { face: 'surprise', emote: 'question' }),
     three('arrows', { on: true }),
     cocoa('チーができるのは*自分の左の人*が\n捨てた牌だけ、っていうルールがあるんだよ！'),
-    rize('打つ順の矢印を見てみろ。\n私は{n}の右の席だから\n次の番じゃないんだ。'),
+    rize('打つ順の矢印を見てみろ。\n{n}の番は、私のすぐあとじゃないんだ。'),
     chino('自分のすぐ前に打つ「左の人」からだけ\nチーできる、と覚えるといいですね。'),
     cocoa('ポンは誰からでもOK。\nでもチーは左の人だけ！　ここ大事だよ！', { emote: 'sparkle' }),
     three('arrows', { on: false }),
@@ -205,7 +205,7 @@ export const chapter5: Chapter = {
     ]),
     cocoa('大正解！　左の席のシャロちゃんから\n4のマンズをチーしよう！', { face: 'smile' }),
     choice(
-      ['チー！', [se('sparkle'), sharo('きゃっ！　また私から！？\nあ、今度は左だから仕方ないのね……！', { emote: 'sweat' })]],
+      ['チー！', [se('sparkle'), sharo('きゃっ！　今度は私から！？\nあ、左の席だから仕方ないのね……！', { emote: 'sweat' })]],
       ['左からなら、チー！', [rize('よし、ルールをしっかり\n頭に入れているな！', { emote: 'sparkle' })]],
     ),
     meld(0, 3, ['m2', 'm3']),
@@ -227,7 +227,7 @@ export const chapter5: Chapter = {
     cocoa('7のピンズが出たよ！\n白の役もあるから、あがれるね！', { emote: 'sparkle', jump: true }),
     choice(
       ['ロン！', [se('sparkle'), cocoa('決まった〜！　すごいスピードだよ！', { emote: 'heart', jump: true })]],
-      ['鳴いてすぐあがれた！', [chino('さあ、ロンで牌をもらいましょう。', { emote: 'note' })]],
+      ['鳴いたらすぐあがれる！', [chino('さあ、ロンで牌をもらいましょう。', { emote: 'note' })]],
     ),
     three('ron', { from: 1 }),
     turn(null),
@@ -250,6 +250,7 @@ export const chapter5: Chapter = {
     cocoa('{n}の手牌を見て！\nもう白が3枚そろっているよね。'),
     chino('同じ牌が3枚あるときに\nほかの誰かが4枚目を捨てたら……'),
     cocoa('「カン！」って言って\n4枚ひと組にできるんだよ！'),
+    cocoa('4枚の組も、面子1つぶんとして数えるの。\n白なら役牌の役もつくよ！'),
     three('hl', { codes: [] }),
     three('view', { name: 'table' }),
     turn(2),
@@ -259,7 +260,7 @@ export const chapter5: Chapter = {
     chiya('あら、4枚目の白よ！\nさあ{n}、カンしてみましょう！', { emote: 'sparkle' }),
     choice(
       ['カン！', [se('sparkle'), chiya('うふふ、迫力があるわね〜！', { emote: 'heart' })]],
-      ['4枚で1組になるの？', [cocoa('うん！　4枚でも面子1つぶんとして\n数えるんだよ！')]],
+      ['白をもらって、カン！', [chiya('うふふ、ていねいな宣言ね。\nばっちりよ！', { emote: 'note' })]],
     ),
     meld(0, 2, ['z5', 'z5', 'z5']),
     turn(0),
@@ -273,7 +274,7 @@ export const chapter5: Chapter = {
     three('view', { name: 'dora' }),
     three('dora', { code: 's6', index: 1 }),
     chiya('わあ！　ドラ表示がもう1枚めくれたわ！', { emote: 'bang' }),
-    cocoa('そう！　カンをすると\n*ドラが1枚増える*の！', { emote: 'sparkle' }),
+    cocoa('そう！　カンをすると\n*ドラ表示が1枚増える*の！', { emote: 'sparkle' }),
     cocoa('6のソーズがめくれたから……\n新しく増えたドラは何の牌かな？'),
     quiz(['6のソーズ', '◎7のソーズ', '5のソーズ'], [
       cocoa('ドラ表示の数字を1つ進めた牌がドラだったよね！\n6の次はいくつかな？'),
@@ -292,7 +293,7 @@ export const chapter5: Chapter = {
     cocoa('あっ、2のソーズが出たよ！\n3・4のソーズとくっついて……！', { emote: 'bang' }),
     choice(
       ['ロン！', [se('sparkle'), cocoa('おおーっ！　増えたドラもバッチリ乗って\n大きなあがりだよ！', { emote: 'heart', jump: true })]],
-      ['ドラが増えてすぐあがれた！', [chino('さあ、ロンで牌をもらいましょう。', { emote: 'sparkle' })]],
+      ['ドラも増えて、あがれる！', [chino('さあ、ロンで牌をもらいましょう。', { emote: 'sparkle' })]],
     ),
     three('ron', { from: 1 }),
     turn(null),
@@ -364,8 +365,8 @@ export const chapter5: Chapter = {
     chino('この手牌は全部2から8の数牌なので\n3のピンズをポンしてもタンヤオになりますね。'),
     rize('さっきの白みたいに役牌の刻子を作れば\nあとは何を鳴いても役は消えないぞ。'),
     chiya('なるほど〜。私は門前でじっくり狙うのも好きだけど\n役牌があるときは鳴いてみようかしら。', { emote: 'note' }),
-    sharo('私は役があるならどんどん鳴いて\n素早くあがりたいです！　リゼ先輩みたいに！', { emote: 'sparkle' }),
-    rize('ふっ、スピード勝負もいいが\n役なしにだけは気をつけろよ。', { face: 'smile' }),
+    sharo('私は役があるならどんどん鳴いて\n素早くあがりたいです！\nリゼ先輩も、攻めるのがお好きですよね？', { emote: 'sparkle' }),
+    rize('ふっ、よくわかってるな。\nだがスピード勝負でも\n役なしにだけは気をつけろよ。', { face: 'smile' }),
 
     // ---- 練習A・B ----
     scene('practice', onMat(cafeMerit, [PRAC_A])),
@@ -384,7 +385,7 @@ export const chapter5: Chapter = {
     quiz(['チーする', '◎チーしない'], [
       chino('もしチーすると門前ではなくなります。\n1や9や西があるので、役がつくか考えてみましょう。'),
     ]),
-    chino('正解です！　ここでチーすると役がなくなり\nあがれなくなってしまいます。'),
+    chino('正解です！　ここでチーすると\n今の手には役がひとつもなくなります。'),
     rize('こういうときはグッとこらえて門前のまま進めて\nリーチやメンゼンツモを狙うんだな！'),
     cocoa('「鳴いたら役があるか」を考えるだけで\nぐんと上手くなるよ！', { emote: 'note' }),
 
@@ -448,8 +449,9 @@ export const chapter5: Chapter = {
     show('chiya', 'left', 'smile', 'left'),
     hide('rize'),
     show('sharo', 'right', 'smile', 'right'),
-    chiya('同じ牌を4枚そろえるのが「カン」。\n山のはしから1枚引いて、ドラが1枚増えるのよ。'),
+    chiya('同じ牌を4枚そろえるのが「カン」。\n山のはしから1枚引いて、ドラ表示が1枚増えるのよ。'),
     sharo('鳴くとあがりが早くなるけど、門前じゃなくなるから\nリーチとメンゼンツモは使えなくなるわ。'),
+    chiya('自分の手牌だけで4枚そろえたカンなら\n人の牌をもらわないから、門前のままよ。'),
     cocoa('だから*「鳴いても役があるか？」*を\n確かめるのが合言葉だよ！', { emote: 'sparkle' }),
 
     // ---- 次回へ ----

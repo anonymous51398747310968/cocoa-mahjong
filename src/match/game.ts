@@ -1121,7 +1121,7 @@ export class MatchGame {
     const rows = order.map((o) => `<div class="row rank${paipu.rank[o]}"><span class="rk">${paipu.rank[o]}位</span><span class="nm">${this.names[o]}</span><span class="sc after">${paipu.defen[o]}</span></div>`).join('');
     const mine = paipu.rank[0];
     recordGame(mine);
-    const rankMsgs = ['トップ！　おめでとう！', '2位！　あと一歩だったね！', '3位！　次は巻き返そう！', '4位！　いい練習になったね！'];
+    const rankMsgs = ['トップ！　おめでとう！', '2位！　よくがんばったね！', '3位！　次は巻き返そう！', '4位！　いい練習になったね！'];
     const msg = rankMsgs[mine - 1] ?? `${mine}位！　おつかれさま！`;
     // 持ち点が0点未満になって途中で終わったときは、そのわけを書く(早く終わって戸惑わないように)
     const bust = order.filter((o) => paipu.defen[o] < 0).map((o) => this.names[o]);

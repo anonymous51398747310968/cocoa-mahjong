@@ -510,7 +510,7 @@ async function startChapter(id: string, sceneId?: string, at?: number): Promise<
   await openCurtain();
   if (run !== startRun) return;
   const p = openPanel(`
-    <h2>ここまでが縦切り版です</h2>
+    <h2>いまの版はここまでです</h2>
     <div class="body center">${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0] ?? '次の章'}」は制作中です。</div>
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>`, true);
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
@@ -544,7 +544,7 @@ void preloadTileFont().then(() => {
   showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！あと一歩だったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)先に特訓しない？　……なーんてね。まずは打ってみるのもいい練習だよ！東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！よくがんばったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)先に特訓しない？　……なーんてね。まずは打ってみるのもいい練習だよ！東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
     'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
       'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );
