@@ -121,6 +121,11 @@ export class Field {
     return this.liveOrder.length - this.nextLive - this.rinshanTaken;
   }
 
+  /** 捨て牌の並び(光らせる演出で使う) */
+  get pondTiles(): TileObj[] {
+    return this.ponds.flat();
+  }
+
   // ---- 組み立て ----
 
   /** 山を積み、真ん中の表示を置く。手牌はまだ配らない。山は上から落ちてくる */
@@ -546,6 +551,19 @@ export class Field {
       t.group.visible = true;
       t.group.position.y = y1 + 6 * (1 - e);
     }, easeOut, delay);
+  }
+
+  /** 捨て牌を光らせる(フリテンなどの説明用)。codes を空にすると消す */
+  hlPond(seat: number, codes: string[]): Promise<void> {
+    const pool = seat < 0 ? this.ponds.flat() : (this.ponds[seat] ?? []);
+    const targets = new Set(pool.filter((t) => codes.includes(t.code)));
+    for (const t of this.ponds.flat()) {
+      const to = targets.has(t) ? 1 : 0;
+      const from = t.glow;
+      if (to !== from) void this.host.tween(0.25, (e) => { t.glow = from + (to - from) * e; });
+    }
+    if (targets.size) sfx('pop');
+    return this.host.tween(0.3, () => undefined);
   }
 
   // ---- 打つ順の矢印 ----
