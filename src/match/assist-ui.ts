@@ -135,7 +135,7 @@ export class AssistUi {
         // 自分の番までにほかの3人も引くので、山は少し多めに見る
         const b = ctx.board;
         const canRiichi = sp.menqian && b.shan.paishu >= 8 && b.defen[b.player_id[ctx.seat]] >= 1000;
-        if (t.furiten && !this.ronOffered) warns.push(['フリテン', tsumoOk ? 'ロンはできません。\nツモならあがれます' : 'ロンはできません。\n役もないので、このままではあがれません']);
+        if (t.furiten && !this.ronOffered) warns.push(['フリテン', tsumoOk ? 'ロンはできません。\nツモならあがれます' : 'ロンはできません。\n役もないので\nこのままではあがれません']);
         else if (!t.riichi && !t.waits.some((w) => w.yakuRon)) {
           if (sp.menqian) warns.push(['役なし', canRiichi ? 'ロンはできません。\nリーチかツモならあがれます' : 'ロンはできません。\nツモならあがれます']);
           else if (t.waits.some((w) => w.yakuTsumo)) warns.push(['役なし', 'ロンはできません。\nツモならあがれます']);
