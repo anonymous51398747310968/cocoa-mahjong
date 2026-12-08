@@ -428,7 +428,8 @@ ruby rt.v { opacity: 1; }
 .term { padding: 16px 8px; border-bottom: 3px solid var(--ui-sep); }
 .term .w { font-size: 40px; font-weight: 800; }
 .term .r { font-size: 28px; color: #e0562f; font-weight: 800; margin-left: 18px; }
-.term .d { font-size: 30px; }
+.term .d { font-size: 30px; line-height: 1.75; }
+.term ruby rt { font-size: 15px; opacity: 1; }
 .term.locked { color: #c4b1c8; font-weight: 800; font-size: 34px; }
 .tabs { display: flex; gap: 12px; justify-content: center; margin-bottom: 20px; }
 .name-input { width: 100%; height: 116px; border-radius: 58px; border: 6px solid var(--lav-line); background: #fff; font-family: inherit; font-size: 56px; font-weight: 800; text-align: center; color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; box-shadow: inset 0 6px 0 rgba(140,100,150,.08); }
