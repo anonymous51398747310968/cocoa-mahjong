@@ -512,6 +512,8 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
       lines.push(t.yakuRon ? TENPAI_LINES.riichiToo[seedOf(ctx, t.c.key) % 2] : TENPAI_LINES.riichiNeed);
       act = 'riichi';
     } else if (!t.yakuRon) lines.push(t.yakuTsumo ? TENPAI_LINES.tsumoOnly : TENPAI_LINES.noYaku);
+    // 吹き出しは4行まで(5行になると、手牌の上の札に届く)。待ちが2行のときは、枚数の行を外す(枚数は右上の「待ち」にも出ている)
+    if (lines.join('\n').split('\n').length > 4) lines.splice(2, 1);
     return { p: t.c.p, act, reason: 'tenpai', text: lines.join('\n') };
   }
 

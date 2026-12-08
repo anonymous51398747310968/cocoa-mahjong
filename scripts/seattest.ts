@@ -10,7 +10,7 @@
 //     「この牌であがれる」とロン・ツモのボタンが出るか、捨てたあとのフリテン、ココアのおすすめが捨てられる牌か
 //   ・「ココアに聞く」を、主人公が決める場面の全部(自分の番、ロン・ポン・チー・カンを聞かれたとき、槍槓)で出させて、
 //     おすすめが、その場でできることの中にある / 赤い5を、ふつうの5も捨てられるのにすすめない /
-//     セリフが吹き出しに収まる(1行22字まで、5行まで)/ セリフの字が、先に読ませる字の中にある
+//     セリフが吹き出しに収まる(1行22字まで、4行まで)/ セリフの字が、先に読ませる字の中にある
 //     どの理由のセリフが何回出たかを数え、1回も出なかった理由を並べる
 //   ・セリフの表(LINES)の全部の言い方に、いちばん長い牌の名前・呼び方を入れても、1行22字・4行に収まる
 // 3つめの引数に advice を付けると、主人公がココアのおすすめどおりに打つ(おすすめの鳴きやリーチが、進行にそのまま使われるかを見る)
@@ -52,7 +52,7 @@ const GLYPHS = new Set(adviceGlyphs() + NAMES.join(''));
 function checkText(text: string, reason: string): void {
   reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
   const lines = text.split('\n');
-  if (lines.length > 5) fail(`セリフが6行以上(${reason}): ${text}`);
+  if (lines.length > 4) fail(`セリフが5行以上(${reason}): ${text}`);
   for (const l of lines) if (Array.from(l).length > 22) fail(`セリフの行が長い(${reason}): ${l}`);
   for (const ch of text) if (ch !== '\n' && !GLYPHS.has(ch)) fail(`先に読ませる字に無い字(${reason}): ${ch} / ${text}`);
   if (/\{|undefined|null/.test(text)) fail(`セリフに埋め残し(${reason}): ${text}`);

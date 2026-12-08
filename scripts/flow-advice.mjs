@@ -83,6 +83,8 @@ export default async function (page, shot) {
     if (s.over) break;
     if (s.turn) {
       if (!s.ask) fail('自分の番に「ココアに聞く」が出ていない');
+      const stale = await page.evaluate(() => [...document.querySelectorAll('#mtActs button.best')].map((x) => x.dataset.id));
+      if (stale.length) fail('聞く前から、ボタンに「おすすめ」の印がある: ' + stale.join(','));
       const a = await ask();
       const slots = await page.evaluate(() => window.__game.match.view.handSlots().map((x) => [x.code, Math.round(x.x)]));
       console.log('自分の番:', JSON.stringify({ text: a.text, bestTag: a.bestTag, bestActs: a.bestActs, hand: slots.map((x) => x[0]).join(' ') }));
@@ -103,6 +105,9 @@ export default async function (page, shot) {
     }
     if (s.acts.includes('pass')) {
       if (!s.ask) fail('鳴きを聞かれたときに「ココアに聞く」が出ていない');
+      // 聞く前は、どのボタンにも印が無い(前に聞いたときの印が残っていない)
+      const stale = await page.evaluate(() => [...document.querySelectorAll('#mtActs button.best')].map((x) => x.dataset.id));
+      if (stale.length) fail('聞く前から、ボタンに「おすすめ」の印がある: ' + stale.join(','));
       const a = await ask();
       console.log('聞かれた:', JSON.stringify({ acts: s.acts, text: a.text, bestActs: a.bestActs }));
       if (!a.text || !a.bestActs.length) fail('鳴きのおすすめか、ボタンの印が出ない');
