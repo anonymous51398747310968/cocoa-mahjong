@@ -145,6 +145,11 @@ export function playBgm(name: string): void {
   a.play().catch(() => { /* ファイルが無い、または再生不可 */ });
   bgm = a;
 }
+// 読み直しのあと、操作なしで会話に戻ったときは、ブラウザが音を鳴らさせない(鳴らせるのは、操作のあとだけ)。
+// 止まったままの BGM は、最初の操作で鳴らし直す
+window.addEventListener('pointerdown', () => {
+  if (bgm && bgm.paused) bgm.play().catch(() => { /* ファイルが無い、または再生不可 */ });
+});
 export function stopBgm(): void {
   if (bgm) {
     bgm.pause();
