@@ -46,7 +46,7 @@ const meld = (seat: number, from: number, hand: string[]): Cmd => three('meld', 
 const turn = (seat: number | null): Cmd => seatMarks(undefined, seat);
 
 const cafeIntro: Cmd[] = [show('chino', 'left'), show('cocoa', 'center'), show('sharo', 'right')];
-const cafeBreak: Cmd[] = [show('chiya', 'left', 'smile'), show('cocoa', 'center', 'smile'), show('sharo', 'right', 'normal')];
+const cafeBreak: Cmd[] = [show('chiya', 'left', 'smile'), show('rize', 'center', 'proud'), show('sharo', 'right', 'normal')];
 const cafeMerit: Cmd[] = [show('rize', 'left'), show('cocoa', 'center'), show('sharo', 'right')];
 const cafeMatomeA: Cmd[] = [show('chino', 'left', 'smile'), show('cocoa', 'center', 'smile'), show('rize', 'right', 'normal')];
 const cafeEnd: Cmd[] = [show('cocoa', 'center', 'smile'), show('chiya', 'left', 'smile'), show('sharo', 'right', 'smile')];
@@ -200,17 +200,17 @@ export const chapter5: Chapter = {
     discard(2, 'p1'),
     turn(3),
     draw(3),
-    sharo('えっと、私は……これにするわ！'),
+    sharo('うっ……いらない牌が4のマンズしかないわ。\nさ、さっきの話は忘れて……えいっ！', { emote: 'sweat' }),
     discard(3, 'm4'),
-    cocoa('来たーっ！\nシャロちゃんが4のマンズを捨てたよ！', { emote: 'bang', jump: true }),
+    cocoa('来たーっ！　シャロちゃんが\nねらってた4のマンズを捨てたよ！', { emote: 'bang', jump: true }),
     cocoa('今度は左の人だから……チーできるかな？'),
     quiz(['◎できる', 'できない'], [
       cocoa('シャロちゃんは{n}の左の席だよね！\n左の人からならチーは……？'),
     ]),
     cocoa('大正解！　左の席のシャロちゃんから\n4のマンズをチーしよう！', { face: 'smile' }),
     choice(
-      ['チー！', [se('sparkle'), sharo('きゃっ！　今度は私から！？\nあ、左の席だから仕方ないのね……！', { emote: 'sweat' })]],
-      ['左からなら、チー！', [rize('おおっ、もうしっかり覚えてるのか！\n私も負けていられないな！', { emote: 'sparkle' })]],
+      ['チー！', [se('sparkle'), sharo('あーっ、やっぱり鳴かれたっ！\n目の前で話してたのに忘れるわけないわよね……！', { emote: 'sweat' })]],
+      ['左からなら、チー！', [rize('ははっ、シャロも観念したな！\n見事なチーだぞ、{n}！', { emote: 'sparkle' })]],
     ),
     meld(0, 3, ['m2', 'm3']),
     turn(0),
@@ -317,16 +317,16 @@ export const chapter5: Chapter = {
     { t: 'seats', on: false },
     { t: 'mode3d', on: false },
     wait(500),
-    prop('latte', 'cocoa'),
-    cocoa('ここでひと休み！\n淹れたてのコーヒーを持ってきたよ〜！', { face: 'smile', jump: true }),
-    sharo('わわっ、私にはハーブティーって\n頼んだはずでしょ……！', { face: 'surprise', emote: 'bang', shake: true }),
-    chiya('うふふ、シャロちゃん、もう\n香りだけで目がキラキラしてるわよ。', { face: 'smile' }),
-    sharo('や、やめて千夜！\n酔っちゃうからこっち向けないで……！', { face: 'trouble', emote: 'sweat' }),
+    prop('latte', 'rize'),
+    rize('ここでひと休みだな。\nうさぎのラテアートを淹れてみたぞ。', { face: 'proud', jump: true }),
+    sharo('わぁ、すごく可愛いラテアートですね、リゼ先輩！\n……っ、近づきすぎたらコーヒーの香りでクラッと……', { face: 'surprise', emote: 'sweat' }),
+    chiya('うふふ、シャロちゃん、もう目がキラキラよ。', { face: 'smile' }),
+    sharo('ち、千夜、からかわないで！', { face: 'trouble', emote: 'bang' }),
     prop(null),
-    hide('cocoa'),
+    hide('rize'),
     show('chino', 'center', 'normal', 'right'),
-    chino('シャロさんにはちゃんと\nハーブティーを淹れてあります。どうぞ。'),
-    sharo('ありがとうチノちゃん……！\nさすがしっかり者ね。', { face: 'smile', emote: 'heart' }),
+    chino('シャロさんのハーブティーもできていますよ。\nどうぞ。'),
+    sharo('ありがとうチノちゃん……！\nホッとする香りね。', { face: 'smile', emote: 'heart' }),
     chiya('それにしても「ポン・チー・カン」って\n響きがかわいいわね。\n新作和菓子の名前にしようかしら。', { face: 'smile', emote: 'note' }),
     sharo('「ポンチーカン餅」なんて\n絶対どんな味かわからないでしょ……！', { face: 'trouble' }),
     chino('忘れないうちに、私も整理しておきたいので\nみんなで確かめておきませんか？'),
