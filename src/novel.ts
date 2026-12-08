@@ -147,6 +147,21 @@ const PROP_HTML: Record<string, string> = {
 PROP_HTML.latte = PROP_HTML.coffee;
 // 点棒(上から1万点・5000点・1000点・100点。絵は自前)
 PROP_HTML.tenbou = `<svg class="wide" viewBox="0 0 460 250" width="520"><ellipse cx="230" cy="232" rx="196" ry="14" fill="rgba(90,60,40,.2)"/><g transform="rotate(-5 230 46)"><rect x="40" y="30" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="230" cy="46" r="8.5" fill="#d9344f"/><circle cx="200" cy="39.5" r="4.2" fill="#3a3038"/><circle cx="174" cy="39.5" r="4.2" fill="#d9344f"/><circle cx="200" cy="52.5" r="4.2" fill="#3a3038"/><circle cx="174" cy="52.5" r="4.2" fill="#d9344f"/><circle cx="260" cy="39.5" r="4.2" fill="#3a3038"/><circle cx="286" cy="39.5" r="4.2" fill="#d9344f"/><circle cx="260" cy="52.5" r="4.2" fill="#3a3038"/><circle cx="286" cy="52.5" r="4.2" fill="#d9344f"/></g><g transform="rotate(-2 230 96)"><rect x="40" y="80" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="186" cy="96" r="6" fill="#d9344f"/><circle cx="208" cy="96" r="6" fill="#d9344f"/><circle cx="230" cy="96" r="6" fill="#d9344f"/><circle cx="252" cy="96" r="6" fill="#d9344f"/><circle cx="274" cy="96" r="6" fill="#d9344f"/></g><g transform="rotate(2 230 146)"><rect x="40" y="130" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="230" cy="146" r="8" fill="#d9344f"/></g><g transform="rotate(5 230 196)"><rect x="40" y="180" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="210" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="210" cy="202.5" r="4.2" fill="#3a3038"/><circle cx="188" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="188" cy="202.5" r="4.2" fill="#3a3038"/><circle cx="250" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="250" cy="202.5" r="4.2" fill="#3a3038"/><circle cx="272" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="272" cy="202.5" r="4.2" fill="#3a3038"/></g></svg>`;
+// 仮の絵(static/props/notebook.png、wagashi.png を置いたらそちらに切り替わる)
+PROP_HTML.notebook = `<svg viewBox="0 0 360 280" width="380"><ellipse cx="180" cy="252" rx="145" ry="16" fill="rgba(90,60,40,.2)"/>
+  <path d="M40 62q70-18 140 8 70-26 140-8v162q-70-18-140 8-70-26-140-8z" fill="#f7df94" stroke="#7a5136" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M54 54q63-16 126 10 63-26 126-10v154q-63-16-126 10-63-26-126-10z" fill="#fffdf6" stroke="#7a5136" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M180 64v154" stroke="#d4b898" stroke-width="4"/>
+  <path d="M74 92h84M74 118h84M74 144h70M74 170h80M202 92h84M202 118h84M202 144h76M202 170h64" stroke="#d9c6b0" stroke-width="5" stroke-linecap="round"/>
+  <path d="M174 62h12v72l-6-10-6 10z" fill="#f48aa8" stroke="#7a5136" stroke-width="3.5" stroke-linejoin="round"/></svg>`;
+PROP_HTML.wagashi = `<svg viewBox="0 0 380 230" width="420"><ellipse cx="190" cy="204" rx="164" ry="18" fill="rgba(90,60,40,.2)"/>
+  <ellipse cx="190" cy="168" rx="162" ry="38" fill="#6b4a38" stroke="#4a3124" stroke-width="7"/>
+  <ellipse cx="190" cy="164" rx="136" ry="26" fill="#845c46" stroke="#5b3d2d" stroke-width="4"/>
+  <path d="M84 156l148-68" stroke="#c89a66" stroke-width="7" stroke-linecap="round"/>
+  <g stroke="#7a5136" stroke-width="6"><circle cx="118" cy="140" r="24" fill="#9fdcb4"/><circle cx="158" cy="122" r="24" fill="#fffaf0"/><circle cx="198" cy="104" r="24" fill="#f7b2c4"/></g>
+  <path d="M222 152q36-40 72 0-36 32-72 0z" fill="#6ba568" stroke="#466e44" stroke-width="6" stroke-linejoin="round"/>
+  <ellipse cx="256" cy="144" rx="34" ry="22" fill="#f7b2c4" stroke="#7a5136" stroke-width="6"/>
+  <path d="M226 154q30-16 62-2" fill="none" stroke="#466e44" stroke-width="5" stroke-linecap="round"/></svg>`;
 
 export function formatText(raw: string, who: Who): { html: string; plain: string } {
   const src = raw.replace(/\{n\}/g, callName(who)).replace(/\{name\}/g, playerName());

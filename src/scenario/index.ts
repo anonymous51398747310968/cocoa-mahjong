@@ -5,13 +5,13 @@ import { chapter3 } from './chapter3';
 import { chapter4 } from './chapter4';
 import { chapter5 } from './chapter5';
 import { chapter6 } from './chapter6';
+import { chapter7 } from './chapter7';
 import { opening } from './opening';
 
-export const CHAPTERS: Chapter[] = [opening, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6];
+export const CHAPTERS: Chapter[] = [opening, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7];
 
 /** まだ作っていない章。章セレクトに「準備中」として並べる */
 export const COMING: string[] = [
-  '第7章　役を増やそう',
   '第8章　点数の感覚と勝ち負け',
   '第9章　卒業対局',
 ];
