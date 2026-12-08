@@ -111,9 +111,10 @@ button { font-family: inherit; cursor: pointer; }
 .prop.at-held svg { width: 380px; }
 /* 生成した小物の絵(props/)。余白は切ってあるので、下の線がそのまま置いた位置になる */
 .prop img { display: block; height: auto; filter: drop-shadow(0 12px 12px rgba(80,50,30,.28)); }
-.prop.at-front img { width: 300px; }
-.prop.at-front img.tenbou { width: 400px; }
-.prop.at-held img { width: 400px; }
+/* 縦に長い絵(チラシ、ラテ)は高さで止める。幅だけで決めると、上が顔にかかるため */
+.prop.at-front img { width: auto; max-width: 300px; max-height: 330px; }
+.prop.at-front img.tenbou { max-width: 400px; }
+.prop.at-held img { width: auto; max-width: 400px; max-height: 300px; }
 
 .shake { animation: shake .45s; }
 @keyframes shake { 0%,100% { transform: none; } 15% { transform: translate(-14px, 8px); } 30% { transform: translate(12px, -8px); } 45% { transform: translate(-10px, -5px); } 60% { transform: translate(8px, 6px); } 80% { transform: translate(-4px, 2px); } }
