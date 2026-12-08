@@ -13,7 +13,8 @@ function ac(): AudioContext | null {
       master.gain.value = 0.5;
       master.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    // 止まっていたら起こす(スマホでは、ほかのアプリから戻ったあとなどに 'interrupted' になることもある)
+    if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
     return ctx;
   } catch {
     return null;
@@ -145,11 +146,16 @@ export function playBgm(name: string): void {
   a.play().catch(() => { /* ファイルが無い、または再生不可 */ });
   bgm = a;
 }
-// 読み直しのあと、操作なしで会話に戻ったときは、ブラウザが音を鳴らさせない(鳴らせるのは、操作のあとだけ)。
-// 止まったままの BGM は、最初の操作で鳴らし直す
-window.addEventListener('pointerdown', () => {
+// 読み直しのあと、操作なしで会話に戻ったときは、ブラウザが音を鳴らさせない(鳴らせるのは、操作の中だけ)。
+// タイトルのボタンを押していないので、効果音の出口(AudioContext)も、操作の中でまだ作られていない。
+// メッセージを送るタップでは効果音を鳴らさないため、放っておくと、最初の音が操作の外で鳴ろうとして、
+// スマホでは鳴らないままになることがある。そこで、操作のたびに、出口を用意し直し、止まったままの BGM を鳴らし直す。
+// 指のタップで「操作」と認められるのは、押したときではなく離したとき(touchend、pointerup、click)
+function unlock(): void {
+  ac();
   if (bgm && bgm.paused) bgm.play().catch(() => { /* ファイルが無い、または再生不可 */ });
-});
+}
+for (const ev of ['click', 'keydown', 'pointerup', 'touchend']) window.addEventListener(ev, unlock, { capture: true, passive: true });
 export function stopBgm(): void {
   if (bgm) {
     bgm.pause();
