@@ -37,17 +37,17 @@ $('app').innerHTML = `
     <div id="match" class="match"></div>
     <div id="pickBanner" class="pick-banner"></div>
     <div id="msg" class="msg">
+      <svg class="sr-filter" aria-hidden="true"><defs><filter id="bunnyFlat" color-interpolation-filters="sRGB"><feFlood class="bunny-flood" result="c"/><feComposite in="c" in2="SourceAlpha" operator="in"/></filter></defs></svg>
       <div class="msg-icon"><div id="msgIcon"></div><div id="msgEmote" class="emote"></div></div>
-      <div id="msgName" class="name"><i class="l"></i><span></span><i class="r"></i></div>
+      <div id="msgName" class="name"><span></span></div>
       <div id="msgText" class="text"></div>
-      <div id="msgNext" class="next">▼</div>
+      <div id="msgNext" class="next"></div>
     </div>
     <div id="choices" class="choices"></div>
     <div id="topbar" class="topbar">
       <button id="btnLog"><svg viewBox="0 0 32 32"><path d="M6 8h20M6 16h20M6 24h13"/></svg>ログ</button>
       <button id="btnAuto"><svg viewBox="0 0 32 32"><path d="M10 6l16 10-16 10z"/></svg>オート</button>
       <button id="btnSkip"><svg viewBox="0 0 32 32"><path d="M5 7l11 9-11 9zM17 7l11 9-11 9z"/></svg>スキップ</button>
-      <button id="btnHide"><svg viewBox="0 0 32 32"><path d="M3 16q13-16 26 0q-13 16-26 0z"/><circle cx="16" cy="16" r="4"/></svg>非表示</button>
       <button id="btnMenu"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/></svg>メニュー</button>
     </div>
     <div id="fx" class="fx"></div>
@@ -125,6 +125,7 @@ function openSettings(): void {
         <div class="row"><div class="label">ココアからの呼び方</div>${seg('call', [['ちゃん', 'ちゃん'], ['くん', 'くん'], ['さん', 'さん']], s.cocoaCall)}</div>
         <div class="row"><div class="label">音</div>${seg('sound', [['1', 'オン'], ['0', 'オフ']], s.sound ? '1' : '0')}</div>
         <div class="row"><div><div class="label">全画面表示</div><div class="note">キーボードの F11 で切り替えできます</div></div></div>
+        <div class="row"><div><div class="label">ウィンドウを隠す</div><div class="note">会話中に右クリック(または H キー)で切り替えできます</div></div></div>
       </div>
       <div class="tabpage" data-page="match">
         <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
@@ -606,7 +607,6 @@ document.addEventListener('click', (e) => {
 $('btnLog').addEventListener('click', openLog);
 $('btnAuto').addEventListener('click', () => novel.setAuto(!novel.auto));
 $('btnSkip').addEventListener('click', () => novel.setSkip(!novel.skip));
-$('btnHide').addEventListener('click', () => novel.setHidden(true));
 $('btnMenu').addEventListener('click', openMenu);
 novel.onOpenLog = openLog;
 novel.onStateChange = () => {
