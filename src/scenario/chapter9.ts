@@ -218,7 +218,7 @@ export const chapter9: Chapter = {
       cocoa('右のソーズ3枚（6・7・9）を見て！\n6・7を残して両面待ちにするには、どれを捨てる？'),
     ]),
     cocoa('完璧！！　9のソーズを切れば、6・7のソーズの\n両面待ちでテンパイだよ！', { face: 'smile', emote: 'sparkle' }),
-    cocoa('門前で両面待ち、しかもすごい大物手……\nさあ{n}、どうする！？'),
+    cocoa('門前で両面待ち、しかもすごく大きな手……\nさあ{n}、どうする！？'),
     choice(
       ['リーチ！　真っ向勝負！', [cocoa('来たーっ！！　先生にリーチで挑むなんて\nいい度胸だね！', { face: 'smile', emote: 'sparkle', jump: true })]],
       ['リーチ！　高い手を決める！', [rize('おおっ、一歩も引かないな！\n見事な攻めだぞ、{n}！', { face: 'proud', emote: 'sparkle' })]],
@@ -230,7 +230,7 @@ export const chapter9: Chapter = {
     quiz(['4と7のソーズ', '6と9のソーズ', '◎5と8のソーズ'], [
       sharo('並んだ6・7のソーズの両側よ！\n6の1つ前と、7の1つ次は……？'),
     ]),
-    sharo('バッチリよ！　*5と8のソーズ*待ち！\nどっちが来ても大物手ね！', { face: 'proud', emote: 'sparkle' }),
+    sharo('バッチリよ！　*5と8のソーズ*待ち！\nどっちが来ても大きな手ね！', { face: 'proud', emote: 'sparkle' }),
 
     // ---- 4巡目: 緊張のめくりあい → 劇的ロン！ ----
     { t: 'clearChars' },
@@ -246,7 +246,7 @@ export const chapter9: Chapter = {
     discard(2, 'z6'),
     turn(3),
     draw(3),
-    chino('2人ともリーチですね……\nここも安全な南で、じっと様子を見ます。'),
+    chino('2人ともリーチですね……\nココアさんも捨てている南で、\nじっと様子を見ます。'),
     discard(3, 'z2'),
     three('view', { name: 'hand' }),
     turn(0),
@@ -320,7 +320,7 @@ export const chapter9: Chapter = {
     cocoa('これにて{n}――\n「ココア先生のまーじゃん教室」、\n見事、卒業おめでとうーーっ！！', { face: 'proud', emote: 'sparkle', jump: true }),
     cocoa('じゃじゃーん！　私お手製の「卒業証書」だよ！\nうさぎのハンコもちゃんと押しておいたからね！', { face: 'smile', emote: 'heart' }),
     chino('物置から古い木箱を出してきた日から、\nあっという間でしたね……本当に立派になりました。', { face: 'smile', emote: 'note' }),
-    tippy('わしも鼻が高いぞい！　見事な一局じゃった！'),
+    tippy('わしも鼻が高いわい。見事な一局じゃった！'),
     chino('……コホン。おじいちゃんもきっと\n喜んでいると思います。', { emote: 'sweat' }),
     rize('最初は牌の名前からだったのにな。\n今じゃ私も本気で戦える好敵手だぞ！', { face: 'proud', emote: 'sparkle' }),
     prop(null),
