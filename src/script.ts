@@ -56,6 +56,7 @@ export type Cmd =
   | { t: 'term'; id: string }
   | { t: 'scene'; id: string; setup?: Cmd[] }
   | { t: 'card'; main: string; sub?: string }
+  | { t: 'bg'; name: string }
   | { t: 'bgm'; name: string };
 
 export interface Chapter {
@@ -77,6 +78,8 @@ export const show = (who: Who, pos: Pos, face?: Face, from?: 'left' | 'right'): 
 export const hide = (who: Who): Cmd => ({ t: 'hide', who });
 export const se = (name: Sfx): Cmd => ({ t: 'sfx', name });
 export const wait = (ms: number): Cmd => ({ t: 'wait', ms });
+/** 背景を切り替える(rabbithouse / festival) */
+export const bg = (name: string): Cmd => ({ t: 'bg', name });
 /** 小物を出す(held: 持っているキャラ)。消すときは prop(null) */
 export const prop = (kind: string | null, held?: Who): Cmd => ({ t: 'prop', kind, held });
 /** 卓のまわりの顔枠に、席の風(東南西北)と番の印を出す。members は [右, 向かい, 左] の席のキャラ */
