@@ -617,6 +617,9 @@ button { font-family: inherit; cursor: pointer; }
 .mt-act.win { background: #ee9d4c; box-shadow: 0 8px 22px rgba(180,100,30,.32); }
 .mt-act.call { background: #62be84; box-shadow: 0 8px 22px rgba(50,120,75,.3); }
 .mt-act.pass { background: #ffffff; color: var(--ink); box-shadow: 0 6px 18px rgba(80,50,70,.18); }
+/* ココアのおすすめのボタン。金色の輪と、左上の小さな札(手牌の「おすすめ」の札と同じ色) */
+.mt-act.best { outline: 5px solid #f0a43c; outline-offset: 4px; }
+.mt-act.best::before { content: "おすすめ"; position: absolute; left: 12px; top: 5px; height: 20px; padding: 0 8px; border-radius: 999px; background: #f0a43c; color: #fff; font-size: 13px; line-height: 20px; letter-spacing: 0; text-shadow: none; }
 @keyframes actIn { from { opacity: 0; transform: translateY(30px) scale(.8); } }
 
 .mt-note { position: absolute; right: 28px; top: 24px; width: 300px; padding: 12px 18px 12px 22px; border-radius: 6px 18px 18px 6px; background: linear-gradient(90deg, #f7c9d4 0 6px, rgba(255,251,242,.92) 6px); color: var(--brown2); font-size: 18px; line-height: 1.5; font-weight: 800; pointer-events: none; box-shadow: 0 4px 0 rgba(107,74,52,.12), 0 8px 14px rgba(60,35,20,.12); transform: rotate(1deg); }

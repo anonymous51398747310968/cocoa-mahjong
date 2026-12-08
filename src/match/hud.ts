@@ -232,6 +232,15 @@ export class MatchHud {
     $(this.root, '#mtKeys').innerHTML = keys.join('');
   }
 
+  /** ココアのおすすめのボタン(id の並び。鳴きは、種類のボタンと、組み合わせのボタンの両方) */
+  private bestActs: string[] = [];
+
+  /** おすすめのボタンに印を付ける。空なら外す。ボタンを出し直しても、印は残る */
+  markActs(ids: string[]): void {
+    this.bestActs = ids;
+    $(this.root, '#mtActs').querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('best', ids.includes(b.dataset.id!)));
+  }
+
   setActs(list: ActButton[], onPress: (id: string) => void): void {
     const el = $(this.root, '#mtActs');
     el.innerHTML = list
@@ -241,7 +250,7 @@ export class MatchHud {
         // 手から出す牌と、もらう牌を並べるときは、あいだに「+」を置く
         const all = [...own, ...(own.length && got.length ? ['<i class="plus">+</i>'] : []), ...got];
         const tiles = all.length ? `<span class="tiles">${all.join('')}</span>` : '';
-        return `<button class="mt-act ${b.kind}${all.length ? ' with-tiles' : ''}" data-id="${b.id}">${b.label}${tiles}</button>`;
+        return `<button class="mt-act ${b.kind}${all.length ? ' with-tiles' : ''}${this.bestActs.includes(b.id) ? ' best' : ''}" data-id="${b.id}">${b.label}${tiles}</button>`;
       })
       .join('');
     el.querySelectorAll<HTMLElement>('button').forEach((b) => b.addEventListener('click', (e) => {

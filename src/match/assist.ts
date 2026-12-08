@@ -2,7 +2,7 @@
 // ・捨てるとテンパイになる牌と、そのときの待ち・見えていない枚数
 // ・テンパイしているときの待ち、フリテンと役なしの注意
 // ・今の手で狙える役の候補
-// ・「ココアに聞く」のおすすめの一打と、その理由
+// ・「ココアに聞く」のおすすめ(捨てる牌、リーチ・ツモ・カン、ロン・ポン・チー・カンをするか)と、その理由
 // あがれるか(役があるか)は、計算用ライブラリの判定(Game.allow_hule)をそのまま使う。ここで役を判定しない。
 import { Game, Util, type Board, type He, type Rule, type Shoupai } from '@kobalab/majiang-core';
 
@@ -132,14 +132,14 @@ export interface YakuHint {
 const WIND_NAMES = ['東', '南', '西', '北'];
 
 /** 今の手で狙えそうな役(多くて4つ)。鳴いていて候補が無ければ空 */
-export function yakuHints(ctx: AssistCtx): YakuHint[] {
-  const str = ctx.shoupai.toString();
+export function yakuHints(ctx: AssistCtx, sp: Shoupai = ctx.shoupai): YakuHint[] {
+  const str = sp.toString();
   const [conc, ...melds] = str.split(',');
   const all = new Map<string, number>();
   countTiles(str, all);
   const hidden = new Map<string, number>();
   countTiles(conc, hidden);
-  const menzen = ctx.shoupai.menqian;
+  const menzen = sp.menqian;
   const out: YakuHint[] = [];
 
   // 役牌: 三元牌、場の風、自分の風が2枚以上
@@ -198,17 +198,150 @@ export function yakuHints(ctx: AssistCtx): YakuHint[] {
   }
 
   // リーチ: 鳴いていなければ、いつでも狙える。リーチしていれば先頭に
-  if (ctx.shoupai.lizhi) out.unshift({ name: 'リーチ', done: true });
+  if (sp.lizhi) out.unshift({ name: 'リーチ', done: true });
   else if (menzen) out.push({ name: 'リーチ' });
   return out.slice(0, 4);
 }
 
 // ---- ココアに聞く ----
+//
+// 考え方(強さより、教わったことに沿った分かりやすさを優先する):
+// ・あがりまでの距離が近くなる牌を選ぶ。同じなら、ほしい牌(あがりに近づく牌)が多く見えていないほう
+// ・ほしい牌の数がほぼ同じなら、ドラ・赤ドラと、2枚ある役牌を残す(1枚だけの字牌のドラは、あと1枚でテンパイの手では、ほしい牌を減らしてまでは残さない)。赤い5とふつうの5の両方を捨てられるときは、赤は候補にしない
+// ・鳴いている手は、役の道が残る牌を選ぶ
+// ・テンパイにできるなら、待ちが見えていないもの、フリテンでないもの、役がある(かリーチできる)ものを先に
+// ・リーチされていて、あがりまで遠ければ守る。近ければ攻めるが、同じくらいなら安全な牌から
+// 返事には、選んだ理由(reason)を付ける。セリフは理由ごとに LINES から選ぶ(理由と文がずれないように)
+
+export type AdviceReason =
+  | 'tsumo' | 'none' | 'afterRiichi' | 'kan'
+  | 'foldSafe' | 'foldHonor' | 'foldSuji' | 'foldRisky' | 'pushSafe' | 'push'
+  | 'tenpai' | 'deadWait' | 'tenpaiNoYaku'
+  | 'honor' | 'honorYaku' | 'loneDora' | 'isolated' | 'edge' | 'widest' | 'keepDora' | 'keepAka' | 'keepYakuhai' | 'keepYaku' | 'tanyao' | 'tie'
+  | 'ron' | 'ponYakuhai' | 'callTenpai' | 'callTenpaiLate' | 'callAdvance' | 'callForYaku' | 'kanYes'
+  | 'callNoYaku' | 'callNoYakuOpen' | 'callNoGain' | 'callFold' | 'callKeepRiichi' | 'callKeepMenzen' | 'kanNo';
 
 export interface Advice {
-  /** おすすめの牌(返事の書き方)。ツモをすすめるときなどは null */
+  /** おすすめの牌(返事の書き方)。牌ではなくボタンをすすめるときは null */
   p: string | null;
+  /** おすすめのボタン(自分の番の「ツモ」「リーチ」「カン」) */
+  act?: 'tsumo' | 'riichi' | 'gang';
   text: string;
+  reason: AdviceReason;
+}
+
+export interface CallAdvice {
+  /** おすすめ(パスも含む) */
+  pick: 'ron' | 'pon' | 'chi' | 'kan' | 'pass';
+  /** 鳴くなら、その面子(返事の書き方) */
+  meld?: string;
+  text: string;
+  reason: AdviceReason;
+}
+
+/**
+ * 理由ごとのセリフ(ココアの口調)。同じ理由でも言い方をいくつか持ち、場面ごとに替える。
+ * {t} 捨てる牌、{who} リーチした人、{d} 残す牌、{y} 役の名前、{n} 枚数、{c} 鳴きの名前、{use} 手から出す牌。
+ * 1行は全角22字まで(吹き出しの幅)、多くて4行。言葉は用語集にあるものだけを使う。
+ * 「残り」は山の数の言い方なので、待ちやほしい牌の数は「見えていない」と言う
+ */
+export const LINES: Record<AdviceReason, string[]> = {
+  tsumo: ['ツモであがれるよ！\n「ツモ」を押してね！', 'やったね、あがりの形だよ！\n「ツモ」を押そう！'],
+  none: ['うーん、いまは\n捨てられる牌がないみたい。'],
+  afterRiichi: ['リーチしたあとは\n引いた牌をそのまま捨てよう！', 'リーチ中は手を変えられないよ。\n引いた牌を捨てて、あがりを待とう！'],
+  kan: ['カンができるよ！\nドラが1枚ふえて、\nもう1枚引けるんだ。', '同じ牌が4枚そろったね！\n「カン」を押すと、ドラがふえるよ。'],
+  foldSafe: ['{who}がリーチしてるから守ろう！\n{t}は{who}が捨てた牌だから\n{who}にはロンされないよ。', '{who}のリーチが来てるね。\n{t}なら、{who}が自分で\n捨ててるから安心だよ。'],
+  foldHonor: ['{who}がリーチしてるから守ろう！\n{t}はもう何枚も見えてるから\nあたりにくいはずだよ。'],
+  foldSuji: ['{who}がリーチしてるから守ろう！\n{t}ならほかの牌よりは\nあたりにくいはずだよ。'],
+  foldRisky: ['{who}がリーチしてるから守りたいけど\n安全な牌がないみたい…。\n{t}がいちばんましかな。'],
+  pushSafe: ['{who}がリーチしてるね。\n{t}は{who}が捨てた牌だから\n安心して捨てられるよ！'],
+  push: ['{who}がリーチしてるけど\nあがりが近いから攻めよう！\n{t}を捨ててね。', '{who}のリーチはこわいけど\nこっちもあと少し！\n{t}を捨てて勝負だよ！'],
+  tenpai: ['{t}を捨てるとテンパイ！'],
+  deadWait: ['テンパイにできるけど、待ちの牌が\nもう全部見えちゃってるよ。\n{t}を捨てて、待ちを変えよう！'],
+  tenpaiNoYaku: ['テンパイにできるけど\n役がないとあがれないよ。\n{t}を捨てて\n{y}をねらおう！'],
+  honor: ['{t}はほかの牌とつながらないから\n先に手放しちゃおう！', '{t}は1枚だけだね。\n字牌は同じ牌でしかそろわないから\n先に捨てよう！'],
+  honorYaku: ['{t}は役牌だけど、1枚だけだね。\nほかの牌を残したほうが\nあがりに近いよ。'],
+  loneDora: ['{t}はドラだけど、1枚だけだね。\nあがりが近いから\nここは手放しちゃおう！'],
+  isolated: ['{t}はほかの牌と離れてるから\n手放しちゃおう！', '{t}のまわりの牌がないね。\nつながりにくいから捨てよう！'],
+  edge: ['{t}ははしっこの牌で\nつながりにくいから、手放そう！', '1と9は順子になりにくいんだ。\n{t}を捨てよう！'],
+  widest: ['{t}を捨てるのがおすすめだよ！\nほしい牌が一番たくさんになるよ。', '{t}を捨てよう！\nあがりに近づく牌が、\n見えていないだけで{n}枚あるよ。', '{t}がいらないかな。\nこれを捨てると、ほしい牌が\nいちばん多くなるんだ。'],
+  keepDora: ['{t}を捨てよう！\n{d}はドラだから\n大事に持っておこうね。', '{d}はドラだよ！\n残しておきたいから\n{t}を捨てよう。'],
+  keepAka: ['{t}を捨てよう！\n{d}は赤ドラだから\n大事に持っておこうね。', '{d}は赤ドラだよ！\n持ってるだけで点が上がるから\n{t}のほうを捨てよう。'],
+  keepYakuhai: ['{t}を捨てよう！\n{d}は3枚そろうと役になるから\n残しておこうね。', '{d}は役牌だよ。\nもう1枚来たら役になるから\n{t}を捨てよう！'],
+  keepYaku: ['{t}を捨てよう！\n{d}を捨てると\n役がなくなっちゃうよ。', '鳴いたあとは役が大事！\n{y}をねらえるように\n{t}を捨てよう。'],
+  tanyao: ['{t}を捨てて\nタンヤオをねらおう！', 'タンヤオが見えてきたね。\n1・9・字牌はいらないから\n{t}を捨てよう！'],
+  tie: ['{t}がおすすめかな。\nほしい牌の数は、ほかの牌と\n同じくらいだよ。', 'うーん、迷うね！\nどれも同じくらいだけど\n{t}を捨ててみよう。'],
+  ron: ['ロンであがれるよ！\n「ロン」を押してね！', 'それ、あがりの牌だよ！\n「ロン」を押そう！'],
+  ponYakuhai: ['ポンしよう！\n{t}が3枚そろって、役になるよ。', '{t}は役牌だよ！\nポンすれば、それだけで役がつくんだ。'],
+  callTenpai: ['{c}するとテンパイだよ！\n役もあるから、あがれるね。', '{c}しよう！\nテンパイになって、役もつくよ。'],
+  callTenpaiLate: ['山が少なくなってきたね。\n{c}して、テンパイにしておこう！'],
+  callAdvance: ['{c}しよう！\nあがりに一歩近づくよ。', 'もう鳴いてるから、どんどんいこう！\n{c}すると、あがりに近づくよ。'],
+  callForYaku: ['{c}して、{y}をねらおう！', '{y}が見えてるね。\n{c}して、早くあがっちゃおう！'],
+  kanYes: ['カンしよう！\nドラが1枚ふえるよ。'],
+  callNoYaku: ['鳴くとリーチができなくなって\n役がなくなっちゃうよ。\nここはパスしよう！', 'いまは鳴かないほうがいいよ。\n鳴いたあとにつく役が\n見あたらないんだ。'],
+  callNoYakuOpen: ['鳴いても役がつかないよ。\nここはパスして、\n役になる牌を待とう！'],
+  callNoGain: ['鳴いても、あがりには\n近づかないよ。パスしよう！', 'この牌はもらわなくて大丈夫。\nパスで次を待とう！'],
+  callFold: ['{who}がリーチしてるから\n鳴かずに守ろう！\nパスがおすすめだよ。'],
+  callKeepRiichi: ['鳴かなくてもテンパイが近いよ。\nパスして、リーチをねらおう！', 'あと少しで自分でそろいそう！\n鳴かずに、リーチをねらおう。'],
+  callKeepMenzen: ['鳴かずに、リーチを\nねらうのがおすすめだよ。', 'まだ急がなくて大丈夫。\nパスして、自分でそろえていこう！'],
+  kanNo: ['カンはしなくていいかな。\nリーチができなくなっちゃうよ。', 'ここはパスしよう！\nカンすると、手が見えちゃうからね。'],
+};
+
+/** リーチしているのがココアのとき(「私」)の言い方。無い理由は LINES を使う */
+export const LINES_ME: Partial<Record<AdviceReason, string[]>> = {
+  foldSafe: ['えへへ、私がリーチ中だよ！\n{t}は私が捨てた牌だから\n私にはロンされないよ〜。'],
+  foldHonor: ['えへへ、私がリーチ中だよ！\n{t}はもう何枚も見えてるから\nあたりにくいはず！'],
+  foldSuji: ['えへへ、私がリーチ中だよ！\n{t}ならほかの牌よりは\nあたりにくいはず！'],
+  foldRisky: ['えへへ、私がリーチ中だよ！\n安全な牌はないみたいだね…。\n{t}がいちばんましかな。'],
+  pushSafe: ['えへへ、私がリーチ中だよ！\n{t}は私が捨てた牌だから\n安心して捨てられるよ〜。'],
+  push: ['私がリーチ中だけど、\n{n2}もあがりが近いね！\n{t}を捨てて勝負だよ！'],
+  callFold: ['えへへ、私がリーチ中だよ！\n鳴かずに守るのが\nおすすめかな〜。'],
+};
+
+/** テンパイのセリフに足す行 */
+export const TENPAI_LINES = {
+  waits: '待ちは{w}だよ。',
+  left: '見えていない待ちは{n}枚。',
+  riichiToo: ['リーチもかけられるね！', 'リーチすると点が上がるよ！'],
+  riichiNeed: '役がないからリーチしよう！',
+  noYaku: '役がないからあがれないよ。',
+  tsumoOnly: 'ロンはできないけど、ツモならあがれるよ！',
+  furiten: 'でもフリテンだからロンできないよ。',
+};
+
+/**
+ * 待ちを言う行。同じ種類の数牌はまとめる(「1・4・7のマンズ」)。
+ * 1行(全角22字)に入らないときは、区切りで2行に分ける
+ */
+export function waitsLine(tiles: string[]): string {
+  const groups: string[] = [];
+  for (const s of ['m', 'p', 's'] as const) {
+    const ns = [...new Set(tiles.filter((p) => p[0] === s).map((p) => (p[1] === '0' ? '5' : p[1])))].sort();
+    if (ns.length) groups.push(`${ns.join('・')}の${{ m: 'マンズ', p: 'ピンズ', s: 'ソーズ' }[s]}`);
+  }
+  const zs = [...new Set(tiles.filter((p) => p[0] === 'z'))].sort().map(tileLabel);
+  if (zs.length) groups.push(zs.join('・'));
+  const one = fill(TENPAI_LINES.waits, { w: groups.join('、') });
+  if (Array.from(one).length <= 22 || groups.length < 2) return one;
+  const cut = Math.ceil(groups.length / 2);
+  return fill(TENPAI_LINES.waits, { w: groups.slice(0, cut).join('、') + '、\n' + groups.slice(cut).join('、') });
+}
+
+/** 補助のセリフに出てくる字(先に読ませておくために使う) */
+export function adviceGlyphs(): string {
+  const all = [...Object.values(LINES).flat(), ...Object.values(LINES_ME).flat(), ...Object.values(TENPAI_LINES).flat()];
+  return all.join('') + '東南西北白發中赤い0123456789のマンズピンソー、など・ポンチーカンをと使うのはだよ。()役牌タンヤオチンイツホンイツトイトイチートイツイッツー三色同順リーチ人した';
+}
+
+function fill(tpl: string, v: Record<string, string | number>): string {
+  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+}
+
+/** 理由のセリフを1つ選ぶ。seed が同じなら同じ文(同じ場面で聞き直しても、文が変わらないように) */
+function line(reason: AdviceReason, v: Record<string, string | number>, seed: number): string {
+  const me = v.who === '私' ? LINES_ME[reason] : undefined;
+  const list = me ?? LINES[reason];
+  return fill(list[Math.abs(seed) % list.length], v);
 }
 
 /** リーチした人に対する、牌の危なさ。0 は安全(その人が捨てた牌) */
@@ -230,68 +363,317 @@ function danger(b: Board, p: string, seats: number[], seen: Map<string, number>)
   return worst;
 }
 
-/**
- * おすすめの一打。dapai は捨てられる牌、riichi はリーチして捨てられる牌、tsumo はツモであがれるか。
- * names は席(l)ごとの名前。おすすめの牌は、かならず dapai の中から選ぶ
- */
-export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]; tsumo: boolean }, names: string[]): Advice {
-  const sp = ctx.shoupai;
-  if (opts.tsumo) return { p: null, text: 'ツモであがれるよ！\n「ツモ」を押してね！' };
-  if (!opts.dapai.length) return { p: null, text: 'うーん、いまは捨てられる牌がないみたい。' };
-  if (sp.lizhi) return { p: opts.dapai[0], text: 'リーチしたあとは\n引いた牌をそのまま捨てよう！' };
+/** ドラ表示の牌から、ドラの牌 */
+function doraOf(ind: string): string {
+  const n = ind[1] === '0' ? 5 : Number(ind[1]);
+  if (ind[0] !== 'z') return ind[0] + ((n % 9) + 1);
+  return n <= 4 ? 'z' + ((n % 4) + 1) : 'z' + (((n - 4) % 3) + 5);
+}
 
-  const seen = visibleTiles(ctx.board);
+/** その牌が持っているドラの数(赤ドラと、ドラ表示から決まるドラ) */
+export function doraCount(b: Board, p: string): number {
+  const k = norm(p);
+  let n = p[1] === '0' ? 1 : 0;
+  for (const ind of b.shan.baopai) if (doraOf(ind) === k) n++;
+  return n;
+}
+
+/** 役牌か(三元牌、場の風、自分の風) */
+export function isYakuhai(ctx: AssistCtx, p: string): boolean {
+  if (p[0] !== 'z') return false;
+  const n = Number(p[1]);
+  return n >= 5 || n === ctx.board.zhuangfeng + 1 || n === ctx.seat + 1;
+}
+
+/** 鳴いたあとの手に、役の道が残っているか(その役の名前。無ければ空)。リーチは数えない */
+function routes(ctx: AssistCtx, sp: Shoupai): string[] {
+  return yakuHints(ctx, sp).map((y) => y.name.replace(/^役牌 (.+)$/, '役牌($1)')).filter((n) => n !== 'リーチ');
+}
+
+/** リーチしている、ほかの人の席 */
+function riichiSeats(ctx: AssistCtx): number[] {
+  return [0, 1, 2, 3].filter((l) => l !== ctx.seat && ctx.board.shoupai[l].lizhi);
+}
+
+/** 場面ごとに決まる数(セリフの言い方を選ぶのに使う) */
+function seedOf(ctx: AssistCtx, key: string): number {
+  return ctx.board.shan.paishu + key.charCodeAt(0) + key.charCodeAt(1) * 3;
+}
+
+interface Cand {
+  p: string;
+  key: string;
+  after: Shoupai;
+  /** 捨てたあとの、あがりまでの距離 */
+  x: number;
+  /** ほしい牌のうち、見えていない枚数 */
+  n: number;
+  /** その牌が持っているドラの数 */
+  dora: number;
+  /** 手放すと惜しい度合い(ドラ、2枚ある役牌) */
+  loss: number;
+  /** 捨てやすさ(1枚だけの字牌 > はしっこの孤立 > 孤立 > そのほか) */
+  junk: number;
+  d: number;
+  route: boolean;
+}
+
+/**
+ * おすすめ。dapai は捨てられる牌、riichi はリーチして捨てられる牌、tsumo はツモであがれるか、gang はカンできる面子。
+ * names は席(l)ごとの名前(ココアの呼び方。ココアは「私」)。おすすめの牌は、かならず dapai の中から選ぶ
+ */
+export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]; tsumo: boolean; gang?: string[] }, names: string[]): Advice {
+  const sp = ctx.shoupai;
+  const b = ctx.board;
+  const seed0 = b.shan.paishu;
+  if (opts.tsumo) return { p: null, act: 'tsumo', reason: 'tsumo', text: line('tsumo', {}, seed0) };
+  if (!opts.dapai.length) return { p: null, reason: 'none', text: line('none', {}, seed0) };
+
+  const seen = visibleTiles(b);
   const hidden = new Map<string, number>();
   countTiles(sp.toString().split(',')[0], hidden);
-  const list = [...new Set(opts.dapai)].map((p) => {
-    const key = p.replace('_', '');
-    const after = sp.clone().dapai(key);
-    const x = Util.xiangting(after);
-    const n = Util.tingpai(after).reduce((a, t) => a + Math.max(0, 4 - (seen.get(t) ?? 0)), 0);
-    return { p, key, after, x, n, yaochu: isYaochu(key) ? 1 : 0 };
-  });
-  list.sort((a, b) => a.x - b.x || b.n - a.n || b.yaochu - a.yaochu);
+  const threats = riichiSeats(ctx);
+  const who = threats.length === 1 ? names[threats[0]] : 'リーチした人';
+  const nowX = Util.xiangting(sp);
+  const open = !sp.menqian;
 
-  // リーチされていて、あがりまで遠ければ守る
-  const threats = [0, 1, 2, 3].filter((l) => l !== ctx.seat && ctx.board.shoupai[l].lizhi);
-  if (threats.length && Util.xiangting(sp) >= 2) {
-    const safe = list
-      .map((c) => ({ ...c, d: danger(ctx.board, c.key, threats, seen) }))
-      .sort((a, b) => a.d - b.d || a.x - b.x || b.n - a.n)[0];
-    const who = threats.length === 1 ? names[threats[0]] : 'リーチした人';
-    const t = tileLabel(safe.key);
-    if (who === '私') {
-      return safe.d === 0
-        ? { p: safe.p, text: `えへへ、私がリーチ中だよ！\n${t}は私が捨てた牌だから\n私にはロンされないよ〜。` }
-        : { p: safe.p, text: `えへへ、私がリーチ中だよ！\n${t}ならほかの牌よりは\nあたりにくいはず！` };
-    }
-    return safe.d === 0
-      ? { p: safe.p, text: `${who}がリーチしてるから守ろう！\n${t}は${who}が捨てた牌だから\n${who}にはロンされないよ。` }
-      : { p: safe.p, text: `${who}がリーチしてるから守ろう！\n${t}ならほかの牌よりは\nあたりにくいはずだよ。` };
-  }
-
-  const best = list[0];
-  const t = tileLabel(best.key);
-  if (best.x === 0) {
-    const waits = waitsOf(ctx, best.after, seen) ?? [];
-    const left = waits.reduce((a, w) => a + w.left, 0);
-    const waitNames = waits.slice(0, 3).map((w) => tileLabel(w.tile)).join('、') + (waits.length > 3 ? 'など' : '');
-    const lines = [`${t}を捨てるとテンパイ！`, `待ちは${waitNames}だよ。`];
-    const anyYaku = waits.some((w) => w.yakuRon);
-    // left は、自分から見えていない枚数(山に残っているとは限らない)
-    lines.push(`見えていない待ちは${left}枚。`);
-    // ひとこと足すときは行を分ける(1行に入れると吹き出しの幅で途中から折り返す)
-    if (opts.riichi.includes(best.p)) lines.push(anyYaku ? 'リーチもかけられるね！' : '役がないからリーチしよう！');
-    else if (!waits.some((w) => w.yakuTsumo)) lines.push('役がないからあがれないよ。');
-    return { p: best.p, text: lines.join('\n') };
-  }
-  const k = norm(best.key);
-  if ((hidden.get(k) ?? 0) === 1) {
-    if (k[0] === 'z') return { p: best.p, text: `${t}はほかの牌とつながらないから\n先に手放しちゃおう！` };
+  // 捨てる候補。同じ牌は1つにまとめ、赤い5は、ふつうの5も捨てられるなら候補にしない
+  const uniq = new Map<string, string>();
+  for (const p of opts.dapai) if (!uniq.has(p.replace('_', ''))) uniq.set(p.replace('_', ''), p);
+  for (const key of [...uniq.keys()]) if (key[1] === '0' && uniq.has(key[0] + '5')) uniq.delete(key);
+  const isolatedOf = (k: string): number => {
+    if ((hidden.get(k) ?? 0) !== 1) return 0;
+    if (k[0] === 'z') return 3;
     const n = Number(k[1]);
     let near = 0;
     for (let d = -2; d <= 2; d++) if (d && n + d >= 1 && n + d <= 9) near += hidden.get(k[0] + (n + d)) ?? 0;
-    if (!near) return { p: best.p, text: `${t}はほかの牌と離れてるから\n手放しちゃおう！` };
+    return near ? 0 : n === 1 || n === 9 ? 2 : 1;
+  };
+  const list: Cand[] = [...uniq].map(([key, p]) => {
+    const after = sp.clone().dapai(key);
+    const x = Util.xiangting(after);
+    const n = Util.tingpai(after).reduce((a, t) => a + Math.max(0, 4 - (seen.get(t) ?? 0)), 0);
+    const k = norm(key);
+    const dora = doraCount(b, key);
+    const pairYaku = isYakuhai(ctx, k) && (hidden.get(k) ?? 0) === 2 ? 1 : 0;
+    return {
+      p, key, after, x, n, dora,
+      loss: dora * 10 + pairYaku * 6,
+      junk: isolatedOf(k) * 2 + (isYaochu(k) ? 1 : 0),
+      d: threats.length ? danger(b, key, threats, seen) : 0,
+      // 鳴いていない手はリーチがある。テンパイになる牌は、あとで、あがりの判定そのもので役を確かめる
+      route: !open || x === 0 || routes(ctx, after).length > 0,
+    };
+  });
+  const T = (c: Cand): string => tileLabel(c.key);
+
+  // リーチしたあとは、引いた牌を捨てるだけ(カンできるときは、カンをすすめる)
+  if (sp.lizhi) {
+    if (opts.gang?.length) return { p: null, act: 'gang', reason: 'kan', text: line('kan', {}, seed0) };
+    return { p: opts.dapai[0], reason: 'afterRiichi', text: line('afterRiichi', {}, seed0) };
   }
-  return { p: best.p, text: `${t}を捨てるのがおすすめだよ！\nほしい牌が一番たくさん残るよ。` };
+
+  // リーチされていて、あがりまで遠ければ守る
+  if (threats.length && nowX >= 2) {
+    const safe = [...list].sort((a, c) => a.d - c.d || a.loss - c.loss || a.x - c.x || c.n - a.n)[0];
+    const reason: AdviceReason = safe.d === 0 ? 'foldSafe' : safe.d === 1 ? 'foldHonor' : safe.d === 1.5 ? 'foldSuji' : 'foldRisky';
+    return { p: safe.p, reason, text: line(reason, { who, t: T(safe) }, seedOf(ctx, safe.key)) };
+  }
+
+  // テンパイにできる牌
+  const tenpai = list
+    .filter((c) => c.x === 0)
+    .map((c) => {
+      const waits = waitsOf(ctx, c.after, seen) ?? [];
+      const left = waits.reduce((a, w) => a + w.left, 0);
+      return {
+        c, waits, left,
+        furiten: waits.some((w) => ctx.he.find(w.tile) || norm(c.key) === w.tile),
+        canRiichi: opts.riichi.includes(c.p),
+        yakuRon: waits.some((w) => w.yakuRon),
+        yakuTsumo: waits.some((w) => w.yakuTsumo),
+      };
+    })
+    .sort((a, c) =>
+      Number(c.left > 0) - Number(a.left > 0) || Number(a.furiten) - Number(c.furiten)
+      || Number(c.yakuRon || c.canRiichi) - Number(a.yakuRon || a.canRiichi) || Number(c.yakuTsumo) - Number(a.yakuTsumo)
+      || a.c.d - c.c.d || c.left - a.left || a.c.loss - c.c.loss);
+  const rest = list.filter((c) => c.x > 0);
+  // 鳴いていて、テンパイにしても役が無いなら、役の道が残る牌があれば、そちらを選ぶ
+  const t0 = tenpai[0];
+  const noYaku = !!t0 && open && !t0.yakuRon && !t0.yakuTsumo && rest.some((c) => c.route);
+  if (tenpai.length && !noYaku && (tenpai[0].left > 0 || !rest.length)) {
+    const t = tenpai[0];
+    // ひとこと足すときは行を分ける(1行に入れると吹き出しの幅で途中から折り返す)
+    const lines = [line('tenpai', { t: T(t.c) }, 0), waitsLine(t.waits.map((w) => w.tile)), fill(TENPAI_LINES.left, { n: t.left })];
+    let act: Advice['act'];
+    if (t.furiten) lines.push(TENPAI_LINES.furiten);
+    else if (t.canRiichi) {
+      lines.push(t.yakuRon ? TENPAI_LINES.riichiToo[seedOf(ctx, t.c.key) % 2] : TENPAI_LINES.riichiNeed);
+      act = 'riichi';
+    } else if (!t.yakuRon) lines.push(t.yakuTsumo ? TENPAI_LINES.tsumoOnly : TENPAI_LINES.noYaku);
+    return { p: t.c.p, act, reason: 'tenpai', text: lines.join('\n') };
+  }
+
+  // カン: あがりから遠ざからず、リーチされていなければ、すすめる
+  const minX = Math.min(...list.map((c) => c.x));
+  if (opts.gang?.length && !threats.length) {
+    const ok = opts.gang.some((m) => Util.xiangting(sp.clone().gang(m)) <= minX);
+    if (ok) return { p: null, act: 'gang', reason: 'kan', text: line('kan', {}, seed0) };
+  }
+
+  // あがりにいちばん近くなる牌の中から選ぶ
+  const src = rest.length ? rest : list;
+  const bestX = Math.min(...src.map((c) => c.x));
+  let pool = src.filter((c) => c.x === bestX);
+  const byWide = [...pool].sort((a, c) => c.n - a.n || c.junk - a.junk);
+  // 鳴いている手は、役の道が残る牌だけにする
+  let lostRoute: Cand | null = null;
+  if (open && pool.some((c) => c.route) && pool.some((c) => !c.route)) {
+    if (!byWide[0].route) lostRoute = byWide[0];
+    pool = pool.filter((c) => c.route);
+  }
+  const bestN = Math.max(...pool.map((c) => c.n));
+  // ほしい牌の数が、いちばん多い牌とほぼ同じ(4分の1まで少なくてよい)牌の中で、惜しくない牌から捨てる
+  const slack = Math.min(6, Math.max(1, Math.round(bestN * 0.25)));
+  const near = pool.filter((c) => c.n >= bestN - slack);
+  near.sort((a, c) => (threats.length ? a.d - c.d : 0) || a.loss - c.loss || c.n - a.n || c.junk - a.junk);
+  let best = near[0];
+  // 1枚だけの字牌のドラは、あがりが近くなったら(あと1枚でテンパイ)、ほしい牌を減らしてまでは残さない
+  const loneDora = !threats.length && bestX <= 1
+    ? near.filter((c) => c.dora > 0 && c.key[0] === 'z' && (hidden.get(c.key) ?? 0) === 1 && c.n > best.n).sort((a, c) => c.n - a.n)[0]
+    : undefined;
+  if (loneDora) best = loneDora;
+  const v: Record<string, string | number> = { t: T(best), who, n: best.n, n2: names[ctx.seat] ?? '' };
+  const seed = seedOf(ctx, best.key);
+  const say = (reason: AdviceReason, extra: Record<string, string | number> = {}): Advice =>
+    ({ p: best.p, reason, text: line(reason, { ...v, ...extra }, seed) });
+
+  if (noYaku) return say('tenpaiNoYaku', { y: routes(ctx, best.after)[0] ?? '役' });
+  if (tenpai.length) return say('deadWait');
+  if (threats.length) return say(best.d === 0 ? 'pushSafe' : 'push');
+  if (loneDora) return say('loneDora');
+  if (lostRoute) return say('keepYaku', { d: T(lostRoute), y: routes(ctx, best.after)[0] ?? '役' });
+  // ほしい牌の数が同じか多いのに、選ばなかった牌(その牌を残した理由を言う)
+  const kept = pool.filter((c) => c !== best && c.n >= best.n && c.loss > best.loss).sort((a, c) => c.loss - a.loss)[0];
+  if (kept) {
+    if (kept.dora > best.dora) return say(kept.key[1] === '0' ? 'keepAka' : 'keepDora', { d: T(kept) });
+    return say('keepYakuhai', { d: T(kept) });
+  }
+  const k = norm(best.key);
+  const single = (hidden.get(k) ?? 0) === 1;
+  if (single && k[0] === 'z') return say(isYakuhai(ctx, k) ? 'honorYaku' : 'honor');
+  const iso = isolatedOf(k);
+  if (iso === 2) return say('edge');
+  if (iso === 1) return say('isolated');
+  const wider = pool.filter((c) => c !== best && c.n >= best.n).length;
+  if (!wider) return say('widest');
+  // タンヤオと言うのは、捨てたあとの手に 1・9・字牌が1枚までのときだけ
+  let yaochuLeft = 0;
+  for (const [h, c] of hidden) if (isYaochu(h)) yaochuLeft += c;
+  if (isYaochu(k) && yaochuLeft - 1 <= 1 && routes(ctx, best.after).includes('タンヤオ')) return say('tanyao');
+  return say('tie');
+}
+
+const CALL_NAMES = { pon: 'ポン', chi: 'チー', kan: 'カン' } as const;
+
+/** 鳴きの面子から、手から出す牌 */
+function handTiles(m: string): string[] {
+  return (m.slice(1).match(/\d[+=-]?/g) ?? []).filter((i) => i.length === 1).map((i) => m[0] + i);
+}
+
+/**
+ * ほかの人が捨てた牌に、何をするか。call は、できること(ロン、チー、ポン、カン)。
+ * 鳴くのをすすめるのは、役の道があって、あがりに近づくときだけ
+ */
+export function adviseCall(ctx: AssistCtx, call: { ron: boolean; chi: string[]; pon: string[]; kan: string[] }, names: string[]): CallAdvice {
+  const sp = ctx.shoupai;
+  const b = ctx.board;
+  const seed = b.shan.paishu;
+  if (call.ron) return { pick: 'ron', reason: 'ron', text: line('ron', {}, seed) };
+  const threats = riichiSeats(ctx);
+  const who = threats.length === 1 ? names[threats[0]] : 'リーチした人';
+  const before = Util.xiangting(sp);
+  const menzen = sp.menqian;
+  const seen = visibleTiles(b);
+  const pass = (reason: AdviceReason): CallAdvice => ({ pick: 'pass', reason, text: line(reason, { who }, seed) });
+
+  type Opt = { kind: 'pon' | 'chi' | 'kan'; m: string; x: number; route: boolean; after: Shoupai; yakuhai: boolean };
+  const evalOpt = (kind: Opt['kind'], m: string): Opt => {
+    const after = sp.clone().fulou(m);
+    const yakuhai = kind !== 'chi' && isYakuhai(ctx, norm(m.slice(0, 2)));
+    // 大明槓は、捨てずに1枚引く
+    if (kind === 'kan') return { kind, m, after, yakuhai, x: Util.xiangting(after), route: routes(ctx, after).length > 0 };
+    let x = 99;
+    let tenpaiYaku = false;
+    for (const d of after.get_dapai() ?? []) {
+      const a2 = after.clone().dapai(d);
+      const x2 = Util.xiangting(a2);
+      x = Math.min(x, x2);
+      // テンパイになるなら、役があるかを、あがりの判定そのもので確かめる
+      if (x2 === 0 && (waitsOf(ctx, a2, seen) ?? []).some((w) => w.left > 0 && (w.yakuRon || w.yakuTsumo))) tenpaiYaku = true;
+    }
+    return { kind, m, after, yakuhai, x, route: x === 0 ? tenpaiYaku : routes(ctx, after).length > 0 };
+  };
+  const yesFor = (o: Opt, reason: AdviceReason, extra: Record<string, string> = {}): CallAdvice => {
+    const c = CALL_NAMES[o.kind];
+    const t = tileLabel(o.m[0] + (o.m.match(/\d(?=[+=-])/)?.[0] ?? o.m[1]));
+    let text = line(reason, { c, t, who, ...extra }, seed);
+    // チーの組み合わせがいくつかあるときは、手から出す牌も言う
+    const same = new Set((o.kind === 'chi' ? call.chi : o.kind === 'pon' ? call.pon : call.kan).map((m) => handTiles(m).map(norm).join()));
+    if (same.size > 1) {
+      const use = handTiles(o.m).map((p) => (p[1] === '0' ? '赤い5' : p[1])).join('と');
+      text += `\n使うのは${use}の${{ m: 'マンズ', p: 'ピンズ', s: 'ソーズ' }[o.m[0] as 'm' | 'p' | 's']}だよ。`;
+    }
+    return { pick: o.kind, meld: o.m, reason, text };
+  };
+
+  // カンを聞かれたとき(同じ牌を3枚持っている)。ポンもできるが、3枚そろっているのを崩すだけなので、すすめない
+  if (call.kan.length) {
+    if (menzen) return pass('kanNo');
+    if (threats.length) return pass('callFold');
+    const k = evalOpt('kan', call.kan[0]);
+    if (k.route && k.x <= before) return yesFor(k, 'kanYes');
+    if (!call.chi.length) return pass(k.route ? 'callNoGain' : 'callNoYakuOpen');
+  }
+  const opts: Opt[] = [
+    ...(call.kan.length ? [] : call.pon.map((m) => evalOpt('pon', m))),
+    ...call.chi.map((m) => evalOpt('chi', m)),
+  ];
+  if (!opts.length) return pass('callNoGain');
+  // 赤い5を使う組み合わせを先に(手に残すと、あとで捨ててしまうことがあるため。画面の選び方と同じ)
+  opts.sort((a, c) => Number(c.route) - Number(a.route) || a.x - c.x || Number(c.yakuhai) - Number(a.yakuhai) || Number(a.kind === 'chi') - Number(c.kind === 'chi')
+    || Number(c.m.includes('0')) - Number(a.m.includes('0')));
+  const o = opts[0];
+  const yes = (reason: AdviceReason, extra: Record<string, string> = {}): CallAdvice => yesFor(o, reason, extra);
+  if (!o.route) return pass(menzen ? 'callNoYaku' : 'callNoYakuOpen');
+  if (threats.length && before >= 2) return pass('callFold');
+  // 役牌のポンは、あがりから遠ざからなければ、する(それだけで役がつく)
+  if (o.yakuhai && o.kind === 'pon' && o.x <= before) return yes('ponYakuhai');
+  if (o.x >= before) return pass('callNoGain');
+  const late = b.shan.paishu <= 20;
+  if (o.x === 0) {
+    if (!menzen) return yes('callTenpai');
+    return late ? yes('callTenpaiLate') : pass('callKeepRiichi');
+  }
+  if (!menzen) return yes('callAdvance');
+  if (before <= 1) return pass('callKeepRiichi');
+  // 鳴いていない手は、はっきりした役が見えているときだけ鳴く
+  const strong = strongRoute(ctx, o.after);
+  return strong ? yes('callForYaku', { y: strong }) : pass('callKeepMenzen');
+}
+
+/** 鳴いてもよいくらい、はっきり見えている役(その名前)。無ければ null */
+function strongRoute(ctx: AssistCtx, sp: Shoupai): string | null {
+  const hints = yakuHints(ctx, sp);
+  const done = hints.find((y) => y.done && y.name.startsWith('役牌'));
+  if (done) return '役牌';
+  const all = new Map<string, number>();
+  countTiles(sp.toString(), all);
+  let yaochu = 0;
+  for (const [k, n] of all) if (isYaochu(k)) yaochu += n;
+  const names = hints.map((y) => y.name);
+  if (names.includes('タンヤオ') && yaochu <= 1) return 'タンヤオ';
+  for (const y of ['チンイツ', 'ホンイツ', 'トイトイ']) if (names.includes(y)) return y;
+  return null;
 }

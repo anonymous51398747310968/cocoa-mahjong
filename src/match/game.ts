@@ -937,6 +937,7 @@ export class MatchGame {
   private offerCall(c: CallOptions, target?: { seat: number | null; code: string }): Promise<Reply | undefined> {
     // ロンできるあいだは、ライブラリはもうフリテンの印を付けている(見送った前提)。補助ではフリテンと出さない
     this.assist.ronOffered = c.ron;
+    this.assist.offer(c);
     return new Promise((resolve) => {
       // どの牌の話かが分かるように、捨てられた牌を卓の上で目立たせ、ボタンにも同じ牌の絵を出す
       const got = target ? [target.code] : undefined;
@@ -945,6 +946,7 @@ export class MatchGame {
         this.hud.setActs([], () => undefined);
         this.view.markDiscard(null);
         this.assist.ronOffered = false;
+        this.assist.endOffer();
         resolve(r);
       };
       const main = (): void => {

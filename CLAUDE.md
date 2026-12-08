@@ -21,9 +21,10 @@ npm run play:scene   # SCENES='ch4:tanyao,ch4:test' を付けて、その場面�
 npm run play:resume  # CASES='ch4:riichi:3,...' の場所でやめて「つづきから」を押し、やめたときと同じ画面に戻るかを比べる(数のあとに + を付けると、問題に正解して先へ進む。テストの途中を確かめるとき)。ページを読み直しただけのときに、タイトルを挟まず同じ画面に戻ることも確かめる
 npm run play:panels  # 設定やメニューなど、重ねて出る画面を一通り撮る
 npm run sim          # 進行役と相手の打ち方を、画面なしで1000局打たせて確かめる(引数: 局数 乱数の種)
-npm run seattest     # 主人公の席を、でたらめに操作する打ち手で300局打たせ、返事が正しく使われるかを確かめる
+npm run seattest     # 主人公の席を、でたらめに操作する打ち手で300局打たせ、返事が正しく使われるかを確かめる。「ココアに聞く」も全部の場面で出させて確かめる(引数: 局数 乱数の種 advice。advice を付けると、おすすめどおりに打ち、あがった割合とロンされた割合を出す)
 npm run play:match   # フリー対局を画面の操作だけで最後まで打ち、画面と盤面・点数が合うかを確かめる(数十分かかる)
 npm run play:match-panels # 対局の結果の箱を、めったに出ない形(役満、流局、終局など)で出して撮る
+npm run play:advice  # 「ココアに聞く」を、仕込んだ手で撮る(ADVICE_CASE=red: 赤い5をすすめない / call: 鳴きを聞かれたときのおすすめと、ボタンの印)
 npm run play:draw-sig  # 卓は「見えているものが変わったコマだけ描く」。その印が同じなら絵も同じかを、通しを進めながら比べる(CHAPTER=ch3 など。描かせながら進むので遅い)
 npm run play:draw-idle # SLOW=1 を付けて動かす。止まっている画面のあいだに3Dを何回描くかを数える(会話の卓、場、対局)
 npm run play:gpu       # 場面と対局を開き直して、GPU の図形とテクスチャが増えつづけないかを見る。WebGL を止めて戻したときに絵が戻るかも見る
@@ -95,7 +96,7 @@ src/audio.ts       効果音(WebAudioで合成)と、任意のBGM
 src/curtain.ts     章の切り替えの幕(うさぎの形の穴)
 src/deco.ts        飾りの絵(花の抜き型、走るうさぎのコマ絵)を CSS の変数にする。メッセージ枠の話す人ごとの色(winVars)
 src/glossary.ts    用語集の中身
-src/match/         対局画面。game.ts(フリー対局の進行。進行役と画面をつなぐ)、seat.ts(主人公の席。できることを数えて画面に渡す)、view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン・結果の箱)、yaku.ts(役と点数の呼び方)、cpu.ts(相手キャラの打ち方)、rules.ts(対局のルール。自動対局と共通)
+src/match/         対局画面。game.ts(フリー対局の進行。進行役と画面をつなぐ)、seat.ts(主人公の席。できることを数えて画面に渡す)、view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン・結果の箱)、yaku.ts(役と点数の呼び方)、assist.ts(補助の数え方と「ココアに聞く」。おすすめの決め方と、理由ごとのセリフの表 LINES)、assist-ui.ts(補助を画面に出す)、cpu.ts(相手キャラの打ち方)、rules.ts(対局のルール。自動対局と共通)
 src/majiang.d.ts   計算用ライブラリ @kobalab/majiang-core の、使う部分だけの型
 src/state.ts       セーブデータと設定(localStorage)
 src/runlog.ts      読み直されたときに同じ場所へ戻すための控え(sessionStorage)と、何が起きたかの記録(localStorage)。版の印(BUILD)
@@ -124,6 +125,7 @@ build.mjs          esbuild でまとめ、フォント(woff2)を同梱する
 - 進行役、卓、場、場面の準備(`scene()` の2つめ)を変えた: その章の `play:chapter` と、変えた場面の `play:resume`
 - 作者に見せる節目: `npm run play:full`
 - 対局のコードを変えたときだけ: `sim`、`seattest`、`play:match`
+- 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(そのままと、`npm run seattest -- 600 7 advice`)と、`play:advice` の2つ。セリフを足したら、出てくる字が `adviceGlyphs` に入っているかも `seattest` が見る
 - 卓の描き方(`table.ts` の `loop`・`signature`、片づけ)を変えたときだけ: `play:draw-sig`、`play:draw-idle`、`play:gpu`
 - 間や動きの長さ(幕、絵の先読み、見せ方)そのものを確かめるときだけ `SLOW=1`
 

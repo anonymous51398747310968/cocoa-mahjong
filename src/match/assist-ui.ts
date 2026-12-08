@@ -5,9 +5,9 @@
 // ・なし: 何も出さない
 import { iconHtml } from '../chars';
 import { save } from '../state';
-import { advise, tenpaiDiscards, tenpaiNow, yakuHints, type AssistCtx, type DiscardHint, type WaitInfo } from './assist';
+import { advise, adviseCall, adviceGlyphs, tenpaiDiscards, tenpaiNow, yakuHints, type AssistCtx, type DiscardHint, type WaitInfo } from './assist';
 import { tileImg, type MatchHud } from './hud';
-import type { TurnOptions } from './seat';
+import type { CallOptions, TurnOptions } from './seat';
 import type { HandSlot, MatchView } from './view';
 
 export interface AssistHost {
@@ -26,7 +26,7 @@ export interface AssistHost {
 }
 
 /** 補助で出す字(先に読ませておき、出したときに字が遅れて出ないようにする)。文を足したら、ここにも足す */
-export const ASSIST_GLYPHS = '✓、。「」()〜あいうえおかがきくけこさしすずせそただちつてでとどなにねのはばひへほまみめもゃよらりるれろをんアイオコズソタチッツテトパピフホマモヤリルロンー一三中人先助北南印同回字守対局引形役待意戦手押捨放数方札東枚残注牌番發白私聞色補西見観読赤離順鳴！';
+export const ASSIST_GLYPHS = '✓、。「」()〜あいうえおかがきくけこさしすずせそただちつてでとどなにねのはばひへほまみめもゃよらりるれろをんアイオコズソタチッツテトパピフホマモヤリルロンー一三中人先助北南印同回字守対局引形役待意戦手押捨放数方札東枚残注牌番發白私聞色補西見観読赤離順鳴！' + adviceGlyphs();
 
 const NO_YAKU_FOUND: [string, string] = ['役が見つかりません', '鳴いたあとは\n役がないとあがれません'];
 
@@ -39,6 +39,8 @@ export class AssistUi {
   private riichiPick = false;
   /** ココアのおすすめ(返事の書き方) */
   private best: string | null = null;
+  /** ほかの人の捨て牌に、ロン・ポン・チー・カンができるか聞いているところ(そのあいだも「ココアに聞く」を出す) */
+  private callOpts: CallOptions | null = null;
   /** ほかの人の捨て牌でロンできるか聞いているところ(そのあいだはフリテンと出さない) */
   ronOffered = false;
 
@@ -60,8 +62,25 @@ export class AssistUi {
     this.turnOpts = opts;
     this.riichiPick = riichi;
     this.best = null;
+    this.h.hud.markActs([]);
     this.h.hud.showAdvice(null);
     this.refresh();
+  }
+
+  /** ほかの人の捨て牌に、できることを聞きはじめた */
+  offer(c: CallOptions): void {
+    this.callOpts = c;
+    this.h.hud.markActs([]);
+    this.h.hud.showAdvice(null);
+    this.h.hud.setAskVisible(this.level !== 'none');
+  }
+
+  /** 聞きおわった(押された) */
+  endOffer(): void {
+    this.callOpts = null;
+    this.h.hud.markActs([]);
+    this.h.hud.showAdvice(null);
+    this.h.hud.setAskVisible(this.level !== 'none' && !!this.turnOpts);
   }
 
   /** 自分の番が終わった */
@@ -69,6 +88,7 @@ export class AssistUi {
     this.turnOpts = null;
     this.riichiPick = false;
     this.best = null;
+    this.h.hud.markActs([]);
     this.hints.clear();
     this.h.hud.showAdvice(null);
     this.h.hud.showTip(0, null);
@@ -78,6 +98,8 @@ export class AssistUi {
   /** 局の終わりなど。全部隠す */
   clear(): void {
     this.turnOpts = null;
+    this.callOpts = null;
+    this.h.hud.markActs([]);
     this.hints.clear();
     this.best = null;
     this.h.hud.setInfo('');
@@ -101,7 +123,7 @@ export class AssistUi {
       this.h.hud.setAskVisible(false);
       return;
     }
-    this.h.hud.setAskVisible(!!this.turnOpts);
+    this.h.hud.setAskVisible(!!this.turnOpts || !!this.callOpts);
     const sp = ctx.shoupai;
     const parts: string[] = [];
     const warns: [string, string][] = [];
@@ -186,19 +208,30 @@ export class AssistUi {
     this.h.hud.showTip(slot.x, `<div class="hd">捨てたときの待ち</div>${this.tiles(d.waits)}${notes.join('')}`);
   }
 
-  /** 「ココアに聞く」 */
+  /** 「ココアに聞く」。自分の番なら、捨てる牌(やツモ・リーチ・カン)。鳴けるか聞かれているときは、鳴くかどうか */
   async ask(): Promise<void> {
     const ctx = this.h.ctx();
     const o = this.turnOpts;
-    if (!ctx || !o) return;
-    const a = advise(ctx, { dapai: this.riichiPick ? o.riichi : o.dapai, riichi: o.riichi, tsumo: !this.riichiPick && o.tsumo }, this.h.namesByL());
-    this.best = a.p;
-    this.drawTags();
+    const c = this.callOpts;
+    if (!ctx || (!o && !c)) return;
+    let text: string;
+    if (c) {
+      const a = adviseCall(ctx, c, this.h.namesByL());
+      text = a.text;
+      this.h.hud.markActs(a.meld ? [a.pick, 'm:' + a.meld] : [a.pick]);
+    } else {
+      const a = advise(ctx, { dapai: this.riichiPick ? o!.riichi : o!.dapai, riichi: o!.riichi, tsumo: !this.riichiPick && o!.tsumo, gang: this.riichiPick ? [] : o!.gang }, this.h.namesByL());
+      text = a.text;
+      this.best = a.p;
+      // リーチをすすめるときは、ボタンにも印を付ける(リーチの牌を選んでいるところなら、もう押してある)
+      this.h.hud.markActs(a.act && !(a.act === 'riichi' && this.riichiPick) ? [a.act] : []);
+      this.drawTags();
+    }
     const seat = this.h.cocoaSeat();
     const icon = await iconHtml('cocoa', 'smile');
-    if (this.turnOpts !== o) return;
+    if (this.turnOpts !== o || this.callOpts !== c) return;
     const tag = seat === null ? '<span class="watch">観戦中</span>' : '';
-    this.h.hud.showAdvice(`<div class="who">${icon}${tag}</div><div class="say"><div class="nm">ココア</div><p>${esc(a.text).replace(/\n/g, '<br>')}</p></div>`);
+    this.h.hud.showAdvice(`<div class="who">${icon}${tag}</div><div class="say"><div class="nm">ココア</div><p>${esc(text).replace(/\n/g, '<br>')}</p></div>`);
     if (seat !== null) this.h.hud.setFace(seat, 'smile', 2000);
   }
 
@@ -206,6 +239,7 @@ export class AssistUi {
   setRiichiPick(on: boolean): void {
     this.riichiPick = on;
     this.best = null;
+    this.h.hud.markActs([]);
     this.h.hud.showAdvice(null);
     this.drawTags();
   }

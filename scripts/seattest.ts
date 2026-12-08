@@ -8,8 +8,14 @@
 //   ・牌の数と点数の合計が合う
 //   ・補助(src/match/assist.ts)の数えたことが、ライブラリの判定と合う:
 //     「この牌であがれる」とロン・ツモのボタンが出るか、捨てたあとのフリテン、ココアのおすすめが捨てられる牌か
+//   ・「ココアに聞く」を、主人公が決める場面の全部(自分の番、ロン・ポン・チー・カンを聞かれたとき、槍槓)で出させて、
+//     おすすめが、その場でできることの中にある / 赤い5を、ふつうの5も捨てられるのにすすめない /
+//     セリフが吹き出しに収まる(1行22字まで、5行まで)/ セリフの字が、先に読ませる字の中にある
+//     どの理由のセリフが何回出たかを数え、1回も出なかった理由を並べる
+//   ・セリフの表(LINES)の全部の言い方に、いちばん長い牌の名前・呼び方を入れても、1行22字・4行に収まる
+// 3つめの引数に advice を付けると、主人公がココアのおすすめどおりに打つ(おすすめの鳴きやリーチが、進行にそのまま使われるかを見る)
 import { Game, Util, type Reply } from '@kobalab/majiang-core';
-import { advise, norm, tenpaiDiscards, waitsOf, yakuHints, tenpaiNow } from '../src/match/assist';
+import { LINES, LINES_ME, advise, adviseCall, adviceGlyphs, norm, tenpaiDiscards, waitsOf, yakuHints, tenpaiNow, type AdviceReason } from '../src/match/assist';
 import { CpuPlayer } from '../src/match/cpu';
 import { matchRule } from '../src/match/rules';
 import { HumanSeat, type SeatEvent } from '../src/match/seat';
@@ -17,6 +23,8 @@ import { HumanSeat, type SeatEvent } from '../src/match/seat';
 declare const process: { argv: string[]; exit(code: number): never };
 
 const HANDS = Number(process.argv[2] ?? 300);
+/** 主人公の打ち方。random は乱数、advice はココアのおすすめどおり */
+const MODE = process.argv[4] === 'advice' ? 'advice' : 'random';
 let seed = Number(process.argv[3] ?? 1) >>> 0;
 function rand(): number {
   seed = (seed + 0x6d2b79f5) >>> 0;
@@ -31,8 +39,24 @@ const pick = <T>(a: T[]): T => a[Math.floor(rand() * a.length)];
 const problems: string[] = [];
 const fail = (m: string): void => { if (problems.length < 20) problems.push(m); };
 const count = { hands: 0, games: 0, asked: 0, used: 0, yielded: 0, rejected: 0 };
-const ac = { ron: 0, ronYes: 0, tsumo: 0, tsumoYes: 0, furiten: 0, furitenYes: 0, advice: 0 };
+/** 主人公の成績(おすすめどおりに打つときの、強さの目安) */
+const score = { win: 0, dealIn: 0, winPts: 0, rank: [0, 0, 0, 0], pts: 0 };
+const ac = { ron: 0, ronYes: 0, tsumo: 0, tsumoYes: 0, furiten: 0, furitenYes: 0, advice: 0, callAdvice: 0 };
 const did = new Map<string, number>();
+/** 「ココアに聞く」で、理由ごとに出た回数 */
+const reasons = new Map<string, number>();
+/** 席(l)ごとの呼び方。ココアは「私」 */
+const NAMES = ['チノちゃん', 'シャロちゃん', '私', 'リゼちゃん'];
+const GLYPHS = new Set(adviceGlyphs() + NAMES.join(''));
+/** セリフが吹き出しに収まり、字が先に読ませる字の中にあるか */
+function checkText(text: string, reason: string): void {
+  reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+  const lines = text.split('\n');
+  if (lines.length > 5) fail(`セリフが6行以上(${reason}): ${text}`);
+  for (const l of lines) if (Array.from(l).length > 22) fail(`セリフの行が長い(${reason}): ${l}`);
+  for (const ch of text) if (ch !== '\n' && !GLYPHS.has(ch)) fail(`先に読ませる字に無い字(${reason}): ${ch} / ${text}`);
+  if (/\{|undefined|null/.test(text)) fail(`セリフに埋め残し(${reason}): ${text}`);
+}
 const tally = (k: string): void => { did.set(k, (did.get(k) ?? 0) + 1); };
 
 /** 乱数で、できることの中から選ぶ。少し待ってから返す(本番の画面と同じく、あとから返事が来る) */
@@ -75,10 +99,30 @@ function checkAssist(seat: HumanSeat, ev: SeatEvent, st: { neng: boolean; predic
   if (ev.turn) {
     // ココアのおすすめは、いつも捨てられる牌
     const t = ev.turn;
-    const a = advise(ctx, { dapai: t.dapai, riichi: t.riichi, tsumo: t.tsumo }, ['東', '南', '西', '北']);
+    const a = advise(ctx, { dapai: t.dapai, riichi: t.riichi, tsumo: t.tsumo, gang: t.gang }, NAMES);
     ac.advice++;
+    checkText(a.text, a.reason);
     if (a.p !== null && !t.dapai.includes(a.p)) fail(`おすすめが捨てられない牌: ${a.p} / ${t.dapai}`);
-    if (a.p === null && !t.tsumo && t.dapai.length) fail(`おすすめが無い: ${sp}`);
+    if (a.p === null && !a.act && t.dapai.length) fail(`おすすめが無い: ${sp}`);
+    if (a.act === 'tsumo' && !t.tsumo) fail(`ツモできないのにツモをすすめた: ${sp}`);
+    if (a.act === 'gang' && !t.gang.length) fail(`カンできないのにカンをすすめた: ${sp}`);
+    if (a.act === 'riichi' && !(a.p && t.riichi.includes(a.p))) fail(`リーチできない牌でリーチをすすめた: ${a.p} / ${t.riichi}`);
+    if (a.p && a.p[1] === '0' && t.dapai.some((p) => p.slice(0, 2) === a.p![0] + '5')) fail(`ふつうの5も捨てられるのに、赤い5をすすめた: ${sp}`);
+    // リーチの牌を選んでいるところ(リーチできる牌だけが候補)
+    if (t.riichi.length) {
+      const r = advise(ctx, { dapai: t.riichi, riichi: t.riichi, tsumo: false, gang: [] }, NAMES);
+      checkText(r.text, r.reason + '(リーチの牌)');
+      if (!r.p || !t.riichi.includes(r.p)) fail(`リーチの牌のおすすめが、リーチできない牌: ${r.p} / ${t.riichi}`);
+    }
+  }
+  if (ev.call || ev.chankan) {
+    const c = ev.call ?? { ron: true, chi: [], pon: [], kan: [] };
+    const a = adviseCall(ctx, c, NAMES);
+    ac.callAdvice++;
+    checkText(a.text, a.reason);
+    const list = a.pick === 'pon' ? c.pon : a.pick === 'chi' ? c.chi : a.pick === 'kan' ? c.kan : [];
+    if (a.pick === 'ron' ? !c.ron : a.pick !== 'pass' && !(a.meld && list.includes(a.meld))) fail(`鳴きのおすすめが、できることの外: ${a.pick} ${a.meld} / ${JSON.stringify(c)}`);
+    if (c.ron && a.pick !== 'ron') fail(`ロンできるのにロンをすすめない: ${sp}`);
   }
   st.neng = ctx.nengRong;
 }
@@ -103,7 +147,22 @@ function randomUi(seatRef: { seat: HumanSeat | null }): (ev: SeatEvent) => Promi
       fail('補助で例外: ' + String((e as Error)?.stack ?? e).slice(0, 300));
     }
     let r: Reply | undefined;
-    if (ev.turn) {
+    if (MODE === 'advice') {
+      // ココアのおすすめどおりに打つ
+      const ctx = seatRef.seat!.assistCtx();
+      if (ev.turn) {
+        const t = ev.turn;
+        const a = advise(ctx, { dapai: t.dapai, riichi: t.riichi, tsumo: t.tsumo, gang: t.gang }, NAMES);
+        if (a.act === 'tsumo') { r = { hule: '-' }; tally('ツモ'); }
+        else if (a.act === 'gang') { r = { gang: t.gang[0] }; tally(/^[mpsz]\d{4}$/.test(r.gang!) ? '暗槓' : '加槓'); }
+        else if (a.act === 'riichi') { r = { dapai: a.p + '*' }; tally('リーチ'); }
+        else if (a.p) r = { dapai: a.p };
+      } else if (ev.call || ev.chankan) {
+        const a = adviseCall(ctx, ev.call ?? { ron: true, chi: [], pon: [], kan: [] }, NAMES);
+        if (a.pick === 'ron') { r = { hule: '-' }; tally(ev.chankan ? '槍槓' : 'ロン'); }
+        else if (a.pick !== 'pass') { r = { fulou: a.meld! }; tally({ pon: 'ポン', chi: 'チー', kan: '大明槓' }[a.pick]); }
+      }
+    } else if (ev.turn) {
       const t = ev.turn;
       if (t.tsumo && rand() < 0.8) { r = { hule: '-' }; tally('ツモ'); }
       else if (t.gang.length && rand() < 0.6) { r = { gang: pick(t.gang) }; tally(/^[mpsz]\d{4}$/.test(r.gang!) ? '暗槓' : '加槓'); }
@@ -168,6 +227,9 @@ async function playOne(): Promise<void> {
   await new Promise<void>((done) => {
     const game = new Game([human, ...cpus], (paipu) => {
       if (paipu.defen.reduce((a, b) => a + b, 0) !== 100000) fail(`終局: 点数の合計 ${paipu.defen}`);
+      // 主人公は最初の席(起家)。点数と順位は、その席のもの
+      score.pts += paipu.defen[0];
+      score.rank[paipu.rank[0] - 1]++;
       resolve(null);
       done();
     }, matchRule('tonpu'));
@@ -186,6 +248,11 @@ async function playOne(): Promise<void> {
       update(paipu?: Ev) {
         if (!paipu || paipu.kaigang) return;
         resolve(paipu);
+        if (paipu.hule) {
+          const h = paipu.hule as unknown as { l: number; baojia: number | null; defen: number };
+          if (h.l === human.seat) { score.win++; score.winPts += h.defen; }
+          else if (h.baojia === human.seat) score.dealIn++;
+        }
         if (++steps > 400) { fail('1局の手数が 400 を超えた'); throw new Error('stall'); }
         if (!paipu.hule && !paipu.pingju && !tilesOk(model)) fail(`牌の数が合わない: ${Object.keys(paipu)[0]}`);
       },
@@ -196,12 +263,32 @@ async function playOne(): Promise<void> {
   count.games++;
 }
 
+// セリフの表を、いちばん長い言葉を入れて確かめる(対局で出なかった言い方も、吹き出しに収まるか)
+{
+  const worst: Record<string, string> = { t: '赤い5のマンズ', who: 'シャロちゃん', d: '赤い5のマンズ', y: 'チートイツ', n: '88', c: 'ポン', n2: 'あいうえおかくん' };
+  const all = [...Object.entries(LINES), ...Object.entries(LINES_ME)] as [string, string[]][];
+  for (const [reason, list] of all) {
+    for (const tpl of list) {
+      const text = tpl.replace(/\{(\w+)\}/g, (_, k: string) => worst[k] ?? `{${k}}`);
+      const lines = text.split('\n');
+      if (lines.length > 4) fail(`セリフの表: 5行以上(${reason}): ${tpl}`);
+      for (const l of lines) if (Array.from(l).length > 22) fail(`セリフの表: 行が長い(${reason}): ${l}`);
+      if (text.includes('{')) fail(`セリフの表: 知らない置き場所(${reason}): ${tpl}`);
+    }
+  }
+}
+
 const started = Date.now();
 while (count.hands < HANDS) await playOne();
 console.log(`東風戦 ${count.games} 回 / ${count.hands} 局 / ${((Date.now() - started) / 1000).toFixed(1)} 秒`);
 console.log(`主人公の返事 ${count.asked}: そのとおり使われた ${count.used}、鳴きを譲った ${count.yielded}、替えられた ${count.rejected}`);
 console.log('主人公がしたこと: ' + [...did].map(([k, v]) => `${k} ${v}`).join('、'));
 console.log(`補助の照らし合わせ: ロン ${ac.ron} 回(あがれる ${ac.ronYes})、ツモ ${ac.tsumo} 回(あがれる ${ac.tsumoYes})、捨てたあとのフリテン ${ac.furiten} 回(フリテン ${ac.furitenYes})、おすすめ ${ac.advice} 回`);
+console.log(`ココアに聞く: 自分の番 ${ac.advice} 回、鳴きを聞かれたとき ${ac.callAdvice} 回(主人公の打ち方: ${MODE === 'advice' ? 'おすすめどおり' : '乱数'})`);
+console.log('  出た理由: ' + [...reasons].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join('、'));
+console.log(`主人公の成績: あがり ${score.win} 回(${(100 * score.win / count.hands).toFixed(1)}%、平均 ${score.win ? Math.round(score.winPts / score.win) : 0} 点)、ロンされた ${score.dealIn} 回(${(100 * score.dealIn / count.hands).toFixed(1)}%)、順位 ${score.rank.join('/')}、終わりの持ち点の平均 ${Math.round(score.pts / count.games)}`);
+const never = (Object.keys(LINES) as AdviceReason[]).filter((k) => !reasons.has(k));
+console.log('  1回も出なかった理由: ' + (never.length ? never.join('、') : 'なし'));
 if (problems.length) {
   console.log('\n問題:');
   for (const p of problems) console.log('  ' + p);
