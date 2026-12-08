@@ -270,6 +270,7 @@ export function tileTexture(code: string, assist: boolean): THREE.CanvasTexture 
     t = new THREE.CanvasTexture(drawTileFace(code, assist));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
+    t.userData.shared = true;
     texCache.set(key, t);
   }
   return t;
@@ -305,6 +306,25 @@ export async function preloadTileFont(): Promise<void> {
 const bodyGeo = new RoundedBoxGeometry(TW, TH, TD, 5, 0.16);
 const backGeo = new RoundedBoxGeometry(TW * 1.004, TH * 1.004, TD * 0.44, 5, 0.16);
 const faceGeo = new THREE.PlaneGeometry(TW * 0.86, TH * 0.88);
+// 牌の形と図柄は、すべての牌で使い回す。片づけ(disposeTree)で捨てないように印を付ける
+for (const g of [bodyGeo, backGeo, faceGeo]) g.userData.shared = true;
+
+/**
+ * 卓から外した物の、GPU に載っている形・材質・絵を捨てる。捨てないと、場面を開き直すたびに少しずつ増えていく
+ * (スマホでは、増えつづけるとメモリが足りなくなる)。使い回すもの(userData.shared)は残す
+ */
+export function disposeTree(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
+    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+    for (const mat of mats) {
+      const map = (mat as THREE.MeshBasicMaterial).map;
+      if (map && !map.userData.shared) map.dispose();
+      mat.dispose();
+    }
+  });
+}
 
 export const BODY_COLOR = new THREE.Color('#fff8ea');
 export const BACK_COLOR = new THREE.Color('#f0a877');

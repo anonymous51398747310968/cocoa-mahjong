@@ -8,7 +8,7 @@ import { Field } from './field';
 import { canvasFont, waitGlyphs } from './fonts';
 import type { ThreeAct } from './script';
 import { fastTest } from './testmode';
-import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileTexture, type TileObj } from './tiles';
+import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, disposeTree, makeTile, tileTexture, type TileObj } from './tiles';
 
 export type Ease = (t: number) => number;
 export const easeInOut: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -210,11 +210,10 @@ export class Table {
 
   /** 牌や卓に映り込む、まわりの明かり */
   private makeEnvironment(): void {
-    const old = this.scene.environment;
+    // 前のものは、WebGL が止まったときにいっしょに消えているので、捨てる手続きは要らない
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
-    old?.dispose();
     if (this.overlay) this.overlay.scene.environment = this.scene.environment;
   }
 
@@ -576,9 +575,13 @@ export class Table {
   }
 
   private clearTiles(): void {
-    for (const t of this.tiles) this.tileLayer.remove(t.group);
+    for (const t of this.tiles) {
+      this.tileLayer.remove(t.group);
+      disposeTree(t.group);
+    }
     this.tiles = [];
     this.hovered = null;
+    disposeTree(this.extra);
     this.extra.clear();
     this.field.reset();
     this.clearLabels();

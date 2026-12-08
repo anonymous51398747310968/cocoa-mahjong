@@ -8,7 +8,7 @@ import { sfx } from '../audio';
 import { canvasFont } from '../fonts';
 import { save } from '../state';
 import { easeBounce, easeInOut, easeOut, type Table } from '../table';
-import { BACK_COLOR, BODY_COLOR, TD, TH, TW, makeTile, tileOrder, tileTexture, type TileObj } from '../tiles';
+import { BACK_COLOR, BODY_COLOR, TD, TH, TW, disposeTree, makeTile, tileOrder, tileTexture, type TileObj } from '../tiles';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -165,6 +165,7 @@ export class MatchView {
     this.panelTex = new THREE.CanvasTexture(this.panelCanvas);
     this.panelTex.colorSpace = THREE.SRGBColorSpace;
     this.panelTex.anisotropy = 4;
+    this.panelTex.userData.shared = true;
   }
 
   // ---- 出し入れ ----
@@ -204,11 +205,8 @@ export class MatchView {
     this.table.overlay = null;
     this.table.onFrame = null;
     this.table.onAssist = null;
-    this.root.clear();
-    this.handScene.remove(...this.hand.map((h) => h.obj.group));
-    if (this.drawn) this.handScene.remove(this.drawn.obj.group);
+    this.discard();
     this.handScene.remove(this.selfMelds);
-    this.selfMelds.clear();
     this.hand = [];
     this.drawn = null;
     this.hovered = null;
@@ -273,8 +271,20 @@ export class MatchView {
   private endTaken = 0;
 
   /** 局が替わるとき、卓の上の物と手牌を片づける */
-  resetHand(): void {
+  /** 卓の上の物と手牌を外して、GPU に載っている分を捨てる(真ん中の表示の絵は使い回すので残る) */
+  private discard(): void {
+    disposeTree(this.root);
     this.root.clear();
+    for (const h of this.handSlots()) {
+      this.handScene.remove(h.obj.group);
+      disposeTree(h.obj.group);
+    }
+    disposeTree(this.selfMelds);
+    this.selfMelds.clear();
+  }
+
+  resetHand(): void {
+    this.discard();
     this.wall = [];
     this.ponds = [];
     this.pondCount = [[], [], [], []];
@@ -282,12 +292,10 @@ export class MatchView {
     this.meldGroups = [];
     this.sticks = [];
     this.oppDrawn = [];
-    this.handScene.remove(...this.handSlots().map((h) => h.obj.group));
     this.hand = [];
     this.drawn = null;
     this.hovered = null;
     this.handEnabled = false;
-    this.selfMelds.clear();
     this.endTaken = 0;
   }
 
