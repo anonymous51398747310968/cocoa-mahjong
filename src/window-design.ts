@@ -73,7 +73,7 @@ export const WIN_DESIGN: WinDesign = {
     'tab-left': 46, 'tab-left3d': 46, 'tab-h': 58, 'tab-pad': 68, 'tab-minw': 280, 'tab-font': 34, 'tab-spacing': 0.18, 'tab-flowers': 1,
     icon: 190, 'icon-left': 48, 'icon-top': 56,
     'text-left': 96, 'text-left3d': 266, 'text-top': 52, lh: 70,
-    next: 74, 'next-right': 38, 'next-bottom': 22, 'next-hop': 1,
+    next: 78, 'next-right': 36, 'next-bottom': 18, 'next-hop': 1,
   },
   colors: {
     cocoa: { tab: '#ec8aa5', bg: '#ffffff' },

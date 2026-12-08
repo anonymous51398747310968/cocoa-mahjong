@@ -173,25 +173,27 @@ button { font-family: inherit; cursor: pointer; }
 .ch.em { color: #d4577e; font-weight: 800; }
 ruby rt { font-size: 19px; font-weight: 800; color: #9a72a5; letter-spacing: 0; opacity: 0; text-shadow: none; }
 ruby rt.v { opacity: 1; }
-/* ページ送りアイコン(右下でぴょんぴょん跳ねるうさぎ) */
+/* SVG フィルタ置き場(display:none だとフィルタが無効になるため幅0で隠す) */
+.sr-filter { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.bunny-flood { flood-color: var(--win-tab); }
+/* ページ送りアイコン(右下で走るうさぎの12コマアニメ。フィルタで話者のフラットな一色にする) */
 .msg .next {
-  position: absolute; right: var(--w-next-right, 38px); bottom: var(--w-next-bottom, 22px);
-  width: var(--w-next, 74px); height: calc(var(--w-next, 74px) * .705); opacity: 0; font-size: 0; transition: opacity .2s;
+  position: absolute; right: var(--w-next-right, 36px); bottom: var(--w-next-bottom, 18px);
+  width: var(--w-next, 78px); height: calc(var(--w-next, 78px) * 202 / 240); opacity: 0; font-size: 0; transition: opacity .2s;
 }
 .msg .next::before {
-  content: ""; position: absolute; inset: 0; background: var(--win-tab);
-  -webkit-mask: var(--next-bunny) center / contain no-repeat; mask: var(--next-bunny) center / contain no-repeat;
-  transform-origin: 50% 85%; transition: background-color .3s;
+  content: ""; position: absolute; inset: 0;
+  background: var(--bunny-sprite) 0 0 / 1200% 100% no-repeat;
+  filter: url(#bunnyFlat);
 }
 .msg .next.on { opacity: 1; }
-.msg .next.on::before { animation: nextHop 1.15s ease-in-out infinite; }
+.msg .next.on::before { animation: nextHop .55s steps(12) infinite; }
 [data-w-next-hop="0"] .msg .next.on::before { animation: none; }
 @keyframes nextHop {
-  0%, 100% { transform: translateY(2px) rotate(2deg) scale(1.04, .94); }
-  18% { transform: translateY(4px) rotate(4deg) scale(1.08, .88); }
-  46% { transform: translateY(-16px) rotate(-10deg) scale(.96, 1.05); }
-  72% { transform: translateY(-2px) rotate(5deg) scale(.99, 1.01); }
-  86% { transform: translateY(3px) rotate(1deg) scale(1.05, .93); }
+  to { background-position: calc(100% * 12 / 11) 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg .next.on::before, .curtain-load .ct-bun { animation: none; }
 }
 @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(9px); } }
 .ui-hidden .msg, .ui-hidden .topbar, .ui-hidden .choices, .ui-hidden .pick-banner { opacity: 0 !important; pointer-events: none; }
@@ -391,15 +393,18 @@ ruby rt.v { opacity: 1; }
 .curtain { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .curtain.on { visibility: visible; pointer-events: auto; }
 .curtain canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* 閉じたまま絵を読んでいるあいだ、右下でうさぎが跳ねる(すぐ読めたときは出さない) */
+/* 閉じたまま絵を読んでいるあいだ、右下でうさぎが走る(すぐ読めたときは出さない) */
 .curtain-load { position: absolute; right: 90px; bottom: 70px; display: flex; align-items: flex-end; gap: 14px; opacity: 0; transition: opacity .25s; }
 .curtain.closed .curtain-load { opacity: 1; transition-delay: .45s; }
-.curtain-load .ct-bun { width: 86px; height: 86px; background: #fff; animation: ctHop .62s ease-in-out infinite alternate;
-  -webkit-mask: var(--bunny) center / contain no-repeat; mask: var(--bunny) center / contain no-repeat; }
+.curtain-load .ct-bun {
+  width: 96px; height: 81px;
+  background: var(--bunny-sprite) 0 0 / 1200% 100% no-repeat;
+  filter: brightness(0) invert(1);
+  animation: nextHop .5s steps(12) infinite;
+}
 .curtain-load b { width: 16px; height: 16px; border-radius: 50%; background: #a47fad; margin-bottom: 8px; animation: ctDot 1.2s ease-in-out infinite; }
 .curtain-load b:nth-of-type(2) { animation-delay: .2s; }
 .curtain-load b:nth-of-type(3) { animation-delay: .4s; }
-@keyframes ctHop { from { transform: translateY(0) scaleY(.92); } to { transform: translateY(-34px) scaleY(1.04); } }
 @keyframes ctDot { 0%, 60%, 100% { transform: none; opacity: .45; } 30% { transform: translateY(-14px); opacity: 1; } }
 
 /* ---- 重ねる画面 ---- */

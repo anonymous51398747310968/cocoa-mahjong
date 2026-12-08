@@ -37,6 +37,7 @@ $('app').innerHTML = `
     <div id="match" class="match"></div>
     <div id="pickBanner" class="pick-banner"></div>
     <div id="msg" class="msg">
+      <svg class="sr-filter" aria-hidden="true"><defs><filter id="bunnyFlat" color-interpolation-filters="sRGB"><feFlood class="bunny-flood" result="c"/><feComposite in="c" in2="SourceAlpha" operator="in"/></filter></defs></svg>
       <div class="msg-icon"><div id="msgIcon"></div><div id="msgEmote" class="emote"></div></div>
       <div id="msgName" class="name"><span></span></div>
       <div id="msgText" class="text"></div>

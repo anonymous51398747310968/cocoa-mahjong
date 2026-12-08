@@ -1,10 +1,12 @@
-// 画面のかざりの絵(花、跳ねるうさぎ、幕のうさぎ)。SVG で描き、CSS の変数(url)として渡す。
+// 画面のかざりの絵(花の抜き型、走るうさぎのスプライト)。CSS の変数(url)として渡す。
 // 名札・選択肢・切り替えの幕・ページ送りで、同じモチーフを使う。
 // メッセージ枠の色だけは、話す人の色にする(winVars。色と大きさは window-design.ts)。
 import { svgUrl } from './art';
 import { WIN_WHOS, applyWinLayout, currentDesign, type WinWho } from './window-design';
 
 export const LAV = '#a47fad';
+
+const BUNNY_SPRITE = 'assets/ui/bunny-run-sprite-240.png';
 
 /** 話す人のメッセージ枠の色。CSS の変数にして #msg に置く。色は window-design.ts */
 export function winVars(who: string): Record<string, string> {
@@ -42,38 +44,21 @@ function flowerCutPath(): string {
   return `${outer}${hole}`;
 }
 
-/** 正面を向いたうさぎの顔(耳2本と顔)。幕の読み込み中で使う(40×50 の箱) */
-export function bunnySvg(fill: string, x = 0, y = 0, r = 1): string {
-  return `<g transform="translate(${x} ${y}) scale(${r})" fill="${fill}">
-    <ellipse cx="13" cy="14" rx="5.4" ry="13" transform="rotate(-8 13 14)"/>
-    <ellipse cx="27" cy="14" rx="5.4" ry="13" transform="rotate(8 27 14)"/>
-    <ellipse cx="20" cy="35" rx="14" ry="12.5"/></g>`;
-}
-
-/** 右へ軽やかに跳ねる横向きうさぎのシルエット(ページ送りアイコン。88×62 の箱) */
-const NEXT_BUNNY_PATH =
-  'M54 19C47 13 39 7 42 5 45 2 53 7 58 14 57 9 57 3 60 3 64 2 66 10 65 17' +
-  'C72 18 80 22 82 27 84 31 79 35 73 35 72 35 70 35 69 35' +
-  'C74 39 80 43 81 47 82 50 78 51 74 49 71 47 68 44 65 42' +
-  'C67 46 69 50 67 52 65 54 61 52 57 46 54 43 51 42 46 42' +
-  'C39 42 33 43 27 46 21 50 13 56 7 56 3 56 3 52 7 49 12 45 19 41 21 38' +
-  'C17 39 11 40 8 38 6 36 8 33 12 32 8 30 7 25 11 23 14 21 18 23 20 26' +
-  'C28 21 41 18 54 19Z';
-
 const svg = (w: number, h: number, body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 const url = (s: string): string => `url("${svgUrl(s)}")`;
 
 /** CSS で使う絵を、:root の変数にしておく(main.ts で最初に1回) */
 export function applyDecoVars(): void {
   const vars: Record<string, string> = {
-    // 白いうさぎ(幕の読み込み中の mask に使う形)
-    '--bunny': url(svg(40, 50, bunnySvg('#fff'))),
     // 5枚花びらの抜き型(名札・選択肢・章一覧などの mask に使う)
     '--flower-cut': url(svg(30, 30, `<path fill="#fff" fill-rule="evenodd" d="${flowerCutPath()}"/>`)),
-    // ページ送りの跳ねるうさぎ(mask に使う)
-    '--next-bunny': url(svg(88, 62, `<path fill="#fff" d="${NEXT_BUNNY_PATH}"/>`)),
+    // 走るうさぎのスプライト(12コマ・1コマ 240×202px。ページ送りと幕の読み込み中で使う)
+    '--bunny-sprite': `url("${BUNNY_SPRITE}")`,
   };
   const root = document.documentElement.style;
   for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
+  // スプライトを最初に先読みしておく
+  const preload = new Image();
+  preload.src = BUNNY_SPRITE;
   applyWinDesign();
 }
