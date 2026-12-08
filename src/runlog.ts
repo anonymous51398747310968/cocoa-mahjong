@@ -12,8 +12,10 @@ export const BUILD = '%%BUILD_ID%%';
 const RUN_KEY = 'cocoa-mahjong-run-v1';
 const LOG_KEY = 'cocoa-mahjong-log-v1';
 const BUILD_KEY = 'cocoa-mahjong-build-v1';
+/** いまいる場所の写し(localStorage)。タブの控えが残らない環境でも、前回どこにいたかを記録に書けるように */
+const LAST_KEY = 'cocoa-mahjong-last-v1';
 /** 記録を残す件数 */
-const KEEP = 12;
+const KEEP = 30;
 
 export type Place = { chapter: string; scene: string; at?: number };
 
@@ -31,8 +33,13 @@ interface Run {
 
 export interface LogEvent {
   t: number;
-  /** reload:遊んでいる途中の読み直し loop:同じ場所で2回続けて読み直された lost:3Dが止まった error:スクリプトのエラー version:版が替わった */
-  kind: 'reload' | 'loop' | 'lost' | 'error' | 'version';
+  /**
+   * reload:遊んでいる途中の読み直し loop:同じ場所で2回続けて読み直された lost:3Dが止まった error:スクリプトのエラー version:版が替わった
+   * start:ページを開いた(上の reload・loop に当たらないとき。where と place は、前回いた場所)
+   */
+  kind: 'reload' | 'loop' | 'lost' | 'error' | 'version' | 'start';
+  /** start のとき: このタブの控えが残っていたか。残っていないのに前回が遊んでいる途中なら、閉じて開き直したか、控えが残らない環境 */
+  marker?: boolean;
   where?: Run['where'];
   place?: Place | null;
   /** 読み直しの前に、3Dが止まっていたか */
@@ -130,10 +137,16 @@ export function boot(): { resume: boolean } {
     note({ t: now, kind: loop ? 'loop' : 'reload', where: prev.where, place: prev.place, lost: prev.lost, resumed: resume, gap: Math.round((now - prev.t) / 1000) });
     if (loop) titleNote = '同じ場所で、ページが2回続けて読み直されました。「つづきから」で戻れます。';
     else if (prev.where === 'match') titleNote = '対局の途中で、ページが読み直されました。対局は保存されないため、タイトルに戻りました。';
+  } else {
+    // ページを開いたことを、いつも残す。タブの控えが残らない環境だと、読み直されても上の記録が付かず、
+    // 「読み直されなかった」のか「読み直されたが分からなかった」のかを、あとから見分けられないため
+    const last = read<Run>(local, LAST_KEY);
+    note({ t: now, kind: 'start', marker: !!prev, where: last?.where, place: last?.place ?? null, gap: last ? Math.round((now - last.t) / 1000) : undefined });
   }
   // 戻すときは、いまから会話に入るので、もう「会話の途中」と控えておく(戻している最中に読み直されても、続けて戻そうとしない)
   run = { where: resume ? 'novel' : 'title', place: auto, t: now, build: BUILD, lost: false, auto };
   write(session, RUN_KEY, run);
+  write(local, LAST_KEY, run);
   return { resume };
 }
 
@@ -142,6 +155,7 @@ export function mark(where: Run['where']): void {
   const place = where === 'novel' ? save.progress : null;
   run = { where, place, t: Date.now(), build: BUILD, lost: run.lost && where !== 'title', auto: run.auto };
   write(session, RUN_KEY, run);
+  write(local, LAST_KEY, run);
 }
 
 /** 3Dが止まった(WebGL のコンテキストが消えた) */

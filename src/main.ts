@@ -370,6 +370,7 @@ function titleNotes(): string {
 /** 章と場面の呼び方(記録用) */
 function placeLabel(e: LogEvent): string {
   if (e.where === 'match') return '対局';
+  if (!e.where) return '(記録なし)';
   if (e.where === 'title' || !e.place) return 'タイトル';
   const ch = CHAPTERS.find((c) => c.id === e.place!.chapter);
   return `${ch ? ch.title.split('　')[0] : e.place.chapter}(${e.place.scene}${e.place.at === undefined ? '' : ' ' + e.place.at})`;
@@ -384,6 +385,7 @@ function logLine(e: LogEvent): string {
     : e.kind === 'loop' ? `${where}に戻したあと、進まないうちにまた読み直された。タイトルを出した`
     : e.kind === 'lost' ? `${where}で、3Dが止まった(WebGL が消えた)`
     : e.kind === 'error' ? `${where}で、エラー: ${e.msg ?? ''}`
+    : e.kind === 'start' ? `ページを開いた。このタブの控え: ${e.marker ? 'あり' : 'なし'}。前回いたのは ${where}${e.gap === undefined ? '' : `(${e.gap}秒前)`}`
     : `版が替わった(${e.msg ?? ''})`;
   return `<div class="diag-ev"><b>${when}</b>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`;
 }
@@ -398,7 +400,7 @@ function openDiag(): void {
       <div>版: ${BUILD}　保存: ${storage.local ? 'できる' : 'できない'}　このタブの控え: ${storage.session ? 'できる' : 'できない'}</div>
       <div>画面: ${window.innerWidth}×${window.innerHeight}　倍率: ${window.devicePixelRatio}　3Dの大きさ: ${table.renderer.domElement.width}×${table.renderer.domElement.height}</div>
       <div>3D: ${st.ticks}コマのうち、描いたのは${st.draws}回(念のための描き直し${st.safety}回)</div>
-      <div class="diag-list">${ev.length ? ev.slice().reverse().map(logLine).join('') : '<div class="diag-ev">記録はありません(ページの読み直し、3Dが止まった、エラー、版の入れ替わりがあると、ここに残ります)</div>'}</div>
+      <div class="diag-list">${ev.length ? ev.slice().reverse().map(logLine).join('') : '<div class="diag-ev">記録はありません(ページを開いた、読み直された、3Dが止まった、エラー、版の入れ替わりが、ここに残ります)</div>'}</div>
     </div>
     <div class="foot"><button class="btn" id="pClear">記録を消す</button><button class="btn primary" id="pClose">とじる</button></div>`);
   p.querySelector('#pClear')!.addEventListener('click', () => { sfx('select'); clearLog(); openDiag(); });

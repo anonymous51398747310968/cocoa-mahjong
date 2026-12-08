@@ -180,6 +180,8 @@ export class MatchView {
       this.onAssistChanged?.();
     };
     this.handScene.add(this.selfMelds);
+    // 映り込みの明かりは、卓のものを使う(WebGL が止まって戻ると作り直されるので、開くたびに読み直す)
+    this.handScene.environment = this.table.scene3d.environment;
     this.applyCamera();
   }
 

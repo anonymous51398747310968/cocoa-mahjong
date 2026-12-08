@@ -10,8 +10,15 @@ export default async function (page, shot) {
   const mem = async () => {
     await page.evaluate(() => window.__game.table.drawNext());
     await frames();
-    return page.evaluate(() => { const i = window.__game.table.renderer.info; return `図形 ${i.memory.geometries} テクスチャ ${i.memory.textures}`; });
+    return page.evaluate(() => { const i = window.__game.table.renderer.info; return `図形 ${i.memory.geometries} テクスチャ ${i.memory.textures} シェーダを作った回数 ${window.__links}`; });
   };
+  // シェーダを作り直していないかも数える(開き直すたびに増えるなら、スマホでは場面の変わり目で引っかかる)
+  await page.evaluate(() => {
+    const gl = window.__game.table.renderer.getContext();
+    window.__links = 0;
+    const orig = gl.linkProgram.bind(gl);
+    gl.linkProgram = (p) => { window.__links++; return orig(p); };
+  });
   await page.evaluate(() => { const g = window.__game; g.save.name = '俺'; g.save.settings.textSpeed = 3; });
   for (const [ch, sc] of [['ch3', 'kyoku'], ['ch6', 'start'], ['ch8', 'ryukyoku']]) {
     const out = [];

@@ -310,8 +310,10 @@ const faceGeo = new THREE.PlaneGeometry(TW * 0.86, TH * 0.88);
 for (const g of [bodyGeo, backGeo, faceGeo]) g.userData.shared = true;
 
 /**
- * 卓から外した物の、GPU に載っている形・材質・絵を捨てる。捨てないと、場面を開き直すたびに少しずつ増えていく
- * (スマホでは、増えつづけるとメモリが足りなくなる)。使い回すもの(userData.shared)は残す
+ * 卓から外した物の、GPU に載っている形と絵を捨てる。捨てないと、場面を開き直すたびに少しずつ増えていく
+ * (スマホでは、増えつづけるとメモリが足りなくなる)。使い回すもの(userData.shared)は残す。
+ * 材質は捨てない。材質そのものは GPU に何も載せておらず、捨てると、その材質が最後の1つだったときにシェーダが消えて、
+ * 次の場面や次の局で作り直しになる(スマホでは、そこで引っかかる)
  */
 export function disposeTree(root: THREE.Object3D): void {
   root.traverse((o) => {
@@ -321,7 +323,6 @@ export function disposeTree(root: THREE.Object3D): void {
     for (const mat of mats) {
       const map = (mat as THREE.MeshBasicMaterial).map;
       if (map && !map.userData.shared) map.dispose();
-      mat.dispose();
     }
   });
 }

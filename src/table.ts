@@ -362,9 +362,14 @@ export class Table {
     }
     if (this.onFrame?.(now)) smooth = true;
     this.camera.lookAt(this.look);
-    // 描かなくても、牌をクリックで選べるように、牌とカメラの位置は毎コマ合わせる(ふだんは描くときに合う)
+    // 描かなくても、牌をクリックで選べるように、牌とカメラの位置は毎コマ合わせる(ふだんは描くときに合う)。
+    // 重ねて描く場面(対局の手牌)も同じ。合わせないと、描かなかったコマのあとのクリックが、前の位置で判定される
     this.scene.updateMatrixWorld();
     this.camera.updateMatrixWorld();
+    if (this.overlay) {
+      this.overlay.scene.updateMatrixWorld();
+      this.overlay.camera.updateMatrixWorld();
+    }
     // 動作確認の速い進行では、頼まれたときだけ描く(ソフトウェア描画では1コマに0.3秒以上かかり、ほかの処理が止まるため)
     let sig: number | null = null;
     if (fastTest()) {
@@ -431,8 +436,6 @@ export class Table {
     mixMatrix(this.camera.matrixWorld);
     mixMatrix(this.camera.projectionMatrix);
     if (this.overlay) {
-      this.overlay.scene.updateMatrixWorld();
-      this.overlay.camera.updateMatrixWorld();
       this.overlay.scene.traverseVisible(visit);
       mixMatrix(this.overlay.camera.matrixWorld);
       mixMatrix(this.overlay.camera.projectionMatrix);
