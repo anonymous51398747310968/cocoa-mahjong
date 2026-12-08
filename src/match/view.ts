@@ -120,6 +120,9 @@ export class MatchView {
   private nextLive = 0;
   private ponds: THREE.Group[] = [];
   private pondCount: Discard[][] = [[], [], [], []];
+  /** それぞれの人が最後に捨てた牌(鳴くかどうかを選ぶあいだ、目立たせる) */
+  private lastTile: (TileObj | null)[] = [null, null, null, null];
+  private marked: { t: TileObj; y: number } | null = null;
   private hands: THREE.Group[] = [];
   /** 相手が引いた牌(手牌の右に少し離して立てる) */
   private oppDrawn: (TileObj | null)[] = [];
@@ -570,6 +573,8 @@ export class MatchView {
   setPonds(): void {
     for (const g of this.ponds) g.removeFromParent();
     this.ponds = [];
+    this.lastTile = [null, null, null, null];
+    this.marked = null;
     for (let seat = 0; seat < 4; seat++) {
       const g = new THREE.Group();
       const list = this.seats[seat].discards;
@@ -582,6 +587,7 @@ export class MatchView {
         t.group.quaternion.copy(quat);
         t.group.scale.setScalar(PS);
         g.add(t.group);
+        this.lastTile[seat] = t;
       });
       this.root.add(g);
       this.ponds.push(g);
@@ -599,13 +605,38 @@ export class MatchView {
     t.group.position.copy(pos);
     t.group.position.y += 1.6;
     this.ponds[seat].add(t.group);
+    this.lastTile[seat] = t;
     sfx('tile');
     await this.table.animate(0.32, (e) => { t.group.position.y = pos.y + 1.6 * (1 - e); }, easeBounce);
+  }
+
+  /**
+   * いま捨てられた牌を目立たせる(ロン・ポン・チー・カンを選ぶあいだ。どの牌の話かが分かるように)。
+   * 少し浮かせて、黄色に寄せる。動きが終わったら止まる(明滅させない。選んでいるあいだ描きつづけないため)。
+   * seat が null なら、もとに戻す
+   */
+  markDiscard(seat: number | null): void {
+    const old = this.marked;
+    if (old) {
+      this.marked = null;
+      old.t.body.color.copy(BODY_COLOR);
+      old.t.body.emissive.setRGB(0, 0, 0);
+      old.t.group.position.y = old.y;
+    }
+    const t = seat === null ? null : this.lastTile[seat];
+    if (!t) return;
+    const m = { t, y: t.group.position.y };
+    this.marked = m;
+    t.body.color.setRGB(BODY_COLOR.r, BODY_COLOR.g * 0.84, BODY_COLOR.b * 0.38);
+    t.body.emissive.setRGB(0.3, 0.18, 0);
+    void this.table.animate(0.22, (e) => { if (this.marked === m) t.group.position.y = m.y + 0.3 * e; });
   }
 
   /** 最後に捨てた牌を河から取る(ポンされたとき) */
   popDiscard(seat: number): void {
     this.pondCount[seat].pop();
+    if (this.marked?.t === this.lastTile[seat]) this.marked = null;
+    this.lastTile[seat] = null;
     const g = this.ponds[seat];
     const last = g.children[g.children.length - 1];
     if (last) g.remove(last);

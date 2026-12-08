@@ -720,7 +720,7 @@ export class MatchGame {
       }
     }
     this.refreshPanel(v);
-    const r = call ? await this.offerCall(call) : undefined;
+    const r = call ? await this.offerCall(call, { seat: v, code }) : undefined;
     // 見送ったあとの様子(フリテンなど)を出す。ロンしたときは局が終わるので出さない
     if (!r?.hule) this.assist.refresh();
     return r;
@@ -786,7 +786,7 @@ export class MatchGame {
     }
     await this.pause(600);
     if (!chankan) return undefined;
-    const r = await this.offerCall({ ron: true, chi: [], pon: [], kan: [] });
+    const r = await this.offerCall({ ron: true, chi: [], pon: [], kan: [] }, meld.added ? { seat: null, code: meld.added } : undefined);
     if (!r?.hule) this.assist.refresh();
     return r;
   }
@@ -934,21 +934,25 @@ export class MatchGame {
   }
 
   /** ほかの人の捨て牌(や加槓)に対して、ロン・ポン・チー・カンのボタンを出して待つ */
-  private offerCall(c: CallOptions): Promise<Reply | undefined> {
+  private offerCall(c: CallOptions, target?: { seat: number | null; code: string }): Promise<Reply | undefined> {
     // ロンできるあいだは、ライブラリはもうフリテンの印を付けている(見送った前提)。補助ではフリテンと出さない
     this.assist.ronOffered = c.ron;
     return new Promise((resolve) => {
+      // どの牌の話かが分かるように、捨てられた牌を卓の上で目立たせ、ボタンにも同じ牌の絵を出す
+      const got = target ? [target.code] : undefined;
+      if (target) this.view.markDiscard(target.seat);
       const done = (r?: Reply): void => {
         this.hud.setActs([], () => undefined);
+        this.view.markDiscard(null);
         this.assist.ronOffered = false;
         resolve(r);
       };
       const main = (): void => {
         const list: ActButton[] = [];
-        if (c.ron) list.push({ id: 'ron', label: 'ロン', kind: 'win' });
-        if (c.kan.length) list.push({ id: 'kan', label: 'カン', kind: 'call' });
-        if (c.pon.length) list.push({ id: 'pon', label: 'ポン', kind: 'call' });
-        if (c.chi.length) list.push({ id: 'chi', label: 'チー', kind: 'call' });
+        if (c.ron) list.push({ id: 'ron', label: 'ロン', kind: 'win', got });
+        if (c.kan.length) list.push({ id: 'kan', label: 'カン', kind: 'call', got });
+        if (c.pon.length) list.push({ id: 'pon', label: 'ポン', kind: 'call', got });
+        if (c.chi.length) list.push({ id: 'chi', label: 'チー', kind: 'call', got });
         list.push({ id: 'pass', label: 'パス', kind: 'pass' });
         this.hud.setActs(list, press);
       };
@@ -964,7 +968,7 @@ export class MatchGame {
           return true;
         });
         if (opts.length === 1) return done({ fulou: opts[0] });
-        const list: ActButton[] = opts.map((m) => ({ id: 'm:' + m, label: '', kind: 'call', tiles: handTilesOf(m) }));
+        const list: ActButton[] = opts.map((m) => ({ id: 'm:' + m, label: '', kind: 'call', tiles: handTilesOf(m), got }));
         list.push({ id: 'back', label: 'もどる', kind: 'pass' });
         this.hud.setActs(list, press);
       };

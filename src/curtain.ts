@@ -11,15 +11,23 @@ const OPEN = 26;
 /** うさぎの形がわかる大きさ(一度ここで止めて、形を見せる) */
 const PEEK = 1.6;
 
-/** うさぎの顔(200×200 の箱。耳2つと顔) */
-const BUNNY = `
-  <ellipse cx="70" cy="56" rx="20" ry="50" transform="rotate(-14 70 56)"/>
-  <ellipse cx="130" cy="56" rx="20" ry="50" transform="rotate(14 130 56)"/>
-  <ellipse cx="100" cy="134" rx="66" ry="56"/>`;
+/** うさぎの顔(200×200 の箱。耳2つと顔)。[中心x, 中心y, 横の半径, 縦の半径, 傾き(度)] */
+const BUNNY: [number, number, number, number, number][] = [
+  [70, 56, 20, 50, -14],
+  [130, 56, 20, 50, 14],
+  [100, 134, 66, 56, 0],
+];
+/** うさぎの穴のふちの太さ(舞台の長さ。外側の半分だけが見える) */
+const RIM = 16;
 
+// 幕は canvas に描く。水玉の地は一度だけ描いて取っておき、毎コマは「地を写す → ふちを引く → 穴をくり抜く」だけ。
+// 前は SVG の抜き型(mask)で作っていた。穴の大きさが変わるたびに、画面いっぱいの抜き型を作り直すことになり、
+// スマホ(とくに Safari)では重かった(2026-12-09 作者「トランジションが重い」)。
 let root: HTMLElement | null = null;
-let hole: SVGGElement | null = null;
-let rim: SVGGElement | null = null;
+let cv: HTMLCanvasElement | null = null;
+let g: CanvasRenderingContext2D | null = null;
+/** 水玉の地(canvas と同じ大きさ) */
+let ground: HTMLCanvasElement | null = null;
 let scale = OPEN;
 let run = 0;
 
@@ -32,39 +40,82 @@ export function mountCurtain(stage: HTMLElement, before: HTMLElement): void {
   root = document.createElement('div');
   root.id = 'curtain';
   root.className = 'curtain';
-  root.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <pattern id="ctDots" width="96" height="96" patternUnits="userSpaceOnUse">
-          <rect width="96" height="96" fill="#ecdff1"/>
-          <circle cx="24" cy="24" r="9" fill="#fff" opacity=".75"/>
-          <circle cx="72" cy="72" r="9" fill="#fff" opacity=".75"/>
-          <circle cx="72" cy="24" r="4" fill="#d9bfe0"/>
-          <circle cx="24" cy="72" r="4" fill="#d9bfe0"/>
-        </pattern>
-        <mask id="ctMask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">
-          <rect width="${W}" height="${H}" fill="#fff"/>
-          <g id="ctHole" fill="#000">${BUNNY}</g>
-        </mask>
-      </defs>
-      <g mask="url(#ctMask)">
-        <rect width="${W}" height="${H}" fill="url(#ctDots)"/>
-        <g id="ctRim" fill="none" stroke="#a47fad" stroke-width="16" vector-effect="non-scaling-stroke">${BUNNY.replace(/"\/>/g, '" vector-effect="non-scaling-stroke"/>')}</g>
-      </g>
-    </svg>
+  root.innerHTML = `<canvas aria-hidden="true"></canvas>
     <div class="curtain-load"><i class="ct-bun"></i><b></b><b></b><b></b></div>`;
   stage.insertBefore(root, before);
-  hole = root.querySelector('#ctHole');
-  rim = root.querySelector('#ctRim');
+  cv = root.querySelector('canvas');
+  g = cv?.getContext('2d') ?? null;
+  window.addEventListener('resize', () => { if (scale < OPEN) draw(); });
   setScale(OPEN);
+}
+
+/** canvas の大きさを、画面に出ている大きさに合わせる(大きすぎる絵を毎コマ描かない)。変わったら、水玉の地を描き直す */
+function fit(): void {
+  if (!root || !cv) return;
+  const shown = root.getBoundingClientRect().width * Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(480, Math.min(W, Math.round(shown)));
+  if (cv.width === w && ground) return;
+  const h = Math.round((w * H) / W);
+  cv.width = w;
+  cv.height = h;
+  ground = document.createElement('canvas');
+  ground.width = w;
+  ground.height = h;
+  const c = ground.getContext('2d');
+  if (!c) return;
+  const k = w / W;
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.fillStyle = '#ecdff1';
+  c.fillRect(0, 0, W, H);
+  const dot = (x: number, y: number, r: number): void => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+  for (let y = 0; y < H; y += 96) {
+    for (let x = 0; x < W; x += 96) {
+      c.fillStyle = 'rgba(255,255,255,.75)';
+      dot(x + 24, y + 24, 9);
+      dot(x + 72, y + 72, 9);
+      c.fillStyle = '#d9bfe0';
+      dot(x + 72, y + 24, 4);
+      dot(x + 24, y + 72, 4);
+    }
+  }
+}
+
+/** いまの穴の大きさで、幕を描く */
+function draw(): void {
+  fit();
+  if (!cv || !g || !ground) return;
+  const k = cv.width / W;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'copy';
+  g.drawImage(ground, 0, 0);
+  if (scale <= 0) return;
+  // うさぎの形。点の位置は穴の大きさに合わせ、線の太さは変えない(形を作ってから、もとの物差しに戻して線を引く)
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.save();
+  g.translate(W / 2, H / 2 + 20);
+  g.scale(scale, scale);
+  g.translate(-100, -118);
+  g.beginPath();
+  for (const [cx, cy, rx, ry, deg] of BUNNY) {
+    const a = (deg * Math.PI) / 180;
+    g.moveTo(cx + rx * Math.cos(a), cy + rx * Math.sin(a));
+    g.ellipse(cx, cy, rx, ry, a, 0, Math.PI * 2);
+    g.closePath();
+  }
+  g.restore();
+  g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = '#a47fad';
+  g.lineWidth = RIM;
+  g.stroke();
+  g.globalCompositeOperation = 'destination-out';
+  g.fill();
+  g.globalCompositeOperation = 'source-over';
 }
 
 function setScale(v: number): void {
   scale = v;
-  const tf = `translate(${W / 2} ${H / 2 + 20}) scale(${v}) translate(-100 -118)`;
-  hole?.setAttribute('transform', tf);
-  rim?.setAttribute('transform', tf);
   root?.classList.toggle('on', v < OPEN);
+  if (v < OPEN) draw();
 }
 
 function tween(to: number, ms: number, ease: (t: number) => number, id: number): Promise<void> {

@@ -482,6 +482,12 @@ export default async function (page, shot) {
 
     // ほかの人の捨て牌への応答
     const acts = s.acts;
+    // 鳴くかどうかをきかれた画面(捨てられた牌が卓の上で目立ち、ボタンにも出る)
+    if (!shotsTaken.has('offer') && acts.some((x) => x === 'pon' || x === 'chi' || x === 'kan')) {
+      shotsTaken.add('offer');
+      await page.waitForTimeout(300);
+      await shot('match-call-offer');
+    }
     if (acts.includes('ron')) await press('ron');
     else if (POLICY === 'accept' && acts.some((a) => a === 'pon' || a === 'chi' || a === 'kan') && r() < 0.6) {
       const a = ['kan', 'pon', 'chi'].find((x) => acts.includes(x));

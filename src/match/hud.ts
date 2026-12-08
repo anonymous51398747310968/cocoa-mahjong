@@ -18,6 +18,8 @@ export interface ActButton {
   kind: 'riichi' | 'win' | 'call' | 'pass';
   /** ボタンの中に小さく並べる牌(チーの組み合わせを選ぶときなど) */
   tiles?: string[];
+  /** もらう牌(いま捨てられた牌)。黄色のふちを付けて、ボタンの中に出す */
+  got?: string[];
 }
 
 export interface PanelButton {
@@ -234,8 +236,12 @@ export class MatchHud {
     const el = $(this.root, '#mtActs');
     el.innerHTML = list
       .map((b) => {
-        const tiles = b.tiles ? `<span class="tiles">${b.tiles.map((c) => tileImg(c, this.assist)).join('')}</span>` : '';
-        return `<button class="mt-act ${b.kind}${b.tiles ? ' with-tiles' : ''}" data-id="${b.id}">${b.label}${tiles}</button>`;
+        const own = (b.tiles ?? []).map((c) => tileImg(c, this.assist));
+        const got = (b.got ?? []).map((c) => tileImg(c, this.assist, 'got'));
+        // 手から出す牌と、もらう牌を並べるときは、あいだに「+」を置く
+        const all = [...own, ...(own.length && got.length ? ['<i class="plus">+</i>'] : []), ...got];
+        const tiles = all.length ? `<span class="tiles">${all.join('')}</span>` : '';
+        return `<button class="mt-act ${b.kind}${all.length ? ' with-tiles' : ''}" data-id="${b.id}">${b.label}${tiles}</button>`;
       })
       .join('');
     el.querySelectorAll<HTMLElement>('button').forEach((b) => b.addEventListener('click', (e) => {
