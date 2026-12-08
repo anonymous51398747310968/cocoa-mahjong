@@ -35,7 +35,7 @@ const H_TEST_BIG = ['z5', 'z5', 'z5', '_', 'z6', 'z6', 'z6', '_', 'z7', 'z7', 'z
 const W = [2, 3, 0, 1];
 const MEMBERS_CH8: [Who, Who, Who] = ['rize', 'cocoa', 'chino'];
 
-const cafeBreak: Cmd[] = [show('chiya', 'left', 'smile'), show('rize', 'center', 'proud'), show('sharo', 'right', 'normal')];
+const cafeBreak: Cmd[] = [show('chiya', 'left', 'smile'), show('rize', 'center', 'normal'), show('sharo', 'right', 'normal')];
 const cafeSecond: Cmd[] = [show('rize', 'left'), show('cocoa', 'center', 'smile'), show('sharo', 'right')];
 const cafeMatch: Cmd[] = [show('rize', 'left'), show('cocoa', 'center', 'smile'), show('sharo', 'right', 'smile')];
 const cafeMatomeA: Cmd[] = [show('chino', 'left', 'smile'), show('cocoa', 'center', 'smile'), show('rize', 'right', 'normal')];
@@ -173,19 +173,19 @@ export const chapter8: Chapter = {
     ]),
     cocoa('お見事！　合計3000点を2人で分けて\n*1500点ずつ*だよ！\n流局ぎわのテンパイもバカにできないね！', { face: 'smile', emote: 'note' }),
 
-    // ---- ひと休み(リゼのラテアート＆大会トーク) ----
+    // ---- ひと休み(大会のチラシを囲んで) ----
     { t: 'clearChars' },
     ...cafeBreak,
     scene('break', cafeBreak),
     { t: 'seats', on: false },
     { t: 'mode3d', on: false },
     wait(400),
-    prop('latte', 'rize'),
-    rize('ここでひと休みだな。\n大会前の気合い入れに、うさぎのラテアートを淹れたぞ！', { face: 'proud', jump: true }),
-    sharo('わあ、すごく可愛いうさぎさんです、リゼ先輩！\n……あ、でも私はコーヒーに酔ってしまうので……', { face: 'smile', emote: 'sweat' }),
-    rize('ふっ、前回の失敗はくり返さない。\nシャロの分はちゃんとハーブティーを用意してあるぞ！', { face: 'proud', emote: 'sparkle' }),
-    sharo('リゼ先輩……！　お気遣いありがとうございます！', { face: 'smile', emote: 'heart', jump: true }),
-    chiya('うふふ、うさぎのラテアートにうさぎのトロフィー。\n優勝したらお店がうさぎだらけになるわね〜。', { face: 'smile', emote: 'note' }),
+    n('ここでひと休み。\n千夜がテーブルに1枚のチラシを広げた。'),
+    prop('flyer'),
+    chiya('商店街の麻雀大会のチラシをもらってきたのよ。\nみんなも見てちょうだい。', { face: 'smile', emote: 'note' }),
+    rize('ほう、うさぎのトロフィーの写真も載っているな。\n思った以上に立派じゃないか！', { face: 'proud', emote: 'sparkle' }),
+    sharo('甘兎庵のあんみつに、商店街のスイーツも……\nこれを見ると急に本番が近く感じるわね。', { face: 'smile' }),
+    chiya('うふふ、優勝したらみんなで祝勝会ね。', { face: 'smile', emote: 'heart' }),
     prop(null),
     hide('rize'),
     show('chino', 'center', 'normal', 'right'),
@@ -245,39 +245,39 @@ export const chapter8: Chapter = {
     quiz(['◎翻', '局', '待ち'], [
       cocoa('リーチやピンフは1つぶん、ドラも1枚につき1つぶん。\n1つ増えると点数がほぼ倍になる単位だよ！'),
     ]),
-    cocoa('おおっ、ばっちり！\n翻が増えるたびに点数がぐーんと伸びるの、\n見ているだけでワクワクするよね！', { face: 'smile', emote: 'sparkle' }),
+    cocoa('ばっちり！　翻が増えるたびに\n点数がぐーんと伸びてワクワクするよね！', { face: 'smile', emote: 'sparkle' }),
     three('lay', { rows: [['p0'], H_PRAC_SCORE] }),
     three('label', { items: [{ at: '0/0', text: '赤ドラであがり' }] }),
     chino('第2問です。5翻以上で届く大きな点数の節目「満貫」。\n子であがると何点もらえるのでしたっけ？'),
     quiz(['4000点', '◎8000点', '12000点'], [
       chino('親であがると12000点、子はその3分の2ほど……\n逆転のめやすになる大きな数字でしたね。'),
     ]),
-    chino('素晴らしいです、{n}。\n子8000点・親12000点のものさしがあれば、\n大会でも落ち着いて点数差を計れますね。', { face: 'smile', emote: 'sparkle' }),
+    chino('さすがです、{n}。\n子8000点・親12000点、大事なめやすですね。', { face: 'smile', emote: 'sparkle' }),
     three('label', { items: [] }),
     three('lay', { rows: [H_TEST_TENPAI] }),
     sharo('第3問よ！　誰もあがれないまま山の残りが0枚になって\n局が終わることを、何と言うんだった？'),
     quiz(['◎流局', 'フリテン', '東風戦'], [
       sharo('局がそのまま流れて終わるイメージよ！\nテンパイかノーテンかを確かめる場面だったわね。'),
     ]),
-    sharo('完璧じゃない！　これで大会で流局になっても\n慌てずに手牌を見せられるわね！', { face: 'proud', emote: 'sparkle' }),
+    sharo('完璧じゃない！　大会で流局になっても\nこれで慌てずに済むわね！', { face: 'proud', emote: 'sparkle' }),
     three('lay', { rows: [H_TEST_NOTEN] }),
     rize('第4問だ！　流局したとき、テンパイが1人、\nノーテンが3人だった。テンパイの1人がもらえる\nノーテン罰符は合計何点だ？'),
     quiz(['1000点', '1500点', '◎3000点'], [
       rize('ノーテンの3人が1000点ずつ払うぞ！\n3人ぶん合わせると合計いくらになる？'),
     ]),
-    rize('よしっ、迷いなしだな！\nあがれなくても3000点もぎ取れるなら、\n最後までテンパイをねらう価値があるぞ！', { face: 'proud', emote: 'sparkle' }),
+    rize('よしっ、迷いなしだな！\nあがれなくても3000点は大きいぞ！', { face: 'proud', emote: 'sparkle' }),
     three('lay', { rows: [H_TEST_OYA] }),
     chiya('第5問よ。流局のときに、親がテンパイしていたわ。\n次の局、親はどうなるかしら？'),
     quiz(['◎同じ人が続ける', '次の人に交代する', '試合が終わる'], [
       chiya('親があがったときと同じように、\nテンパイしていればそのまま……？'),
     ]),
-    chiya('うふふ、ばっちりね〜。\n親の席を粘り強く守りきれたら、\n次こそ大きなあがりのチャンスかもしれないわね！', { face: 'smile', emote: 'heart' }),
+    chiya('うふふ、そのとおりよ。\n親を守りきれたら、次こそチャンスね！', { face: 'smile', emote: 'heart' }),
     three('lay', { rows: [H_TEST_BIG] }),
     cocoa('ラスト、第6問！　東2局の途中で大きなあがりが出て、\n誰かの持ち点が*0点未満（マイナス）*になっちゃった！\n試合はどうなるかな？'),
     quiz(['◎その時点で終了', '東4局まで続ける', '25000点に戻る'], [
       cocoa('ちょうど0点なら続けられるけど、\n0点を下回ってマイナスになったら……？'),
     ]),
-    cocoa('大正解！　持ち点が0点未満になった瞬間、\n東4局を待たずにそこで試合終了だよ！\n大逆転も守りも、最後まで気が抜けないの！', { face: 'smile', emote: 'sparkle' }),
+    cocoa('ばっちり！　持ち点が0点未満になった瞬間、\n東4局を待たずにそこで試合終了だよ！', { face: 'smile', emote: 'sparkle' }),
     { t: 'assist', mode: 'restore' },
     se('fanfare'),
     cocoa('全問クリアーっ！\nこれで麻雀のルール、ぜんぶ卒業レベルだよ！', { emote: 'sparkle', jump: true }),
