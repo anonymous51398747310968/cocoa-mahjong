@@ -14,6 +14,9 @@
     "play:panels": "node scripts/shot.mjs dist/index.html x ./flow-panels.mjs",
     "play:match": "node scripts/shot.mjs dist/index.html x ./flow-match.mjs",
     "play:match-panels": "node scripts/shot.mjs dist/index.html x ./flow-match-panels.mjs",
+    "play:draw-sig": "node scripts/shot.mjs dist/index.html x ./flow-draw-sig.mjs",
+    "play:draw-idle": "node scripts/shot.mjs dist/index.html x ./flow-draw-idle.mjs",
+    "play:gpu": "node scripts/shot.mjs dist/index.html x ./flow-gpu.mjs",
     "sim": "esbuild scripts/sim.ts --bundle --platform=node --format=cjs --outfile=.tmp/sim.cjs --log-level=warning && node .tmp/sim.cjs",
     "seattest": "esbuild scripts/seattest.ts --bundle --platform=node --format=esm --outfile=.tmp/seattest.mjs --log-level=warning && node .tmp/seattest.mjs"
   },

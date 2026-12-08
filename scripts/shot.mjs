@@ -35,7 +35,8 @@ const fast = !process.env.SLOW;
 if (fast) await page.addInitScript(() => { window.__fastTest = true; });
 const errors = [];
 // 画像やBGMが置かれていないときの「ファイルが無い」は想定どおりなので数えない
-const expected = (t) => t.includes('ERR_FILE_NOT_FOUND') || t.includes('ReadPixels');
+// 「does not belong to this context」は、WebGL を止めて戻す確かめ(flow-gpu.mjs)で、three.js が消えたものを捨てようとして出る(害はない)
+const expected = (t) => t.includes('ERR_FILE_NOT_FOUND') || t.includes('ReadPixels') || t.includes('does not belong to this context');
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !expected(m.text())) errors.push(m.type() + ': ' + m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 // 確認版(dist-web)はフォントを CDN から読む。こちらの環境からは届かないので、手元の @fontsource から返す
