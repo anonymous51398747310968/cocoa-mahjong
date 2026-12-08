@@ -8,7 +8,7 @@ import { KEYS } from './shot-keys.mjs';
 declare const process: { exit(code: number): never };
 
 const MAX = 26;
-// 1行26字×3行、3行目は24字まで(右下の ▼ や飾りと重ならないようにするため)。
+// 1行26字×3行、3行目は24字まで(右下の、送り待ちのうさぎと重ならないようにするため)。
 const MAX_LAST = 24;
 let bad = 0;
 let count = 0;

@@ -53,7 +53,7 @@ export const epilogue: Chapter = {
         cocoa('うんっ！　先生も絶対勝ち上がるからね！\n決勝でまた勝負しようね、{n}！！', { face: 'proud', emote: 'sparkle', jump: true }),
       ]],
       ['トロフィーを持ち帰ろう！', [
-        sharo('ええっ！　私たちみんなで特訓したんだもの、\n絶対だれか優勝するわよ！！', { face: 'smile', emote: 'sparkle' }),
+        sharo('ええ！　私たちみんなで特訓したんだもの、\n絶対だれか優勝するわよ！！', { face: 'smile', emote: 'sparkle' }),
       ]],
     ),
     n('開会の合図が鳴り響き――\nいよいよ商店街の麻雀大会が始まった！'),
@@ -71,7 +71,7 @@ export const epilogue: Chapter = {
     rize('よしっ、白をポンしてトイトイまで決めてやったぞ！\nスピード勝負なら商店街のベテランにも負けないな！', { face: 'proud', emote: 'sparkle' }),
     sharo('さすがリゼ先輩、かっこよすぎます！！\n私もタンヤオとピンフをコツコツ重ねて、\n初戦を1位で抜けられたんですよ！', { face: 'smile', emote: 'heart', jump: true }),
     chiya('うふふ、私はあともう1枚で*大三元*だったのよ〜。\n……最後の最後でロンされちゃったけど。', { face: 'smile', emote: 'note' }),
-    sharo('千夜、やっぱり突っ張りすぎよ！\nでもホンイツの大きな手で特別賞をもらってたわね。', { face: 'surprise', emote: 'sweat' }),
+    sharo('千夜、やっぱり欲ばりすぎよ！\nでもホンイツの大きな手で特別賞をもらってたわね。', { face: 'surprise', emote: 'sweat' }),
     hide('rize'),
     show('chino', 'left', 'smile', 'left'),
     hide('chiya'),

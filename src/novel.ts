@@ -273,8 +273,10 @@ export class Novel {
   blocked: () => boolean = () => false;
   /** いまの場面(自動セーブに書く) */
   private sceneId = 'start';
-  /** いま貼っている背景の名前(同じ背景を二度貼り直さないため) */
+  /** いまの背景の名前(貼っている途中のものも含む。同じ背景を二度貼り直さないため) */
   private curBg = '';
+  /** 背景を貼り終える約束 */
+  private bgJob: Promise<void> = Promise.resolve();
   /** 続きからの舞台づくり中。演出(動き、音、待ち)を飛ばし、状態だけを作る */
   private restoring = false;
   /** 次のメッセージを、演出なしで一度に出す(続きからの最初のメッセージ) */
@@ -500,8 +502,15 @@ export class Novel {
     }
   }
 
-  private async setBg(name: string): Promise<void> {
-    if (this.curBg === name) return;
+  private setBg(name: string): Promise<void> {
+    if (this.curBg !== name) {
+      this.curBg = name;
+      this.bgJob = this.pasteBg(name);
+    }
+    return this.bgJob;
+  }
+
+  private async pasteBg(name: string): Promise<void> {
     const url = await bgImage(name);
     const front = url ? await bgImage(`${name}_front`) : null;
     const table = await bgImage('table');
@@ -511,14 +520,17 @@ export class Novel {
       im.src = u;
       return im.decode().catch(() => undefined);
     }));
+    // 読んでいるあいだに別の背景へ替わっていたら、貼らない(あとから頼まれたほうを残す)
+    if (this.curBg !== name) return;
     const backSvg = name === 'festival' ? FESTIVAL_BACK : CAFE_BACK;
     const frontSvg = name === 'festival' ? FESTIVAL_FRONT : CAFE_FRONT;
     $('bg').style.backgroundImage = `url("${url ?? svgUrl(backSvg)}")`;
     // 手前の層は、付属の絵を使うときか、専用の画像があるときだけ重ねる
     $('front').style.backgroundImage = url ? (front ? `url("${front}")` : 'none') : `url("${svgUrl(frontSvg)}")`;
+    // 手前の層が無い背景では、立ち絵の下のはしをぼかす(枠を隠したときに、絵が途中で切れて見えないように)
+    $('chars').classList.toggle('nofront', !!url && !front);
     $('bg3d').style.backgroundImage = table ? `url("${table}")` : '';
     $('bg3d').classList.toggle('has-image', !!table);
-    this.curBg = name;
   }
 
   /**

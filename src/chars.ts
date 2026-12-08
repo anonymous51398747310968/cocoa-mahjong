@@ -126,8 +126,9 @@ export function propImage(kind: string): Promise<string | null> {
   return probe(`props/${kind}.png`);
 }
 
-export function bgImage(name: string): Promise<string | null> {
-  return probe(`assets/bg/${name}.png`);
+/** 背景の絵。作者の絵(assets/bg/)があればそれ、無ければ生成した絵(props/bg/)。どちらも無ければ null(付属の SVG を使う) */
+export async function bgImage(name: string): Promise<string | null> {
+  return (await probe(`assets/bg/${name}.png`)) ?? probe(`props/bg/${name}.png`);
 }
 
 /** 画像が無いときの仮表示。キャラカラーの汎用シルエットに表情だけ付ける */

@@ -75,6 +75,8 @@ button { font-family: inherit; cursor: pointer; }
 .chars { position: absolute; inset: 0; transition: opacity .3s; pointer-events: none; }
 .mode3d .chars, .mode3d .prop, .mode3d .front { opacity: 0; }
 .chr { position: absolute; bottom: 190px; width: 480px; margin-left: -240px; opacity: 0; transition: left .35s, opacity .3s, transform .35s, filter .25s; }
+/* 手前の景色の層(カウンターなど)が無い背景では、立ち絵の下のはしを、ぼかして消す。枠を隠したときに、絵が途中で切れて見えないように */
+.chars.nofront .chr { -webkit-mask-image: linear-gradient(#000 calc(100% - 150px), transparent); mask-image: linear-gradient(#000 calc(100% - 150px), transparent); }
 .chr.pos-left { left: 24%; }
 .chr.pos-center { left: 50%; }
 .chr.pos-right { left: 76%; }

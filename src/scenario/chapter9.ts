@@ -304,7 +304,7 @@ export const chapter9: Chapter = {
     three('hl', { codes: [] }),
     three('label', { items: [] }),
     chiya('親の跳満18000点……！\n三色同順に赤ドラまで、なんて華やかなあがりかしら！', { face: 'smile', emote: 'heart' }),
-    rize('くそっ、完敗だ！　同じ日に始めたはずなのに、\nすごい打ち回しだったぞ、{n}！', { face: 'smile', emote: 'sparkle' }),
+    rize('くっ、完敗だ！　同じ日に始めたはずなのに、\nすごい打ち回しだったぞ、{n}！', { face: 'smile', emote: 'sparkle' }),
     chino('私の守りも届きませんでしたね……\n私ももっと練習します。\nお見事でした、{n}。', { face: 'smile', emote: 'sparkle' }),
     sharo('すごかったわよ、{n}！\n私も次の局で負けてられないわ！', { face: 'smile', emote: 'heart' }),
 

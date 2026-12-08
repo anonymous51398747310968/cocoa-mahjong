@@ -65,7 +65,7 @@ const LAV = '#a47fad';
 /**
  * ウィンドウの既定値(調整ツールの「コピー」の中身を貼る)。
  * text-left3d、next、next-right を変えたら、scripts/check.ts の MAX_LAST も確かめる。
- * 卓の場面の文は 264px から始まり、うさぎは右から 40px(幅 74px → 左端 1486px)なので、3行目24字でも十分な余白がある
+ * 卓の場面の文は 266px から始まり、3行目24字の右はしは、およそ 1343px。うさぎは右から 36px(幅 78px → 左はし 1486px)なので、重ならない
  */
 export const WIN_DESIGN: WinDesign = {
   layout: {
