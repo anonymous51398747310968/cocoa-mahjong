@@ -91,7 +91,7 @@ export async function openWinTool(panel: HTMLElement, onClose: () => void): Prom
     $('msgName').style.display = who === 'narr' ? 'none' : '';
     $('msgName').querySelector('span')!.textContent = who === 'narr' ? '' : CHARS[who].name;
     const raw = who === 'narr' ? 'カウンターの奥で、コーヒーの香りがふわりと広がった。' : view.sample === 'long' && view.scene === 'table' ? SAMPLE.long3d : SAMPLE[view.sample];
-    $('msgText').innerHTML = formatText(raw, who).html.replace(/class="ch/g, 'class="ch v').replace(/<rt>/g, '<rt class="v">');
+    $('msgText').innerHTML = formatText(raw, who).html.replace(/class="ch/g, 'class="ch v').replace(/class="rt"/g, 'class="rt v"');
     const icon = who === 'narr' ? '' : await iconHtml(who);
     if (run !== msgRun) return;
     $('msgIcon').innerHTML = icon;

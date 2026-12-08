@@ -229,7 +229,8 @@ export function formatText(raw: string, who: Who): { html: string; plain: string
     if (m[1] !== undefined) {
       const base = Array.from(m[1]);
       const spans = base.map((c, i) => `<span class="ch${i === base.length - 1 ? ' rb-last' : ''}">${esc(c)}</span>`).join('');
-      html += `<ruby>${spans}<rt>${esc(m[2])}</rt></ruby>`;
+      // <ruby> は使わない(style.css の .rb に理由)。読みは、親の字の上に重ねて置く
+      html += `<span class="rb" style="--rb-n:${base.length};--rt-n:${Array.from(m[2]).length}">${spans}<span class="rt">${esc(m[2])}</span></span>`;
       plain += m[1];
     } else if (m[3] !== undefined) {
       html += chars(m[3], 'em');
@@ -1104,7 +1105,7 @@ export class Novel {
     const units = Array.from(box.querySelectorAll<HTMLElement>('.ch'));
     const reveal = (u: HTMLElement): void => {
       u.classList.add('v');
-      if (u.classList.contains('rb-last')) u.parentElement?.querySelector('rt')?.classList.add('v');
+      if (u.classList.contains('rb-last')) u.parentElement?.querySelector('.rt')?.classList.add('v');
     };
     const speed = this.skip || plainShow ? 0 : SPEED[save.settings.textSpeed] ?? 32;
     if (speed > 0) {

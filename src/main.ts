@@ -2,7 +2,7 @@ import './style.css';
 import { sfx } from './audio';
 import { CHARS, bgImage, iconHtml } from './chars';
 import { TERMS, YAKU_IDS } from './glossary';
-import { Novel, preloadChapter } from './novel';
+import { Novel, formatText, preloadChapter } from './novel';
 import { closeCurtain, mountCurtain, openCurtain, resetCurtain } from './curtain';
 import { applyDecoVars } from './deco';
 import { CHAPTERS, COMING } from './scenario';
@@ -215,7 +215,7 @@ function renameSelf(name: string): void {
 function rubyHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/\[([^|\]]+)\|([^\]]+)\]/g, '<ruby>$1<rt class="v">$2</rt></ruby>');
+    .replace(/\[([^|\]]+)\|([^\]]+)\]/g, (_, base: string, read: string) => `<span class="rb" style="--rb-n:${Array.from(base).length};--rt-n:${Array.from(read).length}">${base}<span class="rt v">${read}</span></span>`);
 }
 
 function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
@@ -259,15 +259,19 @@ function openLog(): void {
 }
 
 function openMenu(): void {
+  // 会話のあいだだけ、枠を隠せる(右クリック・H キーと同じ。スマホにはどちらも無いので、ここにも置く)
+  const canHide = novel.running() && !match.active;
   const p = openPanel(`
     <h2>メニュー</h2>
     <div class="body center">
+      ${canHide ? '<button class="chap mid" id="mHide">メッセージの枠を隠す</button>' : ''}
       <button class="chap mid" id="mSettings">設定</button>
       <button class="chap mid" id="mGloss">役一覧・用語集</button>
       <button class="chap mid" id="mTitle">タイトルへもどる</button>
-      <div class="hint">${match.active ? 'この対局は保存されません' : 'ここまでの進行は自動で保存されています'}</div>
+      <div class="hint">${match.active ? 'この対局は保存されません' : 'ここまでの進行は自動で保存されています'}${canHide ? '<br>隠した枠は、画面を押すと戻ります' : ''}</div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
+  p.querySelector('#mHide')?.addEventListener('click', () => { closePanel(); novel.setHidden(true); });
   p.querySelector('#mSettings')!.addEventListener('click', openSettings);
   p.querySelector('#mGloss')!.addEventListener('click', () => openGlossary());
   p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); resetCurtain(); endMatch(); showTitle(); });
@@ -644,4 +648,4 @@ void preloadTileFont().then(() => {
 });
 
 // 動作確認用
-(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch, openCrop, openWin, chapters: CHAPTERS };
+(window as unknown as Record<string, unknown>).__game = { novel, table, save, startChapter, match, startMatch, openCrop, openWin, openGlossary, formatText, chapters: CHAPTERS };

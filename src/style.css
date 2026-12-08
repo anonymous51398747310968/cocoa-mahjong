@@ -174,22 +174,29 @@ button { font-family: inherit; cursor: pointer; }
 .ch { opacity: 0; }
 .ch.v { opacity: 1; }
 .ch.em { color: #d4577e; font-weight: 800; }
-ruby rt { font-size: 19px; font-weight: 800; color: #9a72a5; letter-spacing: 0; opacity: 0; text-shadow: none; }
-ruby rt.v { opacity: 1; }
+/* ルビ。<ruby> と <rt> は使わない(iPhone の Safari では、読みの分だけ行が高くなり、ルビのある行だけ行間が開くため)。
+   読み(.rt)は、親の字(.rb)の上に重ねて置くだけで、行の高さには関わらない。
+   読みのほうが長いときは、親の字の左右を空ける(--rb-n は親の字の数、--rt-n は読みの字の数)。
+   読みは、となりの字の上へ、左右に半字ずつまでは、はみ出してよい(<ruby> のときと同じ見た目。空けすぎると字の間が開いて見える) */
+.rb { position: relative; display: inline-block; --rt-scale: .432; padding: 0 calc(max(0em, (var(--rt-n) - 1) * var(--rt-scale) * 1em - var(--rb-n) * 1.02em) / 2); }
+/* 読みの下のはしを、親の字の上のはしに合わせる(.5em / --rt-scale は、読みの字の大きさで言った「親の字の半分」) */
+.rb .rt { position: absolute; left: 50%; bottom: calc(50% + .5em / var(--rt-scale)); transform: translateX(-50%); font-size: calc(var(--rt-scale) * 1em); line-height: 1; white-space: nowrap; font-weight: 800; color: #9a72a5; letter-spacing: 0; opacity: 0; text-shadow: none; pointer-events: none; }
+.rb .rt.v { opacity: 1; }
 /* SVG フィルタ置き場(display:none だとフィルタが無効になるため幅0で隠す) */
 .sr-filter { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .bunny-flood { flood-color: var(--win-tab); }
 /* ページ送りアイコン(右下で走るうさぎの12コマアニメ。フィルタで話者のフラットな一色にする) */
 .msg .next {
   position: absolute; right: var(--w-next-right, 36px); bottom: var(--w-next-bottom, 18px);
-  width: var(--w-next, 78px); height: calc(var(--w-next, 78px) * 202 / 240); opacity: 0; font-size: 0; transition: opacity .2s;
+  width: var(--w-next, 78px); height: calc(var(--w-next, 78px) * 202 / 240); opacity: 0; font-size: 0;
 }
 .msg .next::before {
   content: ""; position: absolute; inset: 0;
   background: var(--bunny-sprite) 0 0 / 1200% 100% no-repeat;
   filter: url(#bunnyFlat);
 }
-.msg .next.on { opacity: 1; }
+/* 出るときだけ、ふわっと出す。消えるときはすぐ消す(話す人が替わると色も替わるので、消えかけのうさぎが次の人の色に見えてしまうため) */
+.msg .next.on { opacity: 1; transition: opacity .2s; }
 .msg .next.on::before { animation: nextHop .55s steps(12) infinite; }
 [data-w-next-hop="0"] .msg .next.on::before { animation: none; }
 @keyframes nextHop {
@@ -468,7 +475,7 @@ ruby rt.v { opacity: 1; }
 .term .w { font-size: 40px; font-weight: 800; }
 .term .r { font-size: 28px; color: #e0562f; font-weight: 800; margin-left: 18px; }
 .term .d { font-size: 30px; line-height: 1.75; }
-.term ruby rt { font-size: 15px; opacity: 1; }
+.term .rb { --rt-scale: .5; }
 .term.locked { color: #c4b1c8; font-weight: 800; font-size: 34px; }
 .tabs { display: flex; gap: 12px; justify-content: center; margin-bottom: 20px; }
 .name-input { width: 100%; height: 112px; border-radius: 999px; border: 3px solid var(--ui-sep); background: #fff; font-family: inherit; font-size: 56px; font-weight: 800; text-align: center; color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; box-shadow: inset 0 3px 8px rgba(100,70,95,.07); transition: border-color .15s; }
