@@ -12,9 +12,10 @@ export default async function (page, shot) {
   console.log('auto: messages seen before first choice =', seen.size, '(expect 6)');
   await page.click('#choices .choice:nth-child(2)');
   await page.waitForTimeout(300);
-  // 非表示 → クリックで戻る
+  // 非表示(右クリック) → クリックで戻る
   await page.click('#btnAuto');
-  await page.click('#btnHide');
+  await page.mouse.click(600, 400, { button: 'right' });
+  await page.waitForTimeout(350);
   const hid = await page.evaluate(() => getComputedStyle(document.getElementById('msg')).opacity);
   await page.mouse.click(600, 400);
   await page.waitForTimeout(400);

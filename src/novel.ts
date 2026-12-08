@@ -297,11 +297,28 @@ export class Novel {
       if (t.closest('button, .overlay, .title, .choices, .topbar')) return;
       this.userAdvance();
     });
+    // 右クリックでメッセージ枠・上のボタン・選択肢の表示を切り替える(もう一度右クリックか左クリックで戻る)
+    world.addEventListener('contextmenu', (e) => {
+      if (!this.running() || this.blocked()) return;
+      e.preventDefault();
+      this.setHidden(!this.hidden);
+    });
     window.addEventListener('keydown', (e) => {
       if (this.blocked()) return;
+      const el = document.activeElement;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+      if ((e.key === 'h' || e.key === 'H') && this.running()) {
+        e.preventDefault();
+        this.setHidden(!this.hidden);
+        return;
+      }
+      if (e.key === 'Escape' && this.hidden) {
+        e.preventDefault();
+        this.setHidden(false);
+        return;
+      }
       if (e.key === 'Enter' || e.key === ' ') {
-        const el = document.activeElement;
-        if (el && (el.tagName === 'INPUT' || el.tagName === 'BUTTON')) return;
+        if (el && el.tagName === 'BUTTON') return;
         e.preventDefault();
         this.userAdvance();
       }
@@ -1022,7 +1039,9 @@ export class Novel {
     msg.classList.add('on');
     msg.classList.toggle('narr', who === 'narr');
     // 枠の色を、話す人の色に
-    for (const [k, v] of Object.entries(winVars(who))) msg.style.setProperty(k, v);
+    const vars = winVars(who);
+    for (const [k, v] of Object.entries(vars)) msg.style.setProperty(k, v);
+    $('choices').style.setProperty('--win-tab', vars['--win-tab']);
     if (who === 'narr') {
       name.style.display = 'none';
       $('msgIcon').innerHTML = '';
