@@ -219,7 +219,9 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
   const learned = YAKU_IDS.filter((id) => save.terms.includes(id));
   const yaku = learned.length
     ? learned.map((id) => `<div class="term"><span class="w">${TERMS[id].word}</span><div class="d">${TERMS[id].desc}</div></div>`).join('') +
-      '<div class="term locked">ほかの役は第7章で習います</div>'
+      (learned.length < YAKU_IDS.length
+        ? '<div class="term locked">ほかの役は第7章で習います</div>'
+        : '<div class="term locked">ここに載っていない役は、フリー対局の「記録」でも見られます</div>')
     : '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
@@ -328,7 +330,7 @@ function showTitle(): void {
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">確認版　オープニングと第1章〜第6章、フリー対局(東風戦・半荘戦)を遊べます</div>
+    <div class="foot">確認版　オープニングと第1章〜第7章、フリー対局(東風戦・半荘戦)を遊べます</div>
     ${document.documentElement.dataset.build === 'web' ? '<div class="tool-btns"><button class="tool-btn" id="tWin">ウィンドウの調整</button><button class="tool-btn" id="tCrop">顔枠の調整</button></div>' : ''}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
