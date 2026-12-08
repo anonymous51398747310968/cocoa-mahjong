@@ -420,7 +420,7 @@ export const chapter5: Chapter = {
     three('hl', { codes: [] }),
     three('lay', { rows: [['p5'], ['m2', 'm3', 'm4', 'p3', 'p4', 's4', 's5', 's6', 's8', 's8', 'z6', 'z6', 'z6']] }),
     three('hl', { at: ['1:3-4'] }),
-    three('label', { items: [{ at: '0/0', text: '誰かの捨て牌' }] }),
+    three('label', { items: [{ at: '0/0', text: '捨て牌' }] }),
     rize('第2問！　チーができるのは\nどの席の人が捨てた牌だ？'),
     quiz(['◎自分の左の人', '自分の右の人', '誰からでもよい'], [
       rize('打つ順で、自分のすぐ前に打つ人だぞ！'),

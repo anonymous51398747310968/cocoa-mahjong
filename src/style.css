@@ -112,6 +112,7 @@ button { font-family: inherit; cursor: pointer; }
 /* 生成した小物の絵(props/)。余白は切ってあるので、下の線がそのまま置いた位置になる */
 .prop img { display: block; height: auto; filter: drop-shadow(0 12px 12px rgba(80,50,30,.28)); }
 .prop.at-front img { width: 300px; }
+.prop.at-front img.tenbou { width: 400px; }
 .prop.at-held img { width: 400px; }
 
 .shake { animation: shake .45s; }
