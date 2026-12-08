@@ -1,6 +1,6 @@
 // 第8章 点数の感覚と勝ち負け。翻と満貫の感覚、流局・ノーテン・ノーテン罰符・親の続投、東風戦とトビ終了。
 // 執筆ルール: 1メッセージに動作は1つ。1行は全角26文字以内、最大3行(3行目は24文字以内)。
-// この章で初めて出す用語: 翻、満貫、流局、ノーテン、ノーテン罰符、東風戦
+// この章で初めて出す用語: 翻、満貫、跳満、倍満、流局、ノーテン、ノーテン罰符、東風戦、半荘戦
 // 教えない用語: 符計算、三倍満、本場・積み棒の細かい計算
 // 問題の出し方: その場の練習は、まだ見せていない例に当てはめる。覚えているかの確認は、別の話題をはさんでから出す。
 //
@@ -8,8 +8,9 @@
 //   H_TAN_1 (m4 ロン・鳴きタンヤオ): 30符 1翻 1000点
 //   H_STEP_2 (p5 ロン・ピンフ＋タンヤオ): 30符 2翻 2000点 (+リーチ: 3翻 3900点)
 //   H_STEP_AKA (p0 ロン・リーチ＋ピンフ＋タンヤオ＋赤ドラ): 30符 4翻 7700点 (+ドラ1枚: 5翻 満貫 子8000/親12000)
-//   H_CHINITSU (s8 ロン・ピンフ＋チンイツ): 7翻 跳満 12000点 (+リーチ: 8翻 倍満 16000点)
-//   H_DAISANGEN (z7 ロン・大三元): 役満 子32000点 / 親48000点
+//   H_PRAC_TOITOI (s7 か m6 ロン・トイトイ＋役牌の白): 40符 3翻 (ほかの役はつかない)
+//   H_TEST_BIG (z7 ロン・大三元): 役満 子32000点 / 親48000点
+// 東風戦は、東4局が終わってだれも30000点に届いていなければ延長する(対局のルールと同じ。自動対局60回のうち5回)
 import { type Chapter, type Cmd, type Who, chino, chiya, choice, cocoa, hide, n, prop, quiz, rize, scene, se, sharo, show, term, three, wait } from '../script';
 
 /** 1翻 1000点の例(鳴きタンヤオ・右はし6pポン) */
@@ -18,7 +19,9 @@ const H_TAN_1 = ['m2', 'm3', 'm4', '_', 'p3', 'p4', 'p5', '_', 's6', 's7', 's8',
 const H_STEP_2 = ['m2', 'm3', 'm4', '_', 'p3', 'p4', 'p5', '_', 's4', 's5', 's6', '_', 's6', 's7', 's8', '_', 'p8', 'p8'];
 /** 4翻〜満貫の例(赤5pが乗ってリーチ＋ピンフ＋タンヤオ＋赤ドラ＝4翻7700点／さらにドラ1枚で満貫8000点) */
 const H_STEP_AKA = ['m2', 'm3', 'm4', '_', 'p3', 'p4', 'p0', '_', 's4', 's5', 's6', '_', 's6', 's7', 's8', '_', 'p8', 'p8'];
-/** 練習1(13枚＋あがり牌p0): リーチ・ピンフ・タンヤオ・赤ドラ＝4翻 */
+/** 練習(まだ見せていない組み合わせ): トイトイ(2翻)＋役牌の白(1翻)＝3翻。右の2組はポンした組 */
+const H_PRAC_TOITOI = ['m3', 'm3', 'm3', '_', 's7', 's7', 's7', '_', 'm6', 'm6', '_', 'p8', 'p8', 'p8', '_', 'z5', 'z5', 'z5'];
+/** テスト2(13枚＋あがり牌p0): リーチ・ピンフ・タンヤオ・赤ドラ＝4翻 */
 const H_PRAC_SCORE = ['m2', 'm3', 'm4', '_', 'p3', 'p4', '_', 's4', 's5', 's6', '_', 's6', 's7', 's8', '_', 'p8', 'p8'];
 /** 卓(場)用の手牌(13枚) */
 const H_FIELD = ['m2', 'm3', 'm4', 'p3', 'p4', 'p5', 's4', 's5', 's6', 's7', 's8', 'p8', 'p8'];
@@ -31,8 +34,10 @@ const H_TEST_OYA = ['m2', 'm3', 'm4', '_', 'p4', 'p5', 'p6', '_', 's2', 's3', 's
 /** テスト6(14枚): 大物(大三元)で大きな点数が動くイメージ */
 const H_TEST_BIG = ['z5', 'z5', 'z5', '_', 'z6', 'z6', 'z6', '_', 'z7', 'z7', 'z7', '_', 'm2', 'm3', 'm4', '_', 'p8', 'p8'];
 
-/** 席ごとの風(席 0:自分 1:右 2:向かい 3:左 → 0:東 1:南 2:西 3:北)。向かいが東(親) */
+/** 席ごとの風(席 0:自分 1:右 2:向かい 3:左 → 0:東 1:南 2:西 3:北)。東1局は向かい(ココア)が東(親) */
 const W = [2, 3, 0, 1];
+/** 東4局は、東1局で北だった右の席(リゼ)が親 */
+const W4 = [3, 0, 1, 2];
 const MEMBERS_CH8: [Who, Who, Who] = ['rize', 'cocoa', 'chino'];
 
 const cafeBreak: Cmd[] = [show('chiya', 'left', 'smile'), show('rize', 'center', 'normal'), show('sharo', 'right', 'normal')];
@@ -48,13 +53,13 @@ const onMat = (chars: Cmd[], rows: string[][]): Cmd[] => [
   ...(rows.length ? [three('lay', { rows })] : []),
 ];
 
-const kyoku = (round: string, view = 'table', chars: Cmd[] = cafeSecond): Cmd[] => [
+const kyoku = (round: string, view = 'table', chars: Cmd[] = cafeSecond, winds: number[] = W, dealer = 2): Cmd[] => [
   ...chars,
   three('fieldPrep'),
   { t: 'mode3d', on: true },
   three('field', { round }),
-  { t: 'seats', on: true, winds: W, turn: null, members: MEMBERS_CH8 },
-  three('deal', { hand: H_FIELD, dealer: 2 }),
+  { t: 'seats', on: true, winds, turn: null, members: MEMBERS_CH8 },
+  three('deal', { hand: H_FIELD, dealer }),
   three('dora', { code: 'm1' }),
   three('view', { name: view }),
 ];
@@ -98,7 +103,7 @@ export const chapter8: Chapter = {
     wait(300),
     three('lay', { rows: [H_TAN_1] }),
     three('label', { items: [{ at: '0/4', text: 'ポンした組' }] }),
-    cocoa('先に安心してほしいんだけど……\n細かい点数計算はぜんぶゲームや大会の係の人が\n自動でやってくれるから、覚えなくて大丈夫だよ！', { face: 'smile' }),
+    cocoa('先に安心してほしいんだけど……\n細かい点数の計算は、フリー対局では\n自動でやってくれるから、覚えなくて大丈夫だよ！', { face: 'smile' }),
     sharo('よかったあ……！\n難しい計算式を覚えるのかと思って構えてたわ。', { face: 'smile', emote: 'sweat' }),
     cocoa('そのかわり、*「どれくらい高い手か」*の感覚を\nつかむのが大事なの！'),
     cocoa('役やドラの強さを数える単位を\n「[翻|ハン]」って呼ぶんだよ！'),
@@ -120,20 +125,22 @@ export const chapter8: Chapter = {
     cocoa('満貫は、子であがると*8000点*！\n親なら1.5倍の*12000点*だよ！'),
     chino('25000点持ちの中で8000点や12000点……\n1回のあがりで順位が大きく動きますね。'),
     cocoa('6〜7翻で「[跳満|ハネマン]」（子12000・親18000）、\n8〜10翻で「[倍満|バイマン]」（子16000・親24000）！'),
+    term('haneman'),
+    term('baiman'),
     cocoa('そして前回話した*役満*なら……\nなんと子で*32000点*、親なら*48000点*だよ！', { face: 'proud', emote: 'sparkle' }),
     chiya('48000点……！\nやっぱり役満は夢のロマンね〜！', { face: 'smile', emote: 'heart' }),
     cocoa('前回習った役の中にも、トイトイやチートイツ、\n門前の三色同順・イッツーは*2翻*、\n門前のホンイツは*3翻*、チンイツは*6翻*もあるの！'),
     rize('門前のチンイツは、それだけで6翻の跳満か！\n役とドラを重ねるほど化けるわけだな！'),
     three('hl', { codes: [] }),
     three('label', { items: [] }),
-    three('lay', { rows: [['p0'], H_PRAC_SCORE] }),
-    three('label', { items: [{ at: '0/0', text: '赤ドラであがり' }] }),
-    cocoa('じゃあここで練習！\n門前でリーチをして、赤の5ピンズであがったよ。'),
-    cocoa('ついたのは「リーチ・ピンフ・タンヤオ・赤ドラ」。\nぜんぶで何翻になるかな？'),
-    quiz(['2翻', '◎4翻', '6翻'], [
-      cocoa('リーチ・ピンフ・タンヤオ・赤ドラは\nどれも1翻ずつだよ。全部でいくつかな？'),
+    three('lay', { rows: [H_PRAC_TOITOI] }),
+    three('label', { items: [{ at: '0/3', text: 'ポンした組' }, { at: '0/4', text: 'ポンした組' }] }),
+    cocoa('じゃあここで練習！\nポンを2回して、この形であがったよ。'),
+    cocoa('ついた役は「トイトイ」と、白の「役牌」。\nぜんぶで何翻になるかな？'),
+    quiz(['2翻', '◎3翻', '4翻'], [
+      cocoa('役牌は1翻、トイトイはさっき言った\n2翻の役だよ。足すといくつかな？'),
     ]),
-    cocoa('バッチリ！　1翻×4つで合計*4翻*（約7700点）！\n1翻の役も重ねれば満貫クラスになるんだよ！', { face: 'smile', emote: 'heart' }),
+    cocoa('バッチリ！　トイトイの2翻＋役牌の1翻で\n合計*3翻*！　役ごとの翻を足せばいいんだよ！', { face: 'smile', emote: 'heart' }),
     three('label', { items: [] }),
 
     // ---- 流局・ノーテン罰符・親の続投 ----
@@ -157,7 +164,7 @@ export const chapter8: Chapter = {
     cocoa('そして流局のときは、ノーテンの人から\nテンパイの人へ合計*3000点*を渡すの！\nこれを「[ノーテン罰符|ノーテンバップ]」って言うよ！'),
     term('notenbappu'),
     cocoa('テンパイが1人なら、ノーテンの3人から\n1000点ずつもらって*＋3000点*！'),
-    cocoa('テンパイが2人なら1500点ずつ。\n3人ならノーテンの1人が3000点払って、\nテンパイの3人に1000点ずつだよ！'),
+    cocoa('テンパイが3人なら、ノーテンの1人が\n3000点払って、3人に1000点ずつだよ！'),
     chino('全員テンパイや、全員ノーテンのときは\nどうなるんですか？', { emote: 'question' }),
     cocoa('そのときは点数のやりとりはなし！　0点だよ！'),
     sharo('あがれなくても、最後にテンパイまで持っていければ\n点数をもらえるのね！　これは大きいわ！', { face: 'smile', emote: 'sparkle' }),
@@ -202,22 +209,24 @@ export const chapter8: Chapter = {
     cocoa('さあ、最後は試合全体の「勝ち負け」のルールだよ！', { face: 'smile', jump: true }),
 
     // ---- 東風戦・トビ終了・逆転の作戦 ----
-    scene('matchRule', kyoku('東4局', 'center', cafeMatch)),
+    scene('matchRule', kyoku('東4局', 'center', cafeMatch, W4, 1)),
     three('fieldPrep'),
     { t: 'mode3d', on: true },
     three('field', { round: '東4局' }),
-    { t: 'seats', on: true, winds: W, turn: null, members: MEMBERS_CH8 },
-    three('deal', { hand: H_FIELD, dealer: 2 }),
+    { t: 'seats', on: true, winds: W4, turn: null, members: MEMBERS_CH8 },
+    three('deal', { hand: H_FIELD, dealer: 1 }),
     three('dora', { code: 'm1' }),
     three('view', { name: 'center' }),
     cocoa('来週の商店街の大会でも、フリー対局の基本でも、\n使う試合形式は「[東風戦|トンプウセン]」だよ！'),
     term('tonpusen'),
     cocoa('東1局から東4局まで、4人全員が1回ずつ親をやって\n終わる形式なの。テンポよく遊べるよ！'),
     cocoa('ちなみに、東場のあとに南1局〜南4局まで\nもう1周打つ長い試合は「[半荘戦|ハンチャンセン]」って呼ぶよ。'),
+    term('hanchan'),
     cocoa('最後まで打ち終えたとき、\n*持ち点がいちばん多い人が1位*！　優勝だよ！', { face: 'smile', emote: 'sparkle' }),
+    cocoa('でも東4局が終わったとき、誰も30000点に\n届いていなかったら*延長戦*！　誰かが届くまで\n南1局、南2局……と続くんだよ。'),
     cocoa('ただし、1つだけ途中で終わるルールがあるの。\n誰かの持ち点が*0点未満（マイナス）*になったら……'),
     cocoa('東4局を待たずに、*その瞬間に試合終了*だよ！', { face: 'trouble', emote: 'bang' }),
-    sharo('ひぇっ、25000点から始まっても、高い手を\n振り込んだらマイナスになることもあるのね……！', { face: 'surprise', emote: 'sweat' }),
+    sharo('ひぇっ、25000点から始まっても、高い手に\nロンされたらマイナスになることもあるのね……！', { face: 'surprise', emote: 'sweat' }),
     cocoa('ちょうど0点ならまだセーフ！\nでもマイナスになったらそこで決着だから、\n相手のリーチには気をつけようね！'),
     cocoa('そして最終局の東4局は、\n持ち点の差を見ながら作戦を立てるのが楽しいの！', { face: 'smile' }),
     rize('たとえば1位と7000点差の2位なら、\n1翻の1000点じゃ追いつかない。\n満貫の8000点クラスを狙えば逆転できるな！', { face: 'proud' }),
@@ -228,7 +237,7 @@ export const chapter8: Chapter = {
     quiz(['1翻(1000点)', '2翻(2000点)', '◎満貫(8000点)'], [
       cocoa('6000点より大きい点数が必要だよ！\n子であがると8000点になるのは……？'),
     ]),
-    cocoa('大正解！　満貫の8000点なら一撃で逆転優勝！\n逆に1位を守るときは1000点でもあがれば勝ちだよ！', { face: 'smile', emote: 'sparkle' }),
+    cocoa('大正解！　満貫の8000点なら一撃で逆転！\n逆に1位で30000点以上あるときは、\n1000点でもあがれば逃げ切りだよ！', { face: 'smile', emote: 'sparkle' }),
 
     // ---- おさらいテスト ----
     { t: 'clearChars' },
@@ -239,7 +248,7 @@ export const chapter8: Chapter = {
     { t: 'mode3d', on: true },
     wait(300),
     three('lay', { rows: [H_STEP_AKA] }),
-    cocoa('それじゃあ仕上げのおさらいテスト！\n大会前ラストの確認テスト、全員でいくよ〜！', { face: 'smile', jump: true }),
+    cocoa('それじゃあ仕上げのおさらいテスト！\n今日もみんなに1問ずつ出してもらうね！', { face: 'smile', jump: true }),
     { t: 'assist', mode: 'hide' },
     cocoa('第1問！　役やドラの強さを数える単位で、\n増えるほど点数が大きく跳ね上がるのはどれかな？'),
     quiz(['◎翻', '局', '待ち'], [
@@ -248,7 +257,7 @@ export const chapter8: Chapter = {
     cocoa('ばっちり！　翻が増えるたびに\n点数がぐーんと伸びてワクワクするよね！', { face: 'smile', emote: 'sparkle' }),
     three('lay', { rows: [['p0'], H_PRAC_SCORE] }),
     three('label', { items: [{ at: '0/0', text: '赤ドラであがり' }] }),
-    chino('第2問です。5翻以上で届く大きな点数の節目「満貫」。\n子であがると何点もらえるのでしたっけ？'),
+    chino('第2問です。この手は4翻でした。あと1翻ふえて\n5翻になると届く大きな節目が「満貫」。\n子であがると何点もらえるのでしたっけ？'),
     quiz(['4000点', '◎8000点', '12000点'], [
       chino('親であがると12000点、子はその3分の2ほど……\n逆転のめやすになる大きな数字でしたね。'),
     ]),
@@ -292,13 +301,15 @@ export const chapter8: Chapter = {
     { t: 'card', sub: '第8章', main: '今日のまとめ' },
     cocoa('今日もよくがんばったね！\n点数の感覚と勝負のルールをふりかえろう！', { face: 'smile', jump: true }),
     chino('役やドラの強さの単位が「[翻|ハン]」。\n5翻以上で届く大きな節目が「[満貫|マンガン]」で、\n子8000点・親12000点がめやすでした。'),
+    chino('その上には「[跳満|ハネマン]」と「[倍満|バイマン]」、\nそして役満がありましたね。'),
     rize('誰もあがれず山の残りが0になると「[流局|リューキョク]」。\nテンパイしていないのが「ノーテン」だ。'),
     hide('chino'),
     show('chiya', 'left', 'smile', 'left'),
     hide('rize'),
     show('sharo', 'right', 'smile', 'right'),
     sharo('流局時はノーテンからテンパイへ合計3000点の\n「[ノーテン罰符|ノーテンバップ]」。親がテンパイなら親を続けるわ！'),
-    chiya('親を1周させる試合が「[東風戦|トンプウセン]」ね。\n持ち点が0点未満になったらその時点で終了よ。'),
+    chiya('親を1周させる試合が「[東風戦|トンプウセン]」、\n2周する長い試合が「[半荘戦|ハンチャンセン]」ね。'),
+    chiya('持ち点が0点未満になったらその時点で終了。\n誰も30000点に届かなければ延長戦よ。'),
     cocoa('細かい計算は気にせず、*満貫のものさし*と\n*持ち点の差*を意識すればバッチリだよ！', { face: 'smile', emote: 'sparkle' }),
 
     // ---- 次回へ: いよいよ卒業対局＆大会！ ----
@@ -311,7 +322,7 @@ export const chapter8: Chapter = {
     hide('sharo'),
     show('rize', 'right', 'proud', 'right'),
     rize('これで知識はひと通り出そろったな。\nココア、大会の前にもう一仕上げあるんだろう？', { face: 'proud' }),
-    cocoa('もちろん！　次はいよいよ最終回――\n「卒業対局」だよ！！', { face: 'proud', emote: 'sparkle', jump: true }),
+    cocoa('もちろん！　次はいよいよ最後の仕上げ――\n「卒業対局」だよ！！', { face: 'proud', emote: 'sparkle', jump: true }),
     cocoa('今まで覚えたこと全部を使って、\n私とチノちゃんとリゼちゃんと、本番さながらに\n1局をしっかり打ち切ってもらうね！', { face: 'smile' }),
     chino('卒業対局を乗り越えたら、いよいよ大会当日ですね。\n{n}、悔いのない一局にしましょう。', { face: 'smile' }),
     n('次回、『卒業対局』につづく。'),
