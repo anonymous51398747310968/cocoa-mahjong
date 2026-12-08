@@ -859,6 +859,9 @@ export class MatchGame {
       let last = performance.now();
       while (this.turnWait === w && run === this.run && !this.saidWait) {
         await wait(500);
+        // 待っているあいだに対局をやめた、番が終わった、というときは、画面をさわらずに終わる
+        // (やめたあとは対局の画面が片づいていて、読もうとするとエラーになる)
+        if (this.turnWait !== w || run !== this.run) break;
         const now = performance.now();
         const dt = now - last;
         last = now;

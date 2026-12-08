@@ -3,6 +3,7 @@
 //   例:   node scripts/shot.mjs dist/index.html x ./flow-full.mjs
 // 必要なもの: playwright (npm i -D playwright) と Chrome。Chrome の場所は CHROME_PATH で指定できる。
 // スクリーンショットの保存先は SHOT_DIR (既定は OS の一時フォルダ内の shots)。
+// 画面の大きさは VIEWPORT=844x390、スマホと同じ開き方(タッチ、倍率3)は PHONE=1。
 // ふだんは速い進行で動かす(window.__fastTest。演出の待ちをなくし、3Dは撮るときだけ描く)。
 // 間や動きの長さそのものを確かめたいときだけ SLOW=1 で、遊ぶときと同じ速さにする。
 // 流れが失敗したとき(投げたとき)と、ページでエラーや警告が出たときは、終了コード 1 で終わる。
@@ -27,7 +28,9 @@ if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
 else if (fs.existsSync('/usr/bin/google-chrome')) launch.executablePath = '/usr/bin/google-chrome';
 else launch.channel = 'chrome';
 const browser = await chromium.launch(launch);
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+// 画面の大きさ。VIEWPORT=844x390 で変えられる。PHONE=1 を付けると、スマホと同じに、タッチで操作する画面(倍率3)として開く
+const [vw, vh] = (process.env.VIEWPORT ?? '1920x1080').split('x').map(Number);
+const page = await browser.newPage({ viewport: { width: vw, height: vh }, ...(process.env.PHONE ? { hasTouch: true, isMobile: true, deviceScaleFactor: 3 } : {}) });
 const fast = !process.env.SLOW;
 if (fast) await page.addInitScript(() => { window.__fastTest = true; });
 const errors = [];
