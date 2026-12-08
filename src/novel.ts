@@ -148,7 +148,7 @@ const PROP_HTML: Record<string, string> = {
 PROP_HTML.latte = PROP_HTML.coffee;
 // 点棒(上から1万点・5000点・1000点・100点。絵は自前)
 PROP_HTML.tenbou = `<svg class="wide" viewBox="0 0 460 250" width="520"><ellipse cx="230" cy="232" rx="196" ry="14" fill="rgba(90,60,40,.2)"/><g transform="rotate(-5 230 46)"><rect x="40" y="30" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="230" cy="46" r="8.5" fill="#d9344f"/><circle cx="200" cy="39.5" r="4.2" fill="#3a3038"/><circle cx="174" cy="39.5" r="4.2" fill="#d9344f"/><circle cx="200" cy="52.5" r="4.2" fill="#3a3038"/><circle cx="174" cy="52.5" r="4.2" fill="#d9344f"/><circle cx="260" cy="39.5" r="4.2" fill="#3a3038"/><circle cx="286" cy="39.5" r="4.2" fill="#d9344f"/><circle cx="260" cy="52.5" r="4.2" fill="#3a3038"/><circle cx="286" cy="52.5" r="4.2" fill="#d9344f"/></g><g transform="rotate(-2 230 96)"><rect x="40" y="80" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="186" cy="96" r="6" fill="#d9344f"/><circle cx="208" cy="96" r="6" fill="#d9344f"/><circle cx="230" cy="96" r="6" fill="#d9344f"/><circle cx="252" cy="96" r="6" fill="#d9344f"/><circle cx="274" cy="96" r="6" fill="#d9344f"/></g><g transform="rotate(2 230 146)"><rect x="40" y="130" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="230" cy="146" r="8" fill="#d9344f"/></g><g transform="rotate(5 230 196)"><rect x="40" y="180" width="380" height="32" rx="11" fill="#fffaf0" stroke="#7a5136" stroke-width="6"/><circle cx="210" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="210" cy="202.5" r="4.2" fill="#3a3038"/><circle cx="188" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="188" cy="202.5" r="4.2" fill="#3a3038"/><circle cx="250" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="250" cy="202.5" r="4.2" fill="#3a3038"/><circle cx="272" cy="189.5" r="4.2" fill="#3a3038"/><circle cx="272" cy="202.5" r="4.2" fill="#3a3038"/></g></svg>`;
-// 仮の絵(static/props/notebook.png、wagashi.png、flyer.png を置いたらそちらに切り替わる)
+// 仮の絵(static/props/notebook.png、wagashi.png、flyer.png、diploma.png を置いたらそちらに切り替わる)
 PROP_HTML.notebook = `<svg viewBox="0 0 360 280" width="380"><ellipse cx="180" cy="252" rx="145" ry="16" fill="rgba(90,60,40,.2)"/>
   <path d="M40 62q70-18 140 8 70-26 140-8v162q-70-18-140 8-70-26-140-8z" fill="#f7df94" stroke="#7a5136" stroke-width="8" stroke-linejoin="round"/>
   <path d="M54 54q63-16 126 10 63-26 126-10v154q-63-16-126 10-63-26-126-10z" fill="#fffdf6" stroke="#7a5136" stroke-width="6" stroke-linejoin="round"/>
@@ -173,6 +173,17 @@ PROP_HTML.flyer = `<svg viewBox="0 0 320 300" width="340"><ellipse cx="160" cy="
     <circle cx="160" cy="146" r="26" fill="#f7df94" stroke="#7a5136" stroke-width="5"/>
     <path d="M148 172h24v16h14v12h-52v-12h14z" fill="#e8b75c" stroke="#7a5136" stroke-width="5" stroke-linejoin="round"/>
     <path d="M94 222h132M108 242h104" stroke="#c9b29c" stroke-width="6" stroke-linecap="round"/>
+  </g></svg>`;
+PROP_HTML.diploma = `<svg viewBox="0 0 380 260" width="400"><ellipse cx="190" cy="236" rx="156" ry="15" fill="rgba(90,60,40,.2)"/>
+  <g transform="rotate(-2 190 126)">
+    <rect x="38" y="28" width="304" height="196" rx="16" fill="#fffaf0" stroke="#7a5136" stroke-width="8"/>
+    <rect x="54" y="44" width="272" height="164" rx="10" fill="none" stroke="#e8b75c" stroke-width="5"/>
+    <path d="M120 78h140M88 110h204M98 136h184M114 162h120" stroke="#c9b29c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M266 176l-10 38 14-10 14 10-10-38z" fill="#f48aa8" stroke="#7a5136" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="270" cy="166" r="24" fill="#f7df94" stroke="#7a5136" stroke-width="5"/>
+    <ellipse cx="263" cy="155" rx="4" ry="9" fill="#fffaf0" stroke="#7a5136" stroke-width="3"/>
+    <ellipse cx="277" cy="155" rx="4" ry="9" fill="#fffaf0" stroke="#7a5136" stroke-width="3"/>
+    <circle cx="270" cy="169" r="9" fill="#fffaf0" stroke="#7a5136" stroke-width="3"/>
   </g></svg>`;
 
 export function formatText(raw: string, who: Who): { html: string; plain: string } {

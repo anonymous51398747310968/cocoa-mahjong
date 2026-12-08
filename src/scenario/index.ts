@@ -7,11 +7,12 @@ import { chapter5 } from './chapter5';
 import { chapter6 } from './chapter6';
 import { chapter7 } from './chapter7';
 import { chapter8 } from './chapter8';
+import { chapter9 } from './chapter9';
 import { opening } from './opening';
 
-export const CHAPTERS: Chapter[] = [opening, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7, chapter8];
+export const CHAPTERS: Chapter[] = [opening, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7, chapter8, chapter9];
 
 /** まだ作っていない章。章セレクトに「準備中」として並べる */
 export const COMING: string[] = [
-  '第9章　卒業対局',
+  'エピローグ',
 ];

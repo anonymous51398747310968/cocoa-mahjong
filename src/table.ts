@@ -650,7 +650,7 @@ export class Table {
       case 'view': return this.field.view(args.name ?? 'table');
       case 'arrows': return this.field.setArrows(args.on !== false);
       case 'riichi': return this.field.riichi((args.seat as number) ?? 0);
-      case 'riichiBack': return this.field.riichiBack((args.seat as number) ?? 0);
+      case 'riichiBack': return this.field.riichiBack((args.seat as number) ?? 0, args.to as number | undefined);
       case 'pondHl': return this.actPondHl((args.seat as number) ?? 0, (args.codes as string[]) ?? [], args.label as string | undefined);
       default: {
         // THREE_ACTS に足した名前をここに書き忘れると、型チェックで止まる
