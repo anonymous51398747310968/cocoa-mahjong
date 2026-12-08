@@ -441,6 +441,12 @@ export class Field {
     this.drawPanel();
   }
 
+  /** 4人の持ち点を、決めた数にする(席 0:自分 1:右 2:向かい 3:左)。真ん中の表示を書きかえる */
+  setScores(values: number[]): void {
+    this.scores = [0, 1, 2, 3].map((i) => values[i] ?? this.scores[i]);
+    this.drawPanel();
+  }
+
   /** カメラを動かす。dora はドラ表示に寄る */
   view(name: 'table' | 'hand' | 'center' | 'pond' | 'dora', dur = 1.2): Promise<void> {
     if (name === 'dora') {
