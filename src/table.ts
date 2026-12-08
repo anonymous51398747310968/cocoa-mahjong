@@ -822,6 +822,7 @@ export class Table {
     const sp = new THREE.Sprite(mat);
     sp.renderOrder = 10;
     sp.userData.w = 0.62 * (cv.width / H);
+    sp.userData.text = text; // 動作確認(つづきからの見比べ)が読む
     return sp;
   }
 

@@ -2,6 +2,7 @@
 // タイトルが下がった瞬間にもう舞台(背景、立ち絵、卓、場、メッセージ)ができていて、やめたときと同じかを確かめる。
 // 使い方: CASES='ch4:riichi:3,ch4:riichi:>riichiRon' npm run play:resume
 //   章:場面:数 = 場面の頭から、その数だけ進めてやめる(問題で止まったら、そこでやめる)
+//   章:場面:数+ = 問題で止まらず、正解して進める(テストの途中の問題まで行って、そこでやめる)
 //   章:場面:>次の場面 = 次の場面に入るまで進めてやめる(場面をまたいだ状態を確かめる)
 const CASES = (process.env.CASES ?? 'ch3:yama:7,ch3:tsumo:99,ch3:mine:99,ch3:order:3,ch3:agari:99,ch3:kyoku:12,ch3:ron:99,ch3:dora:9,ch3:dorarule:99,ch3:matome:9')
   .split(',').map((c) => { const [a, b, n] = c.split(':'); return [a, b, n]; });
@@ -27,13 +28,17 @@ const state = () => {
     riichi: (() => { const f = g.table.field; return f ? `${f.scores.join(',')}|${f.sideways.map((x) => [...x].join('.')).join('/')}|arrows:${f.arrows ? (f.arrows.visible === false ? 'hidden' : f.arrows.material.opacity.toFixed(2)) : '-'}` : ''; })(),
     winds: [...document.querySelectorAll('#seats .seat')].map((s) => (s.querySelector('.seat-wind')?.textContent ?? '') + (s.classList.contains('turn') ? '*' : '')).join(','),
     cam: g.table.camera.position.toArray().map((v) => v.toFixed(1)).join(','),
+    // 卓の札と、光らせている牌(並び順の番号)
+    labels: g.table.labels.children.map((s) => s.userData.text ?? '?').join('/'),
+    lit: g.table.tiles.map((t, i) => (t.glow > 0.5 ? i : -1)).filter((i) => i >= 0).join(','),
   };
 };
 
 export default async function (page, shot, { settle = (ms) => page.waitForTimeout(ms) } = {}) {
   for (const [ch, sc, stepArg] of CASES) {
     const target = stepArg.startsWith('>') ? stepArg.slice(1) : null;
-    const steps = +stepArg;
+    const through = stepArg.endsWith('+');
+    const steps = parseInt(stepArg, 10);
     await page.evaluate(() => { window.__game.save.name = '俺'; window.__game.save.settings.textSpeed = 3; });
     const before = await page.evaluate(() => document.getElementById('msgText').textContent);
     await page.evaluate(([c, s]) => { void window.__game.startChapter(c, s); }, [ch, sc]);
@@ -42,7 +47,7 @@ export default async function (page, shot, { settle = (ms) => page.waitForTimeou
       const t = await page.evaluate(() => document.getElementById('msgText').textContent);
       if (target && (await page.evaluate(() => window.__game.save.progress?.scene)) === target) break;
       const busy = await page.evaluate(() => !!window.__game.novel.answer || !!document.querySelector('#choices .choice'));
-      if (busy && !target) break;
+      if (busy && !target && !through) break;
       if (busy) {
         // 正解を選んで先へ(場面をまたいで進めるとき)
         await page.evaluate(() => {
@@ -96,7 +101,7 @@ export default async function (page, shot, { settle = (ms) => page.waitForTimeou
     console.log(' やめたとき :', JSON.stringify(was));
     console.log(' 見せた瞬間:', JSON.stringify(at));
     console.log(' 少しあと  :', JSON.stringify(after));
-    const keys = ['text', 'name', 'chars', 'mode3d', 'seats', 'prop', 'fade', 'tiles', 'bg', 'choices', 'banner', 'answer', 'field', 'riichi', 'winds', 'cam'];
+    const keys = ['text', 'name', 'chars', 'mode3d', 'seats', 'prop', 'fade', 'tiles', 'bg', 'choices', 'banner', 'answer', 'field', 'riichi', 'winds', 'cam', 'labels', 'lit'];
     const diff = keys.filter((k) => JSON.stringify(was[k]) !== JSON.stringify(at[k]));
     console.log(' 音(つづきからのクリック後。select の2つは押した音):', snd.length, JSON.stringify(snd.slice(0, 12)));
     console.log(' ちがい:', diff.length ? diff.join(', ') : 'なし', ' 見せた瞬間に全文:', at.next);

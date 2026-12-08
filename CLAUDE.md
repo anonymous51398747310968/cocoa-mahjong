@@ -18,7 +18,7 @@ npm run build        # dist/ と dist-web/ を作る。dist/index.html をダブ
 npm run play:full    # ブラウザを自動操作して最後まで通す(要 playwright と Chrome。下の「動作確認」参照)
 npm run play:chapter # CHAPTER=ch4 を付けて、その章だけ通す
 npm run play:scene   # SCENES='ch4:tanyao,ch4:test' を付けて、その場面だけ動かす。問題と牌えらびは、わざと2回まちがえてから正解する
-npm run play:resume  # CASES='ch4:riichi:3,...' の場所でやめて「つづきから」を押し、やめたときと同じ画面に戻るかを比べる
+npm run play:resume  # CASES='ch4:riichi:3,...' の場所でやめて「つづきから」を押し、やめたときと同じ画面に戻るかを比べる(数のあとに + を付けると、問題に正解して先へ進む。テストの途中を確かめるとき)
 npm run play:panels  # 設定やメニューなど、重ねて出る画面を一通り撮る
 npm run sim          # 進行役と相手の打ち方を、画面なしで1000局打たせて確かめる(引数: 局数 乱数の種)
 npm run seattest     # 主人公の席を、でたらめに操作する打ち手で300局打たせ、返事が正しく使われるかを確かめる
