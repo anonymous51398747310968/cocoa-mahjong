@@ -223,7 +223,7 @@ export const chapter7: Chapter = {
     three('label', { items: [] }),
     three('lay', { rows: [H_CHIITOI_G] }),
     cocoa('お次は6つめ！　じつはずっと前に、\n4面子＋1雀頭は「基本の形」って言ったの\n覚えているかな？', { face: 'smile' }),
-    chino('はい……「ほかの形もある」というお話でしたね。'),
+    chino('はい……「基本」ということは、\nほかの形もあるんですか？', { emote: 'question' }),
     cocoa('その特別な形がこれ！\n*違う種類のペアを7組*そろえる役、\n「チートイツ」だよ！', { face: 'smile', emote: 'sparkle' }),
     term('chiitoitsu'),
     cocoa('正式には「[七対子|チートイツ]」。\n面子は作らず、2枚ずつのペアだけを7組集めるの！'),
