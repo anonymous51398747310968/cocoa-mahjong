@@ -295,19 +295,19 @@ export class Field {
   }
 
   /**
-   * リーチで出した1000点の棒が、その人の手元に戻る(リーチした人が、その局であがったとき)。
-   * 棒を自分の側へ引いて消し、点数を1000もどす
+   * リーチで出した1000点の棒が、あがった人の手元へ行く(to を省くと出した本人に戻る)。
+   * 棒をその席の側へ引いて消し、点数を1000足す
    */
-  riichiBack(seat: number): Promise<void> {
+  riichiBack(seat: number, to = seat): Promise<void> {
     const stick = this.riichiSticks[seat];
     if (!stick) return Promise.resolve();
     this.riichiSticks[seat] = null;
-    this.scores[seat] += 1000;
+    this.scores[to] += 1000;
     const from = stick.position.clone();
-    const to = local(seat, 0, 0.6, PANEL / 2 + 3.2);
+    const dest = local(to, 0, 0.6, PANEL / 2 + 3.2);
     sfx('pop');
     return this.host.tween(0.6, (e) => {
-      stick.position.lerpVectors(from, to, e);
+      stick.position.lerpVectors(from, dest, e);
       stick.scale.setScalar(1 - 0.85 * e);
     }, easeOut).then(() => {
       stick.removeFromParent();
