@@ -221,7 +221,7 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
     ? learned.map((id) => `<div class="term"><span class="w">${TERMS[id].word}</span><div class="d">${TERMS[id].desc}</div></div>`).join('') +
       (learned.length < YAKU_IDS.length
         ? '<div class="term locked">ほかの役は第7章で習います</div>'
-        : '<div class="term locked">ここに載っていない役は、フリー対局の「記録」でも見られます</div>')
+        : '<div class="term locked">ほかの役は、フリー対局であがると「記録」に名前が残ります</div>')
     : '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
