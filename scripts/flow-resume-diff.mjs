@@ -1,5 +1,7 @@
 // メッセージの途中でやめて、読み込み直して「つづきから」を押したとき、
 // タイトルが下がった瞬間にもう舞台(背景、立ち絵、卓、場、メッセージ)ができていて、やめたときと同じかを確かめる。
+// その前に、ページを読み直しただけのとき(スマホでメモリが足りなくなったときに起きる)も確かめる:
+// タイトルを挟まずに同じ画面に戻ること、進まないうちにもう一度読み直されたらタイトルが出ること。
 // 使い方: CASES='ch4:riichi:3,ch4:riichi:>riichiRon' npm run play:resume
 //   章:場面:数 = 場面の頭から、その数だけ進めてやめる(問題で止まったら、そこでやめる)
 //   章:場面:数+ = 問題で止まらず、正解して進める(テストの途中の問題まで行って、そこでやめる)
@@ -34,7 +36,23 @@ const state = () => {
   };
 };
 
+const KEYS = ['text', 'name', 'chars', 'mode3d', 'seats', 'prop', 'fade', 'tiles', 'bg', 'choices', 'banner', 'answer', 'field', 'riichi', 'winds', 'cam', 'labels', 'lit'];
+
+// 会話の画面が出て、操作を待っている
+const revealed = () => {
+  const on = (id) => document.getElementById(id).classList.contains('on');
+  return !on('title') && !on('curtain') && (on('msgNext') || document.querySelectorAll('#choices .choice').length > 0 || on('pickBanner'));
+};
+
+// 閉じて開き直す。読み直すだけだと「同じ場所へ戻る」が働くので、このタブの控え(閉じると消えるもの)を消してから読み直す
+async function reopen(page) {
+  await page.evaluate(() => sessionStorage.removeItem('cocoa-mahjong-run-v1'));
+  await page.reload();
+  await page.waitForSelector('#title.on', { timeout: 15000 });
+}
+
 export default async function (page, shot, { settle = (ms) => page.waitForTimeout(ms) } = {}) {
+  const bad = [];
   for (const [ch, sc, stepArg] of CASES) {
     const target = stepArg.startsWith('>') ? stepArg.slice(1) : null;
     const through = stepArg.endsWith('+');
@@ -65,9 +83,19 @@ export default async function (page, shot, { settle = (ms) => page.waitForTimeou
     const was = await page.evaluate(state);
     const progress = await page.evaluate(() => JSON.stringify(window.__game.save.progress));
     await shot(`r3-${ch}-${sc}-${stepArg.replace('>', 'to-')}-before`);
-    // 読み込み直して、つづきから
+    // 読み直されたとき(スマホでメモリが足りなくなったときなど)。タイトルを挟まずに、同じ画面に戻る
+    await page.reload();
+    await page.waitForFunction(revealed, null, { timeout: 120000 });
+    await settle(1500);
+    const auto = await page.evaluate(state);
+    const autoDiff = KEYS.filter((k) => JSON.stringify(was[k]) !== JSON.stringify(auto[k]));
+    await shot(`r3-${ch}-${sc}-${stepArg.replace('>', 'to-')}-auto`);
+    // 戻した場所から進まないうちに、また読み直されたとき。今度はタイトルが出る(戻しつづけて抜けられなくならないように)
     await page.reload();
     await page.waitForSelector('#title.on', { timeout: 15000 });
+    const loopNote = await page.evaluate(() => document.querySelector('#title .notes')?.textContent ?? '');
+    // 閉じて開き直したとき(タイトルから、つづきから)
+    await reopen(page);
     await settle(800);
     await page.evaluate((fn) => {
       const read = new Function(`return (${fn})()`);
@@ -101,20 +129,22 @@ export default async function (page, shot, { settle = (ms) => page.waitForTimeou
     console.log(' やめたとき :', JSON.stringify(was));
     console.log(' 見せた瞬間:', JSON.stringify(at));
     console.log(' 少しあと  :', JSON.stringify(after));
-    const keys = ['text', 'name', 'chars', 'mode3d', 'seats', 'prop', 'fade', 'tiles', 'bg', 'choices', 'banner', 'answer', 'field', 'riichi', 'winds', 'cam', 'labels', 'lit'];
-    const diff = keys.filter((k) => JSON.stringify(was[k]) !== JSON.stringify(at[k]));
+    const diff = KEYS.filter((k) => JSON.stringify(was[k]) !== JSON.stringify(at[k]));
+    console.log(' 読み直し  :', JSON.stringify(auto));
+    console.log(' 読み直しのちがい:', autoDiff.length ? autoDiff.join(', ') : 'なし', ' 続けて読み直すとタイトル:', loopNote ? 'はい' : 'いいえ(知らせが無い)');
+    if (autoDiff.length || !loopNote) bad.push(`${ch}/${sc} +${stepArg}: 読み直し ${autoDiff.join(',') || 'タイトルの知らせが無い'}`);
     console.log(' 音(つづきからのクリック後。select の2つは押した音):', snd.length, JSON.stringify(snd.slice(0, 12)));
     console.log(' ちがい:', diff.length ? diff.join(', ') : 'なし', ' 見せた瞬間に全文:', at.next);
     // 次へ進めることを確かめる(問題などで止まっているときは、そのまま)
-    if (after.choices || after.banner) { console.log(' 次へ: (問題・選択肢で待っている)'); await page.evaluate(() => { window.__game.novel.abort(); }); await page.reload(); await page.waitForSelector('#title.on', { timeout: 15000 }); await settle(800); continue; }
+    if (after.choices || after.banner) { console.log(' 次へ: (問題・選択肢で待っている)'); await page.evaluate(() => { window.__game.novel.abort(); }); await reopen(page); await settle(800); continue; }
     const t = await page.evaluate(() => document.getElementById('msgText').textContent);
     await page.keyboard.press('Enter');
     await page.waitForFunction((b) => document.getElementById('msgText').textContent !== b || !!window.__game.novel.answer || !!document.querySelector('#choices .choice'), t, { timeout: 120000 });
     console.log(' 次へ:', (await page.evaluate(() => document.getElementById('msgText').textContent)).slice(0, 30));
     // タイトルへ戻す
     await page.evaluate(() => { window.__game.novel.abort(); });
-    await page.reload();
-    await page.waitForSelector('#title.on', { timeout: 15000 });
+    await reopen(page);
     await settle(800);
   }
+  if (bad.length) throw new Error('読み直しで同じ場所に戻らない: ' + bad.join(' / '));
 }

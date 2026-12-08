@@ -17,6 +17,7 @@ import { ASSIST_GLYPHS } from './match/assist-ui';
 import { LINE_GLYPHS } from './match/lines';
 import { RECORD_GLYPHS, recordsHtml } from './match/records';
 import { clearTileTextures, drawTileFace, preloadTileFont, tileFontReady } from './tiles';
+import { BUILD, boot, clearLog, logEvents, mark, noteError, noteLost, storage, takeTitleNote, type LogEvent } from './runlog';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -72,6 +73,11 @@ function makeTable(): Table {
   }
 }
 const table = makeTable();
+// 前のページが遊んでいる途中で終わっていたら(スマホでの読み直しなど)、同じ場所へ戻す
+const booted = boot();
+table.onContextLost = noteLost;
+window.addEventListener('error', (e) => noteError(`${e.message} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`));
+window.addEventListener('unhandledrejection', (e) => noteError(String((e.reason as Error | undefined)?.message ?? e.reason)));
 const novel = new Novel(table);
 const match = new MatchGame(table, $('match'));
 
@@ -312,6 +318,7 @@ function openChapters(): void {
 // ---- タイトル ----
 
 function showTitle(): void {
+  mark('title');
   const t = $('title');
   const face = (c: string): string => drawTileFace(c, false).toDataURL();
   const codes = ['m1', 'p1', 's1', 'z1', 'z5', 'z6', 'z7', 'p5', 's3', 'm9', 'z2', 'p8', 's7', 'z4'];
@@ -341,12 +348,61 @@ function showTitle(): void {
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
     <div class="foot">確認版　オープニングと第1章〜第8章、フリー対局(東風戦・半荘戦)を遊べます</div>
-    ${document.documentElement.dataset.build === 'web' ? '<div class="tool-btns"><button class="tool-btn" id="tWin">ウィンドウの調整</button><button class="tool-btn" id="tCrop">顔枠の調整</button></div>' : ''}`;
+    ${titleNotes()}
+    ${document.documentElement.dataset.build === 'web' ? '<div class="tool-btns left"><button class="tool-btn" id="tDiag">動作の記録</button></div><div class="tool-btns"><button class="tool-btn" id="tWin">ウィンドウの調整</button><button class="tool-btn" id="tCrop">顔枠の調整</button></div>' : ''}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
   probe.innerHTML = html;
   const deco = (probe.querySelector('.logo')?.textContent ?? '') + (probe.querySelector('.menu')?.textContent ?? '');
-  void waitGlyphs((probe.querySelector('.foot')?.textContent ?? '') + (probe.querySelector('.tool-btns')?.textContent ?? ''), deco).then(() => showTitleNow(t, html));
+  const small = ['.foot', '.notes', '.tool-btns.left', '.tool-btns:not(.left)'].map((q) => probe.querySelector(q)?.textContent ?? '').join('');
+  void waitGlyphs(small, deco).then(() => showTitleNow(t, html));
+}
+
+/** タイトルに出す知らせ。保存ができない環境と、読み直しでタイトルに戻ったとき */
+function titleNotes(): string {
+  const list: string[] = [];
+  const note = takeTitleNote();
+  if (note) list.push(note);
+  if (!storage.local) list.push('このアプリ(ブラウザ)では保存ができません。ページを閉じると、進み具合が消えます。');
+  return list.length ? `<div class="notes">${list.map((x) => `<div>${x}</div>`).join('')}</div>` : '';
+}
+
+/** 章と場面の呼び方(記録用) */
+function placeLabel(e: LogEvent): string {
+  if (e.where === 'match') return '対局';
+  if (e.where === 'title' || !e.place) return 'タイトル';
+  const ch = CHAPTERS.find((c) => c.id === e.place!.chapter);
+  return `${ch ? ch.title.split('　')[0] : e.place.chapter}(${e.place.scene}${e.place.at === undefined ? '' : ' ' + e.place.at})`;
+}
+
+function logLine(e: LogEvent): string {
+  const d = new Date(e.t);
+  const p2 = (n: number): string => String(n).padStart(2, '0');
+  const when = `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  const where = placeLabel(e);
+  const text = e.kind === 'reload' ? `${where}の途中で、ページが読み直された(その前の3D: ${e.lost ? '止まった' : '動いていた'}。最後の操作から${e.gap ?? '?'}秒)。${e.resumed ? '同じ場所に戻した' : 'タイトルを出した'}`
+    : e.kind === 'loop' ? `${where}に戻したあと、進まないうちにまた読み直された。タイトルを出した`
+    : e.kind === 'lost' ? `${where}で、3Dが止まった(WebGL が消えた)`
+    : e.kind === 'error' ? `${where}で、エラー: ${e.msg ?? ''}`
+    : `版が替わった(${e.msg ?? ''})`;
+  return `<div class="diag-ev"><b>${when}</b>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`;
+}
+
+/** 動作の記録(作者用、確認版だけ)。スマホで試したときに、何が起きたかを見分けるためのもの */
+function openDiag(): void {
+  const st = table.stats;
+  const ev = logEvents();
+  const p = openPanel(`
+    <h2>動作の記録</h2>
+    <div class="body diag">
+      <div>版: ${BUILD}　保存: ${storage.local ? 'できる' : 'できない'}　このタブの控え: ${storage.session ? 'できる' : 'できない'}</div>
+      <div>画面: ${window.innerWidth}×${window.innerHeight}　倍率: ${window.devicePixelRatio}　3Dの大きさ: ${table.renderer.domElement.width}×${table.renderer.domElement.height}</div>
+      <div>3D: ${st.ticks}コマのうち、描いたのは${st.draws}回(念のための描き直し${st.safety}回)</div>
+      <div class="diag-list">${ev.length ? ev.slice().reverse().map(logLine).join('') : '<div class="diag-ev">記録はありません(ページの読み直し、3Dが止まった、エラー、版の入れ替わりがあると、ここに残ります)</div>'}</div>
+    </div>
+    <div class="foot"><button class="btn" id="pClear">記録を消す</button><button class="btn primary" id="pClose">とじる</button></div>`);
+  p.querySelector('#pClear')!.addEventListener('click', () => { sfx('select'); clearLog(); openDiag(); });
+  p.querySelector('#pClose')!.addEventListener('click', () => { sfx('select'); closePanel(); });
 }
 
 function showTitleNow(t: HTMLElement, html: string): void {
@@ -377,6 +433,7 @@ function showTitleNow(t: HTMLElement, html: string): void {
   t.querySelector('#tSet')!.addEventListener('click', () => { sfx('select'); openSettings(); });
   t.querySelector('#tCrop')?.addEventListener('click', () => { sfx('select'); openCrop(); });
   t.querySelector('#tWin')?.addEventListener('click', () => { sfx('select'); openWin(); });
+  t.querySelector('#tDiag')?.addEventListener('click', () => { sfx('select'); openDiag(); });
 }
 
 /** 顔枠の調整(作者用。確認版のタイトルから開く) */
@@ -469,6 +526,7 @@ function openRecords(keep: CpuStyle[]): void {
 }
 
 function startMatch(setup: MatchSetup = { opponents: save.free.opponents, length: save.free.length, level: save.free.level }): void {
+  mark('match');
   $('title').classList.remove('on');
   const w = $('world');
   w.classList.add('mode3d', 'matching');
@@ -554,7 +612,9 @@ novel.onStateChange = () => {
 void preloadTileFont().then(() => {
   clearTileTextures();
   table.setAssist(save.settings.tileAssist);
-  showTitle();
+  // 会話の途中でページが読み直されたときは、タイトルを挟まずに同じ場所へ戻す
+  if (booted.resume && save.progress) void startChapter(save.progress.chapter, save.progress.scene, save.progress.at);
+  else showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
     'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！よくがんばったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)先に特訓しない？　……なーんてね。まずは打ってみるのもいい練習だよ！東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,

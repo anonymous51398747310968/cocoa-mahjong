@@ -777,9 +777,12 @@ export class MatchView {
     });
   }
 
-  private frame(_now: number): void {
+  /** 手牌を毎コマ置き直す。浮き上がる途中の牌があれば true(なめらかに描くため) */
+  private frame(_now: number): boolean {
+    let moving = false;
     for (const s of this.handSlots()) {
       const target = this.handEnabled && this.hovered === s && !s.locked ? 18 : 0;
+      if (s.lift !== target) moving = true;
       s.lift += (target - s.lift) * 0.3;
       if (Math.abs(target - s.lift) < 0.05) s.lift = target;
       // 画面の座標(左上が原点の px)を、手牌の場面の位置に直す
@@ -789,5 +792,6 @@ export class MatchView {
       s.obj.back.color.copy(BACK_COLOR).multiplyScalar(k);
       s.obj.face.color.setScalar(s.locked ? 0.4 : 1);
     }
+    return moving;
   }
 }

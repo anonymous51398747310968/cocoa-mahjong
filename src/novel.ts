@@ -8,6 +8,7 @@ import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
 import { persist, playerName, save } from './state';
+import { mark } from './runlog';
 import type { Table, TileSel } from './table';
 import type { TileObj } from './tiles';
 
@@ -464,6 +465,7 @@ export class Novel {
       if (top && !this.restoring && WAITS.has(c.t)) {
         save.progress = { chapter: this.chapterId, scene: this.sceneId, at: i };
         persist();
+        mark('novel');
       }
       await this.exec(c, `${path}${i}`, id);
     }

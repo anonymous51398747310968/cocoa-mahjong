@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,16 @@ await build({
   outfile: path.join(dist, 'game.js'),
   legalComments: 'none',
 });
+
+// 版の印(8文字)。スクリプトとスタイルの中身から決めるので、同じ中身なら同じ印になる。
+// 読み直されたページが、前と同じ版かどうかを見分けるのに使う(src/runlog.ts)
+{
+  const file = path.join(dist, 'game.js');
+  const js = fs.readFileSync(file, 'utf8');
+  if (js.split('%%BUILD_ID%%').length !== 2) throw new Error('版の印を入れる場所(%%BUILD_ID%%)が、ちょうど1つではない');
+  const id = createHash('sha256').update(js).update(fs.readFileSync(path.join(dist, 'game.css'))).digest('hex').slice(0, 8);
+  fs.writeFileSync(file, js.replace('%%BUILD_ID%%', id));
+}
 
 // フォント: woff2 だけを同梱する
 //   本文 M PLUS 1(500/800)、文字のかざり Mochiy Pop One(400)、点数の数字 Fredoka(600)

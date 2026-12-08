@@ -71,6 +71,14 @@ function matchAt(a: string, t: TileObj): boolean {
   return false;
 }
 
+/** 見えているものが変わらなくても描き直す間隔(ms)。印に入っていない変化への保険 */
+const SAFETY_MS = 1500;
+/** 光っている牌の明滅だけのときに、描く間隔の下限(ms)。毎秒60コマの画面で、1コマおきになる */
+const PULSE_MS = 25;
+/** 数を、そのままのビットで印に混ぜるための置き場 */
+const SIG_F = new Float32Array(1);
+const SIG_I = new Int32Array(SIG_F.buffer);
+
 export class Table {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -89,17 +97,26 @@ export class Table {
   private shift = 0.13;
   private bufW = 1920;
   private bufH = 1080;
+  private sized = false;
   private raycaster = new THREE.Raycaster();
   private hovered: TileObj | null = null;
-  active = false;
+  private shown = false;
+  /** 卓を表示中か。表示中だけ動きが進み、描く */
+  get active(): boolean {
+    return this.shown;
+  }
+  set active(on: boolean) {
+    if (on && !this.shown) this.redraw = true;
+    this.shown = on;
+  }
   pickable = false;
   onPick: ((t: TileObj) => void) | null = null;
   /** 牌の上に出す札(組の名前など) */
   private labels = new THREE.Group();
   /** 卓の上に重ねて描く別の場面(対局画面の手牌)。奥行きは卓と別に扱う */
   overlay: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
-  /** 毎コマ、描く直前に呼ぶ(対局画面の動き) */
-  onFrame: ((now: number) => void) | null = null;
+  /** 毎コマ、描く直前に呼ぶ(対局画面の動き)。なめらかに見せたい動きの途中なら true を返す */
+  onFrame: ((now: number) => boolean) | null = null;
   /** 第3章からの「場」(山、4人の手牌、捨て牌、ドラ表示) */
   private field = new Field({
     group: this.extra,
@@ -128,9 +145,23 @@ export class Table {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.VSMShadowMap;
     this.renderer.setClearColor(0x000000, 0);
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.makeEnvironment();
     this.scene.environmentIntensity = 0.3;
+    // スマホでは、メモリが足りなくなると WebGL が止まることがある(コンテキストの消失)。
+    // 止まっているあいだは描かず、戻ったら、消えた環境の光を作り直して描き直す
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.lost = true;
+      this.onContextLost?.();
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.lost = false;
+      this.makeEnvironment();
+      this.redraw = true;
+    });
+    // 画面に戻ってきたときは、前の絵が残っているとは限らないので描き直す
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.redraw = true; });
+    window.addEventListener('pageshow', () => { this.redraw = true; });
 
     this.scene.add(new THREE.HemisphereLight(0xfffaf0, 0xf3d9b8, 0.62));
     const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
@@ -172,9 +203,30 @@ export class Table {
 
   // ---- 基本 ----
 
+  /** WebGL が止まっている(コンテキストの消失)。戻るまで描かない */
+  private lost = false;
+  /** WebGL が止まったときに呼ぶ(何が起きたかの記録用) */
+  onContextLost: (() => void) | null = null;
+
+  /** 牌や卓に映り込む、まわりの明かり */
+  private makeEnvironment(): void {
+    const old = this.scene.environment;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    old?.dispose();
+    if (this.overlay) this.overlay.scene.environment = this.scene.environment;
+  }
+
   resize(w: number, h: number): void {
-    this.bufW = Math.max(2, Math.round(w));
-    this.bufH = Math.max(2, Math.round(h));
+    const bw = Math.max(2, Math.round(w));
+    const bh = Math.max(2, Math.round(h));
+    if (bw === this.bufW && bh === this.bufH && this.sized) return;
+    this.sized = true;
+    this.bufW = bw;
+    this.bufH = bh;
+    // 大きさを変えると描いた絵が消えるので、次のコマで描き直す
+    this.redraw = true;
     this.renderer.setSize(this.bufW, this.bufH, false);
     this.camera.aspect = this.bufW / this.bufH;
     this.applyShift();
@@ -241,6 +293,13 @@ export class Table {
   }
 
   private drawAsked = false;
+  /** 次のコマで必ず描く(大きさが変わった、画面に戻ってきた、など、見えているものの印では分からない変化) */
+  private redraw = true;
+  /** 最後に描いたときの印と時刻 */
+  private drawnSig = 0;
+  private drawnAt = 0;
+  /** 動作確認用の数。コマ数、描いた回数、そのうち念のための描き直しの回数 */
+  readonly stats = { ticks: 0, draws: 0, safety: 0 };
 
   /** 次のコマで描く(動作確認の速い進行で、スクリーンショットを撮る前に呼ぶ) */
   drawNext(): void {
@@ -260,6 +319,9 @@ export class Table {
   private loop = (now: number): void => {
     requestAnimationFrame(this.loop);
     if (!this.active) return;
+    this.stats.ticks++;
+    // なめらかに見せたい動き(牌の移動、カメラ、選べる牌の浮き上がり)が、このコマにあったか
+    let smooth = false;
     const rest: Tween[] = [];
     const list = this.tweens;
     this.tweens = [];
@@ -267,6 +329,7 @@ export class Table {
       if (now < t.start) { rest.push(t); continue; }
       const p = t.dur <= 0 ? 1 : Math.min(1, (now - t.start) / t.dur);
       t.fn(t.ease(p));
+      smooth = true;
       if (p >= 1) t.done(); else rest.push(t);
     }
     this.tweens = rest.concat(this.tweens);
@@ -274,7 +337,12 @@ export class Table {
     const time = now / 1000;
     for (const t of this.tiles) {
       const hv = this.pickable && this.hovered === t ? 1 : 0;
-      t.hover += (hv - t.hover) * 0.25;
+      if (t.hover !== hv) {
+        t.hover += (hv - t.hover) * 0.25;
+        // 近づいたら目標の値にする(いつまでも少しずつ動いて、描きつづけないように)
+        if (Math.abs(hv - t.hover) < 0.01) t.hover = hv;
+        smooth = true;
+      }
       const k = 1 - 0.5 * t.dim;
       t.body.color.copy(BODY_COLOR).multiplyScalar(k);
       t.back.color.copy(BACK_COLOR).multiplyScalar(k);
@@ -293,16 +361,36 @@ export class Table {
       t.body.emissive.setRGB(0.3 * g, 0.18 * g, 0);
       t.group.position.y = t.home.y + t.glow * (0.24 + 0.07 * Math.sin(time * 5));
     }
-    this.onFrame?.(now);
-    // 動作確認の速い進行では、頼まれたときだけ描く(ソフトウェア描画では1コマに0.3秒以上かかり、ほかの処理が止まるため)
+    if (this.onFrame?.(now)) smooth = true;
     this.camera.lookAt(this.look);
-    if (fastTest() && !this.drawAsked) {
-      // 描かなくても、牌をクリックで選べるように、牌とカメラの位置は毎コマ合わせる(ふだんは描くときに合う)
-      this.scene.updateMatrixWorld();
-      this.camera.updateMatrixWorld();
-      return;
+    // 描かなくても、牌をクリックで選べるように、牌とカメラの位置は毎コマ合わせる(ふだんは描くときに合う)
+    this.scene.updateMatrixWorld();
+    this.camera.updateMatrixWorld();
+    // 動作確認の速い進行では、頼まれたときだけ描く(ソフトウェア描画では1コマに0.3秒以上かかり、ほかの処理が止まるため)
+    let sig: number | null = null;
+    if (fastTest()) {
+      if (!this.drawAsked) return;
+    } else if (!this.drawAsked && !this.redraw) {
+      // 止まっている画面は描かない。スマホでは、同じ絵を毎秒60回描くだけで重く、熱くなるため。
+      // 「前に描いたときと同じか」は、見えているもの全部の印(位置、色、図柄)を比べて決める。
+      // 動かす側が「描いて」と知らせる作りにすると、知らせ忘れたところだけ絵が古いままになるので、そうしない
+      sig = this.signature();
+      const since = now - this.drawnAt;
+      if (sig === this.drawnSig) {
+        // 印に入っていない変化があっても古い絵のままにならないよう、ときどき描き直す
+        if (since < SAFETY_MS) return;
+        this.stats.safety++;
+      } else if (!smooth && since < PULSE_MS) {
+        // 光っている牌の明滅だけのときは、毎秒30回ほどに抑える
+        return;
+      }
     }
+    if (this.lost) return;
     this.drawAsked = false;
+    this.redraw = false;
+    this.drawnSig = sig ?? this.signature();
+    this.drawnAt = now;
+    this.stats.draws++;
     this.renderer.render(this.scene, this.camera);
     if (this.overlay) {
       this.renderer.autoClear = false;
@@ -311,6 +399,47 @@ export class Table {
       this.renderer.autoClear = true;
     }
   };
+
+  /** いま見えているもの全部の印。前に描いたときと同じなら、絵も同じ */
+  private signature(): number {
+    let h = 0x811c9dc5;
+    const mix = (x: number): void => {
+      SIG_F[0] = x;
+      h = Math.imul(h ^ SIG_I[0], 0x01000193);
+    };
+    const mixMatrix = (m: THREE.Matrix4): void => {
+      const e = m.elements;
+      for (let i = 0; i < 16; i++) mix(e[i]);
+    };
+    const mixMaterial = (m: THREE.Material): void => {
+      const x = m as THREE.Material & { color?: THREE.Color; emissive?: THREE.Color; map?: THREE.Texture | null; rotation?: number };
+      mix(m.id);
+      mix(m.opacity);
+      if (x.color) { mix(x.color.r); mix(x.color.g); mix(x.color.b); }
+      if (x.emissive) { mix(x.emissive.r); mix(x.emissive.g); mix(x.emissive.b); }
+      if (x.map) { mix(x.map.id); mix(x.map.version); }
+      if (x.rotation !== undefined) mix(x.rotation);
+    };
+    const visit = (o: THREE.Object3D): void => {
+      mix(o.id);
+      mixMatrix(o.matrixWorld);
+      const r = o as THREE.Object3D & { material?: THREE.Material | THREE.Material[]; geometry?: THREE.BufferGeometry };
+      if (r.geometry) mix(r.geometry.id);
+      if (Array.isArray(r.material)) for (const m of r.material) mixMaterial(m);
+      else if (r.material) mixMaterial(r.material);
+    };
+    this.scene.traverseVisible(visit);
+    mixMatrix(this.camera.matrixWorld);
+    mixMatrix(this.camera.projectionMatrix);
+    if (this.overlay) {
+      this.overlay.scene.updateMatrixWorld();
+      this.overlay.camera.updateMatrixWorld();
+      this.overlay.scene.traverseVisible(visit);
+      mixMatrix(this.overlay.camera.matrixWorld);
+      mixMatrix(this.overlay.camera.projectionMatrix);
+    }
+    return h;
+  }
 
   private moveCam(pos: THREE.Vector3, look: THREE.Vector3, dur: number): Promise<void> {
     const p0 = this.camera.position.clone();
