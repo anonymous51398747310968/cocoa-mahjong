@@ -1,6 +1,6 @@
 // ノベルパートの進行役。シナリオの命令を順に実行し、画面に反映する。
 import { muteSfx, playBgm, sfx } from './audio';
-import { CAFE_BACK, CAFE_FRONT, svgUrl } from './art';
+import { CAFE_BACK, CAFE_FRONT, FESTIVAL_BACK, FESTIVAL_FRONT, svgUrl } from './art';
 import { winVars } from './deco';
 import { fastTest } from './testmode';
 import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg, propImage } from './chars';
@@ -67,6 +67,21 @@ function chapterProps(script: Cmd[]): Set<string> {
   return out;
 }
 
+/** 章で使う背景の名前 */
+function chapterBgs(script: Cmd[]): Set<string> {
+  const out = new Set<string>();
+  const walk = (list: Cmd[]): void => {
+    for (const c of list) {
+      if (c.t === 'bg') out.add(c.name);
+      else if (c.t === 'choice') c.options.forEach((o) => walk(o.then));
+      else if (c.t === 'quiz') walk(c.hint);
+      else if (c.t === 'scene' && c.setup) walk(c.setup);
+    }
+  };
+  walk(script);
+  return out;
+}
+
 /** 小物の中身。生成した絵(props/)があれば img、無ければ付属の SVG */
 async function propHtml(kind: string): Promise<string> {
   const url = await propImage(kind);
@@ -81,6 +96,7 @@ async function propHtml(kind: string): Promise<string> {
 export function preloadChapter(ch: Chapter): Promise<void> {
   const cast = chapterGlyphs(ch.script).speakers;
   const jobs: Promise<unknown>[] = [bgImage('rabbithouse'), bgImage('rabbithouse_front'), bgImage('table')];
+  for (const name of chapterBgs(ch.script)) jobs.push(bgImage(name), bgImage(`${name}_front`));
   for (const who of cast) for (const f of FACES) jobs.push(charImage(who, f), charIcon(who, f));
   for (const kind of chapterProps(ch.script)) jobs.push(propImage(kind));
   return Promise.all(jobs).then(() => undefined);
@@ -185,6 +201,21 @@ PROP_HTML.diploma = `<svg viewBox="0 0 380 260" width="400"><ellipse cx="190" cy
     <ellipse cx="277" cy="155" rx="4" ry="9" fill="#fffaf0" stroke="#7a5136" stroke-width="3"/>
     <circle cx="270" cy="169" r="9" fill="#fffaf0" stroke="#7a5136" stroke-width="3"/>
   </g></svg>`;
+PROP_HTML.trophy = `<svg viewBox="0 0 280 300" width="300"><ellipse cx="140" cy="274" rx="96" ry="15" fill="rgba(90,60,40,.2)"/>
+  <g stroke="#7a5136" stroke-width="7" stroke-linejoin="round">
+    <rect x="74" y="232" width="132" height="34" rx="10" fill="#a8724a"/>
+    <rect x="92" y="210" width="96" height="26" rx="8" fill="#e8b75c"/>
+    <path d="M120 172h40v40h-40z" fill="#f0c869"/>
+    <ellipse cx="110" cy="72" rx="18" ry="44" transform="rotate(-10 110 72)" fill="#f7df94"/>
+    <ellipse cx="170" cy="72" rx="18" ry="44" transform="rotate(10 170 72)" fill="#f7df94"/>
+    <ellipse cx="112" cy="74" rx="8" ry="26" transform="rotate(-10 112 74)" fill="#fcecc0" stroke="none"/>
+    <ellipse cx="168" cy="74" rx="8" ry="26" transform="rotate(10 168 74)" fill="#fcecc0" stroke="none"/>
+    <circle cx="140" cy="134" r="50" fill="#f7df94"/>
+    <circle cx="122" cy="128" r="5" fill="#7a5136" stroke="none"/>
+    <circle cx="158" cy="128" r="5" fill="#7a5136" stroke="none"/>
+    <path d="M132 142q8 8 16 0" fill="none" stroke="#7a5136" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="M56 54l6 14 14 6-14 6-6 14-6-14-14-6 14-6zM228 84l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" fill="#fff3b0" stroke="#e0a84a" stroke-width="3" stroke-linejoin="round"/></svg>`;
 
 export function formatText(raw: string, who: Who): { html: string; plain: string } {
   const src = raw.replace(/\{n\}/g, callName(who)).replace(/\{name\}/g, playerName());
@@ -242,6 +273,8 @@ export class Novel {
   blocked: () => boolean = () => false;
   /** いまの場面(自動セーブに書く) */
   private sceneId = 'start';
+  /** いま貼っている背景の名前(同じ背景を二度貼り直さないため) */
+  private curBg = '';
   /** 続きからの舞台づくり中。演出(動き、音、待ち)を飛ばし、状態だけを作る */
   private restoring = false;
   /** 次のメッセージを、演出なしで一度に出す(続きからの最初のメッセージ) */
@@ -357,6 +390,7 @@ export class Novel {
     this.faceAt.clear();
     this.msgCount = 0;
     this.faceKey = '';
+    this.curBg = '';
     this.seatMembers = ['rize', 'cocoa', 'chino'];
     $('prop').innerHTML = '';
     $('choices').innerHTML = '';
@@ -394,7 +428,8 @@ export class Novel {
     $('pickBanner').classList.remove('on');
     $('world').classList.remove('restoring');
     $('world').classList.add('playing');
-    const bg = this.setBg('rabbithouse');
+    const initBg = ch.script.slice(0, 6).find((c): c is Extract<Cmd, { t: 'bg' }> => c.t === 'bg')?.name ?? 'rabbithouse';
+    const bg = this.setBg(initBg);
     // 章で使う字を先に読ませておく(文を出すたびの待ちを減らす)
     const g = chapterGlyphs(ch.script);
     warmGlyphs(g.body, g.deco);
@@ -449,6 +484,7 @@ export class Novel {
   }
 
   private async setBg(name: string): Promise<void> {
+    if (this.curBg === name) return;
     const url = await bgImage(name);
     const front = url ? await bgImage(`${name}_front`) : null;
     const table = await bgImage('table');
@@ -458,11 +494,14 @@ export class Novel {
       im.src = u;
       return im.decode().catch(() => undefined);
     }));
-    $('bg').style.backgroundImage = `url("${url ?? svgUrl(CAFE_BACK)}")`;
+    const backSvg = name === 'festival' ? FESTIVAL_BACK : CAFE_BACK;
+    const frontSvg = name === 'festival' ? FESTIVAL_FRONT : CAFE_FRONT;
+    $('bg').style.backgroundImage = `url("${url ?? svgUrl(backSvg)}")`;
     // 手前の層は、付属の絵を使うときか、専用の画像があるときだけ重ねる
-    $('front').style.backgroundImage = url ? (front ? `url("${front}")` : 'none') : `url("${svgUrl(CAFE_FRONT)}")`;
+    $('front').style.backgroundImage = url ? (front ? `url("${front}")` : 'none') : `url("${svgUrl(frontSvg)}")`;
     $('bg3d').style.backgroundImage = table ? `url("${table}")` : '';
     $('bg3d').classList.toggle('has-image', !!table);
+    this.curBg = name;
   }
 
   /**
@@ -626,6 +665,7 @@ export class Novel {
         await this.pause(this.skip ? 60 : 400, id);
         return;
       }
+      case 'bg': await this.setBg(c.name); return;
       case 'bgm': playBgm(c.name); return;
     }
   }
@@ -656,6 +696,7 @@ export class Novel {
       case 'clearChars':
       case 'seats':
       case 'assist':
+      case 'bg':
       case 'bgm':
         return this.execState(c, key, id);
       case 'prop': {
@@ -698,6 +739,7 @@ export class Novel {
       case 'assist':
         this.table.setAssist(c.mode === 'hide' ? false : save.settings.tileAssist);
         return;
+      case 'bg': await this.setBg(c.name); return;
       case 'bgm': playBgm(c.name); return;
     }
   }
@@ -718,8 +760,7 @@ export class Novel {
   }
 
   /**
-   * 画面上の位置(ブラウザの座標)から、正解のお祝いを散らす。
-   * うさぎ・花・ハート・コーヒー豆を、キャラの色(ピンク、水色、ラベンダー、黄色、ミント)で。ぱっと広がって、ふわっと落ちる
+   * 画面上の位置(ブラウザの座標)から、正解のお祝いとしてうさぎ型のシンプルな波紋を広げる
    */
   burst(clientX: number, clientY: number): void {
     const stage = $('stage').getBoundingClientRect();
@@ -727,39 +768,19 @@ export class Novel {
     const x = (clientX - stage.left) * k;
     const y = (clientY - stage.top) * k;
     const host = $('fx');
-    const pastel = ['#f6a5b8', '#9dcdf0', '#bba6e6', '#f3d878', '#9ed6a6'];
-    const kinds = ['bunny', 'flower', 'heart', 'flower', 'bean', 'bunny', 'heart', 'flower'];
-    const N = 16;
-    for (let i = 0; i < N; i++) {
-      const kind = kinds[i % kinds.length];
+    const bunnyPath =
+      'M60 54C56 30 47 10 37 12 26 14 25 37 36 58 22 66 15 80 19 95 24 111 41 120 60 120 79 120 96 111 101 95 105 80 98 66 84 58 95 37 94 14 83 12 73 10 64 30 60 54Z';
+    const waves: [string, number][] = [['#f48aa8', 0], ['#bba6e6', 0.13]];
+    for (const [color, delay] of waves) {
       const el = document.createElement('span');
-      el.className = `confetti ${kind}`;
-      const shape = document.createElement('i');
-      shape.style.backgroundColor = kind === 'bean' ? '#a8754f' : kind === 'heart' ? (i % 2 ? '#f48aa8' : '#f6a5b8') : pastel[i % pastel.length];
-      el.appendChild(shape);
-      const a = (i / N) * Math.PI * 2 + Math.random() * 0.35 - Math.PI / 2;
-      const d = 120 + Math.random() * 110;
-      const size = (kind === 'bean' ? 26 : 34) + Math.random() * 22;
+      el.className = 'bunny-ripple';
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
-      el.style.width = `${size}px`;
-      el.style.height = `${size}px`;
-      el.style.setProperty('--dx', `${Math.cos(a) * d}px`);
-      el.style.setProperty('--dy', `${Math.sin(a) * d * 0.8 - 30}px`);
-      el.style.setProperty('--fall', `${70 + Math.random() * 60}px`);
-      el.style.setProperty('--r0', `${Math.round(Math.random() * 60 - 30)}deg`);
-      el.style.setProperty('--r1', `${Math.round(Math.random() * 160 - 80)}deg`);
-      el.style.animationDelay = `${Math.random() * 0.06}s`;
+      el.style.animationDelay = `${delay}s`;
+      el.innerHTML = `<svg viewBox="0 0 120 130"><path d="${bunnyPath}" fill="none" stroke="${color}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
       host.appendChild(el);
-      setTimeout(() => el.remove(), 1500);
+      setTimeout(() => el.remove(), 960);
     }
-    // 真ん中に、ラベンダーの輪がぽんと広がる
-    const ring = document.createElement('span');
-    ring.className = 'confetti-ring';
-    ring.style.left = `${x}px`;
-    ring.style.top = `${y}px`;
-    host.appendChild(ring);
-    setTimeout(() => ring.remove(), 800);
   }
 
 

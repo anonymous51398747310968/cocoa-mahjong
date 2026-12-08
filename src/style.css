@@ -298,18 +298,19 @@ ruby rt.v { opacity: 1; }
 .choice.instant { animation: none; }
 .fade.on { opacity: 1; }
 .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-/* 正解のお祝い(novel.ts の burst)。外の span が動きと白いふち、中の i が形(mask)と色 */
-.confetti { position: absolute; margin: 0; translate: -50% -50%; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 2px 0 rgba(255,255,255,.95)); animation: confetti 1.35s cubic-bezier(.2,.75,.35,1) both; }
-.confetti i { position: absolute; inset: 0; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
-.confetti.bunny { --m: var(--bunny); } .confetti.flower { --m: var(--flower-m); } .confetti.heart { --m: var(--heart); } .confetti.bean { --m: var(--bean); }
-@keyframes confetti {
-  0% { transform: translate(0, 0) scale(.2) rotate(var(--r0)); opacity: 1; }
-  38% { transform: translate(var(--dx), var(--dy)) scale(1.08) rotate(calc(var(--r0) + var(--r1) * .5)); opacity: 1; }
-  72% { opacity: 1; }
-  100% { transform: translate(calc(var(--dx) * 1.12), calc(var(--dy) + var(--fall))) scale(.9) rotate(calc(var(--r0) + var(--r1))); opacity: 0; }
+/* 正解のお祝い(novel.ts の burst)。うさぎ型のシンプルな波紋がふわっと広がる */
+.bunny-ripple {
+  position: absolute; width: 150px; height: 162px; margin: -86px 0 0 -75px;
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(255,255,255,.95));
+  animation: bunnyRipple .78s cubic-bezier(.18,.78,.32,1) both;
 }
-.confetti-ring { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 8px solid var(--lav-line); animation: confettiRing .7s ease-out both; }
-@keyframes confettiRing { from { transform: scale(.3); opacity: .9; } to { transform: scale(6); opacity: 0; border-width: 2px; } }
+.bunny-ripple svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@keyframes bunnyRipple {
+  0% { transform: scale(.28); opacity: 0; }
+  18% { opacity: .95; }
+  100% { transform: scale(2.25); opacity: 0; }
+}
 
 /* ---- タイトル ---- */
 .title {

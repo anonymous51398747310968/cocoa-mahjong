@@ -83,3 +83,60 @@ export const CAFE_FRONT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
   <circle cx="38" cy="4" r="9" fill="#f9bccb" stroke="#8a5a3c" stroke-width="5"/>
 </g>
 </svg>`;
+
+const flagRow = (y: number, sag: number, colors: string[]): string => {
+  const n = 14;
+  const pts: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const x1 = (i / n) * 1920;
+    const x2 = ((i + 1) / n) * 1920;
+    const xm = (x1 + x2) / 2;
+    const t = (i + 0.5) / n;
+    const ym = y + Math.sin(t * Math.PI) * sag;
+    const y1 = y + Math.sin((i / n) * Math.PI) * sag;
+    const y2 = y + Math.sin(((i + 1) / n) * Math.PI) * sag;
+    pts.push(`<polygon points="${x1.toFixed(0)},${y1.toFixed(0)} ${x2.toFixed(0)},${y2.toFixed(0)} ${xm.toFixed(0)},${(ym + 72).toFixed(0)}" fill="${colors[i % colors.length]}" stroke="#8a5a3c" stroke-width="3" stroke-linejoin="round"/>`);
+  }
+  return `<path d="M0 ${y}Q960 ${y + sag * 2} 1920 ${y}" fill="none" stroke="#8a5a3c" stroke-width="5"/>${pts.join('')}`;
+};
+
+/** 商店街の大会会場の付属背景(assets/bg/festival.png が無いときに使う) */
+export const FESTIVAL_BACK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <linearGradient id="fsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe7ff"/><stop offset="65%" stop-color="#e9f8ff"/><stop offset="100%" stop-color="#fff4db"/></linearGradient>
+  <linearGradient id="fground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dfbe"/><stop offset="100%" stop-color="#e3c699"/></linearGradient>
+</defs>
+<rect width="1920" height="720" fill="url(#fsky)"/>
+<g fill="#fff" opacity=".85">
+  <ellipse cx="320" cy="150" rx="120" ry="44"/><ellipse cx="410" cy="164" rx="88" ry="34"/>
+  <ellipse cx="1480" cy="130" rx="140" ry="48"/><ellipse cx="1600" cy="148" rx="96" ry="36"/>
+</g>
+<rect y="640" width="1920" height="440" fill="url(#fground)"/>
+<g stroke="#8a5a3c" stroke-width="5" stroke-linejoin="round">
+  <rect x="40" y="290" width="380" height="360" fill="#fff3d6"/><polygon points="20,290 230,170 440,290" fill="#e58a6a"/>
+  <path d="M40 410h380M40 530h380M165 290v360M295 290v360" stroke="#a8724a" stroke-width="7"/>
+  <rect x="1500" y="270" width="390" height="380" fill="#fff6e2"/><polygon points="1480,270 1695,155 1910,270" fill="#d97a6c"/>
+  <path d="M1500 395h390M1500 520h390M1630 270v380M1760 270v380" stroke="#a8724a" stroke-width="7"/>
+  <rect x="490" y="340" width="940" height="310" rx="16" fill="#fffaf0"/>
+  <path d="M470 350l470-110 470 110z" fill="#f7b2c4"/>
+  <rect x="640" y="390" width="640" height="84" rx="20" fill="#fff5d6" stroke="#c99667" stroke-width="6"/>
+  <path d="M740 432h440" stroke="#e07a9a" stroke-width="10" stroke-linecap="round"/>
+</g>
+<g fill="#9fdcb4" stroke="#6aa37d" stroke-width="4">
+  <circle cx="455" cy="590" r="56"/><circle cx="505" cy="610" r="44"/>
+  <circle cx="1465" cy="590" r="56"/><circle cx="1415" cy="610" r="44"/>
+</g>
+${flagRow(56, 84, ['#f6a5b8', '#f7df94', '#9dcdf0', '#a9dba0', '#cbb2e8'])}
+${flagRow(148, 70, ['#f7df94', '#a9dba0', '#f6a5b8', '#cbb2e8', '#9dcdf0'])}
+</svg>`;
+
+export const FESTIVAL_FRONT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <linearGradient id="ft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e2be"/><stop offset="1" stop-color="#e3be8d"/></linearGradient>
+</defs>
+<rect y="688" width="1920" height="392" fill="#d9b182"/>
+<rect y="672" width="1920" height="44" fill="url(#ft)"/>
+<rect y="672" width="1920" height="8" fill="#fff5df"/>
+<rect y="716" width="1920" height="12" fill="#b38254" opacity=".45"/>
+</svg>`;
+

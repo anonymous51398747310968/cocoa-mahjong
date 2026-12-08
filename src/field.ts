@@ -27,7 +27,7 @@ const HAND_PITCH = (TW + 0.03) * HAND_SCALE;
 const DRAWN_GAP = 0.45 * HAND_SCALE;
 /** 自分の手牌は、少し後ろへ倒して表を見せる */
 const SELF_TILT = -0.32;
-const POND_START = 3.75;
+const POND_START = 4.05;
 const POND_PITCH = TW + 0.04;
 const POND_GAP_Z = TH + 0.05;
 const PANEL = 5.2;
@@ -58,10 +58,10 @@ interface WallSlot {
   tile: TileObj | null;
 }
 
-/** 卓の見え方。table: 自分の席から卓全体、hand: 自分の手牌と捨て牌に寄る、center: 真ん中の表示(局と残り)に寄る、pond: 自分の捨て牌に寄る(メッセージ枠より上に大きく映す) */
+/** 卓の見え方。table: 自分の席から卓全体、hand: 自分の手牌と捨て牌に寄る(選択肢の上に出す)、center: 真ん中の表示(局と残り)に寄る、pond: 自分の捨て牌に寄る(メッセージ枠より上に大きく映す) */
 const VIEWS = {
   table: { pos: V(0, 27, 35.5), look: V(0, 0, 0.6), shift: 0.12 },
-  hand: { pos: V(0, 15.5, 25.5), look: V(0, 0, 8.2), shift: 0.16 },
+  hand: { pos: V(0, 15.5, 25.5), look: V(0, 0, 8.2), shift: 0.22 },
   center: { pos: V(0, 12.5, 8), look: V(0, 0, 0.4), shift: 0.1 },
   pond: { pos: V(0, 9.5, 12.5), look: V(0, 0, 3.4), shift: 0.05 },
 } as const;
@@ -282,7 +282,7 @@ export class Field {
     dot.position.y = 0.08;
     stick.add(body, dot);
     body.castShadow = true;
-    const home = local(seat, 0, 0.07, PANEL / 2 + 0.27);
+    const home = local(seat, 0, 0.07, PANEL / 2 + 0.44);
     stick.quaternion.copy(quat(0, yawOf(seat)));
     stick.position.copy(home);
     stick.position.y += 3;
@@ -691,12 +691,12 @@ export class Field {
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     this.panelTex = tex;
-    const panel = new THREE.Mesh(new RoundedBoxGeometry(PANEL, 0.5, PANEL, 4, 0.2), new THREE.MeshStandardMaterial({ color: '#7a5640', roughness: 0.6 }));
-    panel.position.y = 0.25;
+    const panel = new THREE.Mesh(new RoundedBoxGeometry(PANEL, 0.22, PANEL, 3, 0.08), new THREE.MeshStandardMaterial({ color: '#7a5640', roughness: 0.6 }));
+    panel.position.y = 0.11;
     panel.castShadow = true;
     const top = new THREE.Mesh(new THREE.PlaneGeometry(PANEL - 0.5, PANEL - 0.5), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     top.rotation.x = -Math.PI / 2;
-    top.position.y = 0.51;
+    top.position.y = 0.225;
     this.host.group.add(panel, top);
   }
 
