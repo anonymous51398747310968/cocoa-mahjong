@@ -464,7 +464,7 @@ function showTitle(): void {
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">確認版　オープニング〜エピローグ、フリー対局(東風戦・半荘戦)を遊べます</div>
+    <div class="foot">${document.documentElement.dataset.build === 'web' ? '確認版　' : ''}オープニング〜エピローグ、フリー対局(東風戦・半荘戦)を遊べます</div>
     ${titleNotes()}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');

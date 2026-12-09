@@ -17,14 +17,14 @@ export const opening: Chapter = {
     cocoa('{n}、いらっしゃい！\n今日のおすすめは私特製のラテアートだよ！', { face: 'smile', jump: true, emote: 'note' }),
     se('koton'),
     prop('latteart'),
-    n('湯気の立つコーヒーが目の前に置かれた。'),
+    n('湯気の立つラテが目の前に置かれた。'),
     show('chino', 'left', 'normal', 'left'),
     chino('……ココアさん。\nこれはどこの星の生き物ですか？', { emote: 'dots' }),
     cocoa('地球のうさぎちゃんだよっ！', { face: 'surprise', jump: true, emote: 'bang' }),
     choice(
       ['かわいいうさぎですね', [
         cocoa('ほらー！　{n}には見えてるよ！', { face: 'smile', jump: true, emote: 'heart' }),
-        chino('……気を遣わせないでください。', { emote: 'sweat' }),
+        chino('かわいいですが、うさぎではないです。', { emote: 'sweat' }),
       ]],
       ['……ティッピー？', [
         cocoa('そっち！？　まあもふもふ仲間だしアリかな！', { face: 'smile', emote: 'note' }),
