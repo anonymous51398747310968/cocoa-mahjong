@@ -1,13 +1,13 @@
 import './style.css';
 import { sfx, stopAudio } from './audio';
-import { CHARS, bgImage, iconHtml } from './chars';
+import { CHARS, LITE, bgImage, iconHtml } from './chars';
 import { TERMS, YAKU_IDS } from './glossary';
 import { Novel, formatText, preloadChapter } from './novel';
 import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold } from './curtain';
 import { applyDecoVars } from './deco';
 import { CHAPTERS, COMING } from './scenario';
 import { DEFAULT_NAME, persist, save } from './state';
-import { setTurned } from './stage';
+import { isTurned, setTurned } from './stage';
 import type { CpuStyle } from './match/cpu';
 import { MatchGame, type MatchSetup } from './match/game';
 import { Table } from './table';
@@ -460,6 +460,7 @@ function openDiag(): void {
     <div class="body diag">
       <div>版: ${BUILD}　保存: ${storage.local ? 'できる' : 'できない'}　このタブの控え: ${storage.session ? 'できる' : 'できない'}</div>
       <div>画面: ${window.innerWidth}×${window.innerHeight}　倍率: ${window.devicePixelRatio}　3Dの大きさ: ${table.renderer.domElement.width}×${table.renderer.domElement.height}</div>
+      <div>絵: ${LITE ? '小さい絵(スマホ向け)' : 'もとの大きさ'}　舞台: ${isTurned() ? '横向きに回している' : 'そのまま'}　端末の画面: ${screen.width}×${screen.height}</div>
       <div>3D: ${st.ticks}コマのうち、描いたのは${st.draws}回(念のための描き直し${st.safety}回)</div>
       <div class="diag-list">${ev.length ? ev.slice().reverse().map(logLine).join('') : '<div class="diag-ev">記録はありません(ページを開いた、読み直された、3Dが止まった、エラー、版の入れ替わりが、ここに残ります)</div>'}</div>
     </div>
