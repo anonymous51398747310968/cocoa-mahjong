@@ -1,5 +1,5 @@
 import './style.css';
-import { sfx } from './audio';
+import { sfx, stopAudio } from './audio';
 import { CHARS, bgImage, iconHtml } from './chars';
 import { TERMS, YAKU_IDS } from './glossary';
 import { Novel, formatText, preloadChapter } from './novel';
@@ -16,7 +16,7 @@ import { warmGlyphs, waitGlyphs } from './fonts';
 import { ASSIST_GLYPHS } from './match/assist-ui';
 import { LINE_GLYPHS } from './match/lines';
 import { RECORD_GLYPHS, recordsHtml } from './match/records';
-import { clearTileTextures, drawTileFace, preloadTileFont, tileFontReady } from './tiles';
+import { clearTileTextures, preloadTileFont, tileDataUrl, tileFontReady } from './tiles';
 import { BUILD, boot, clearLog, logEvents, mark, noteError, noteLost, storage, takeTitleNote, type LogEvent } from './runlog';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -87,7 +87,16 @@ function fit(): void {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   table.resize(1920 * s * dpr, 1080 * s * dpr);
 }
-window.addEventListener('resize', fit);
+let fitRaf = 0;
+function scheduleFit(): void {
+  if (fitRaf) return;
+  fitRaf = requestAnimationFrame(() => {
+    fitRaf = 0;
+    fit();
+  });
+}
+window.addEventListener('resize', scheduleFit);
+window.addEventListener('orientationchange', scheduleFit);
 fit();
 
 // ---- 重ねる画面 ----
@@ -177,7 +186,7 @@ function openSettings(): void {
         case 'speed': s.textSpeed = Number(v); break;
         case 'assist': s.tileAssist = v === '1'; table.setAssist(s.tileAssist); break;
         case 'call': s.cocoaCall = v as typeof s.cocoaCall; break;
-        case 'sound': s.sound = v === '1'; break;
+        case 'sound': s.sound = v === '1'; if (!s.sound) stopAudio(); break;
         case 'view': s.tableView = v as typeof s.tableView; match.applyPrefs(); break;
         case 'facing': s.scoreFacing = v as typeof s.scoreFacing; match.applyPrefs(); break;
         case 'cpu': s.cpuSpeed = v as typeof s.cpuSpeed; break;
@@ -306,6 +315,10 @@ function askName(): Promise<boolean> {
     const ok = p.querySelector('#nOk') as HTMLButtonElement;
     const upd = (): void => { ok.disabled = input.value.trim().length === 0; };
     input.addEventListener('input', upd);
+    input.addEventListener('keydown', (e) => {
+      // 日本語入力の確定の Enter では決めない(Safari は確定の Enter を isComposing でなく keyCode 229 で知らせる)
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !ok.disabled) ok.click();
+    });
     upd();
     input.focus();
     ok.addEventListener('click', () => {
@@ -337,10 +350,13 @@ function openChapters(): void {
 
 // ---- タイトル ----
 
+let titleRun = 0;
+
 function showTitle(): void {
+  const tr = ++titleRun;
   mark('title');
   const t = $('title');
-  const face = (c: string): string => drawTileFace(c, false).toDataURL();
+  const face = (c: string): string => tileDataUrl(c, false);
   const codes = ['m1', 'p1', 's1', 'z1', 'z5', 'z6', 'z7', 'p5', 's3', 'm9', 'z2', 'p8', 's7', 'z4'];
   const floats = codes.map((c, i) => {
     const w = 70 + ((i * 37) % 60);
@@ -374,7 +390,7 @@ function showTitle(): void {
   probe.innerHTML = html;
   const deco = (probe.querySelector('.logo')?.textContent ?? '') + (probe.querySelector('.menu')?.textContent ?? '');
   const small = ['.foot', '.notes'].map((q) => probe.querySelector(q)?.textContent ?? '').join('');
-  void waitGlyphs(small, deco).then(() => showTitleNow(t, html));
+  void waitGlyphs(small, deco).then(() => { if (tr === titleRun) showTitleNow(t, html); });
 }
 
 /** タイトルに出す知らせ。保存ができない環境と、読み直しでタイトルに戻ったとき */
@@ -538,6 +554,7 @@ function openRecords(keep: CpuStyle[]): void {
 }
 
 function startMatch(setup: MatchSetup = { opponents: save.free.opponents, length: save.free.length, level: save.free.level }): void {
+  titleRun++;
   mark('match');
   $('title').classList.remove('on');
   const w = $('world');
@@ -559,6 +576,7 @@ async function startChapter(id: string, sceneId?: string, at?: number, quick = f
   let idx = CHAPTERS.findIndex((c) => c.id === id);
   if (idx < 0) idx = 0;
   // 切り替えの幕(うさぎの形)を閉じてから始める。タイトルは、舞台ができて絵を読み終えてから下げ、幕を開ける
+  titleRun++;
   const run = ++startRun;
   await closeCurtain();
   if (run !== startRun) return;

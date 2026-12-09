@@ -8,7 +8,7 @@ import { Field } from './field';
 import { canvasFont, waitGlyphs } from './fonts';
 import type { ThreeAct } from './script';
 import { fastTest } from './testmode';
-import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, disposeTree, makeTile, tileTexture, type TileObj } from './tiles';
+import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, disposeTree, makeTile, roundRectPath, tileTexture, type TileObj } from './tiles';
 
 export type Ease = (t: number) => number;
 export const easeInOut: Ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -99,8 +99,10 @@ export class Table {
   private bufH = 1080;
   private sized = false;
   private raycaster = new THREE.Raycaster();
+  private ndc = new THREE.Vector2();
   private hovered: TileObj | null = null;
   private shown = false;
+  private rafId = 0;
   /** 卓を表示中か。表示中だけ動きが進み、描く */
   get active(): boolean {
     return this.shown;
@@ -108,6 +110,8 @@ export class Table {
   set active(on: boolean) {
     if (on && !this.shown) this.redraw = true;
     this.shown = on;
+    if (on) this.ensureLoop();
+    else this.stopLoop();
   }
   pickable = false;
   onPick: ((t: TileObj) => void) | null = null;
@@ -158,10 +162,20 @@ export class Table {
       this.lost = false;
       this.makeEnvironment();
       this.redraw = true;
+      this.ensureLoop();
     });
-    // 画面に戻ってきたときは、前の絵が残っているとは限らないので描き直す
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.redraw = true; });
-    window.addEventListener('pageshow', () => { this.redraw = true; });
+    // 画面に戻ってきたときは、前の絵が残っているとは限らないので描き直す。裏にいる間はループを止めて電池と熱を抑える
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.stopLoop();
+      else {
+        this.redraw = true;
+        this.ensureLoop();
+      }
+    });
+    window.addEventListener('pageshow', () => {
+      this.redraw = true;
+      this.ensureLoop();
+    });
 
     this.scene.add(new THREE.HemisphereLight(0xfffaf0, 0xf3d9b8, 0.62));
     const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
@@ -194,11 +208,15 @@ export class Table {
       }
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
       const t = this.pickable ? this.hit(e) : null;
       this.hovered = t;
       canvas.style.cursor = t ? 'pointer' : '';
     });
-    requestAnimationFrame(this.loop);
+    canvas.addEventListener('pointerleave', () => {
+      this.hovered = null;
+      canvas.style.cursor = '';
+    });
   }
 
   // ---- 基本 ----
@@ -212,7 +230,9 @@ export class Table {
   private makeEnvironment(): void {
     // 前のものは、WebGL が止まったときにいっしょに消えているので、捨てる手続きは要らない
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envScene = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    envScene.dispose();
     pmrem.dispose();
     if (this.overlay) this.overlay.scene.environment = this.scene.environment;
   }
@@ -303,6 +323,18 @@ export class Table {
   /** 次のコマで描く(動作確認の速い進行で、スクリーンショットを撮る前に呼ぶ) */
   drawNext(): void {
     this.drawAsked = true;
+    this.ensureLoop();
+  }
+
+  private ensureLoop(): void {
+    if (!this.rafId && this.shown && !document.hidden) this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  private stopLoop(): void {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
   }
 
   /** 進行中の動きをすべて終わりの状態にする */
@@ -316,8 +348,9 @@ export class Table {
   }
 
   private loop = (now: number): void => {
-    requestAnimationFrame(this.loop);
-    if (!this.active) return;
+    this.rafId = 0;
+    if (!this.active || document.hidden) return;
+    this.rafId = requestAnimationFrame(this.loop);
     this.stats.ticks++;
     // なめらかに見せたい動き(牌の移動、カメラ、選べる牌の浮き上がり)が、このコマにあったか
     let smooth = false;
@@ -454,8 +487,8 @@ export class Table {
 
   private hit(e: PointerEvent): TileObj | null {
     const r = this.canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.camera);
+    this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
     const hits = this.raycaster.intersectObjects(this.tiles.map((t) => t.group), true);
     for (const h of hits) {
       let o: THREE.Object3D | null = h.object;
@@ -874,7 +907,7 @@ export class Table {
       const s0 = t.group.scale.x;
       waits.push(this.tween(0.3, (e) => {
         t.group.scale.setScalar(s0 * (1 - e) + 0.001);
-        if (e >= 1) this.tileLayer.remove(t.group);
+        if (e >= 1) { this.tileLayer.remove(t.group); disposeTree(t.group); }
       }));
     }
     this.tiles = next;
@@ -943,8 +976,7 @@ export class Table {
     c.fillStyle = '#ffffff';
     c.strokeStyle = '#e2668a';
     c.lineWidth = 7;
-    c.beginPath();
-    c.roundRect(4, 6, cv.width - 8, H - 12, r);
+    roundRectPath(c, 4, 6, cv.width - 8, H - 12, r);
     c.fill();
     c.stroke();
     c.fillStyle = '#c2456c';

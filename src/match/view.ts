@@ -8,7 +8,7 @@ import { sfx } from '../audio';
 import { canvasFont } from '../fonts';
 import { save } from '../state';
 import { easeBounce, easeInOut, easeOut, type Table } from '../table';
-import { BACK_COLOR, BODY_COLOR, TD, TH, TW, disposeTree, makeTile, tileOrder, tileTexture, type TileObj } from '../tiles';
+import { BACK_COLOR, BODY_COLOR, TD, TH, TW, disposeTree, makeTile, roundRectPath, tileOrder, tileTexture, type TileObj } from '../tiles';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -140,6 +140,7 @@ export class MatchView {
   private drawn: HandSlot | null = null;
   private hovered: HandSlot | null = null;
   private raycaster = new THREE.Raycaster();
+  private ndc = new THREE.Vector2();
   /** 自分が打牌できるとき true。マウスを乗せた牌が浮く */
   handEnabled = false;
   onDiscard: ((slot: HandSlot) => void) | null = null;
@@ -313,6 +314,7 @@ export class MatchView {
     t.group.position.copy(slot.pos);
     t.group.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, slot.yaw, 0, 'YXZ'));
     slot.tile.group.parent?.add(t.group);
+    disposeTree(slot.tile.group);
     slot.tile.group.removeFromParent();
     slot.tile = t;
   }
@@ -386,8 +388,7 @@ export class MatchView {
     c.fillRect(0, 0, W, W);
     // 縁取り: 金の線を二重に、角に小さな菱形
     const frame = (inset: number, r: number): void => {
-      c.beginPath();
-      c.roundRect(inset, inset, W - inset * 2, W - inset * 2, r);
+      roundRectPath(c, inset, inset, W - inset * 2, W - inset * 2, r);
     };
     c.lineWidth = 8;
     c.strokeStyle = '#c99667';
@@ -475,7 +476,7 @@ export class MatchView {
 
   /** 相手の手牌(裏向きに立てる)と、全員の鳴いた牌を置き直す */
   layoutHands(): void {
-    for (const g of [...this.hands, ...this.meldGroups]) g.removeFromParent();
+    for (const g of [...this.hands, ...this.meldGroups]) { disposeTree(g); g.removeFromParent(); }
     this.hands = [];
     this.meldGroups = [];
     this.oppDrawn = [null];
@@ -571,7 +572,7 @@ export class MatchView {
 
   /** 捨て牌をまとめて置く(途中から始める場面) */
   setPonds(): void {
-    for (const g of this.ponds) g.removeFromParent();
+    for (const g of this.ponds) { disposeTree(g); g.removeFromParent(); }
     this.ponds = [];
     this.lastTile = [null, null, null, null];
     this.marked = null;
@@ -639,12 +640,13 @@ export class MatchView {
     this.lastTile[seat] = null;
     const g = this.ponds[seat];
     const last = g.children[g.children.length - 1];
-    if (last) g.remove(last);
+    if (last) { disposeTree(last); g.remove(last); }
   }
 
   /** リーチ棒を、その人の捨て牌の手前に置く */
   setStick(seat: number, on: boolean): void {
     if (this.sticks[seat]) {
+      disposeTree(this.sticks[seat]);
       this.sticks[seat].removeFromParent();
       delete this.sticks[seat];
     }
@@ -701,7 +703,7 @@ export class MatchView {
     });
     this.drawn = drawn ? take(drawn) : null;
     if (this.drawn) this.drawn.x = left + sorted.length * HAND_PITCH + HAND_GAP;
-    for (const o of old) if (!used.has(o)) this.handScene.remove(o.obj.group);
+    for (const o of old) if (!used.has(o)) { disposeTree(o.obj.group); this.handScene.remove(o.obj.group); }
 
     for (const s of this.handSlots()) {
       if (Number.isNaN(s.cx) || !animate) {
@@ -727,6 +729,7 @@ export class MatchView {
 
   /** 自分の鳴いた牌を、画面の右下に右から並べる。横にする牌は、鳴いた相手の向きを表す */
   setSelfMelds(melds: Meld[]): void {
+    disposeTree(this.selfMelds);
     this.selfMelds.clear();
     const px = 70;
     const bottom = HAND_Y + (HAND_PX * TH) / 2;
@@ -784,8 +787,8 @@ export class MatchView {
 
   /** 画面の座標(1920×1080)にある手牌 */
   handAt(sx: number, sy: number): HandSlot | null {
-    const ndc = new THREE.Vector2((sx / 1920) * 2 - 1, -(sy / 1080) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.handCam);
+    this.ndc.set((sx / 1920) * 2 - 1, -(sy / 1080) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.handCam);
     const slots = this.handSlots();
     const hits = this.raycaster.intersectObjects(slots.map((s) => s.obj.group), true);
     for (const h of hits) {

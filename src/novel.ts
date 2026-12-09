@@ -316,13 +316,16 @@ export class Novel {
     const HOLD_MS = 550;
     const HOLD_MOVE = 14;
     let holdTimer = 0;
+    let holdResetTimer = 0;
     let holdX = 0;
     let holdY = 0;
     const holdCancel = (): void => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; } };
+    const holdClearReset = (): void => { if (holdResetTimer) { clearTimeout(holdResetTimer); holdResetTimer = 0; } };
     world.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
       this.touchAt = performance.now();
       holdCancel();
+      holdClearReset();
       this.holdFired = false;
       if (!e.isPrimary || !this.running() || this.blocked() || this.hidden) return;
       // 牌を選んでいるあいだは、押した時点で牌が選ばれるので、長押しは扱わない
@@ -346,12 +349,19 @@ export class Novel {
         this.touchAt = performance.now();
         holdCancel();
         // 指を離したあとの click は、長押しの続き。少し待っても来なければ、印を下ろす
-        if (this.holdFired) window.setTimeout(() => { this.holdFired = false; }, 400);
+        if (this.holdFired) {
+          holdClearReset();
+          holdResetTimer = window.setTimeout(() => {
+            holdResetTimer = 0;
+            this.holdFired = false;
+          }, 400);
+        }
       });
     }
     // 長押しで隠した直後の click は捨てる(そのまま通すと、隠した枠がすぐ戻る)
     world.addEventListener('click', (e) => {
       if (!this.holdFired) return;
+      holdClearReset();
       this.holdFired = false;
       e.stopImmediatePropagation();
       e.preventDefault();
@@ -378,7 +388,7 @@ export class Novel {
     });
     world.addEventListener('wheel', (e) => {
       if (e.deltaY < 0 && this.running() && !this.blocked()) this.onOpenLog?.();
-    });
+    }, { passive: true });
   }
 
   onOpenLog: (() => void) | null = null;
@@ -464,6 +474,9 @@ export class Novel {
     this.seatMembers = ['rize', 'cocoa', 'chino'];
     $('prop').innerHTML = '';
     $('choices').innerHTML = '';
+    $('toasts').innerHTML = '';
+    $('fx').innerHTML = '';
+    this.table.onPick = null;
     $('pickBanner').classList.remove('on');
     $('seats').classList.remove('on');
     $('msg').classList.remove('on');
@@ -886,10 +899,11 @@ export class Novel {
     if (!on) return;
     // 卓に移ったら、顔はふつうに戻す(途中の場面から再開したときと同じ顔で始まるように)。
     // 立ち絵の絵を替えるのは、消えきってから(.chr の opacity .3s)。消える途中で顔が変わって見えないように
+    const id = this.runId;
     const who = [...new Set([...this.faces.keys(), ...this.slots.keys()])];
     for (const w of who) this.faces.set(w, 'normal');
     window.setTimeout(() => {
-      if (!world.classList.contains('mode3d')) return;
+      if (id !== this.runId || !world.classList.contains('mode3d')) return;
       // そのあいだに別の顔を指定されていたら、そちらを残す
       for (const w of who) if (this.faces.get(w) === 'normal' && this.slots.get(w)?.face !== 'normal') void this.setFace(w, 'normal');
     }, 380);

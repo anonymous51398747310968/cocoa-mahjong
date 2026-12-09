@@ -2,7 +2,7 @@
 import { CHARS, charImage, hasImage, iconHtml, placeholderSvg } from '../chars';
 import { DEFAULT_CROP, cropOf } from '../icon-crops';
 import type { Face, Who } from '../script';
-import { drawTileFace } from '../tiles';
+import { tileDataUrl } from '../tiles';
 
 const WIND = ['東', '南', '西', '北'];
 
@@ -28,12 +28,12 @@ export interface PanelButton {
   primary?: boolean;
 }
 
-const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T => root.querySelector(sel) as T;
+const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T | null => root.querySelector<T>(sel);
 
 /** 牌の絵(画面の上に重ねる小さな牌)。code が null なら裏向き。cls で横向き(side)などを足す */
 export function tileImg(code: string | null, assist: boolean, cls = ''): string {
   if (!code) return `<div class="mt-tile back ${cls}"></div>`;
-  return `<div class="mt-tile ${cls}"><img src="${drawTileFace(code, assist).toDataURL()}" alt=""></div>`;
+  return `<div class="mt-tile ${cls}"><img src="${tileDataUrl(code, assist)}" alt=""></div>`;
 }
 
 export class MatchHud {
@@ -43,12 +43,23 @@ export class MatchHud {
   /** 顔枠にいま出している顔と、ふつうの顔に戻すタイマー */
   private shown: Face[] = [];
   private timers: number[] = [];
+  private cutinEnd: (() => void) | null = null;
+
+  /** 対局の終了時にタイマーやカットインを片づける */
+  reset(): void {
+    this.timers.forEach((t) => clearTimeout(t));
+    this.timers = [];
+    this.cutinEnd?.();
+    this.cutinEnd = null;
+    this.bestActs = [];
+    this.seats = [];
+    this.shown = [];
+  }
 
   async build(seats: SeatInfo[], note: string): Promise<void> {
-    this.timers.forEach((t) => clearTimeout(t));
+    this.reset();
     this.seats = seats;
     this.shown = seats.map(() => 'normal');
-    this.timers = [];
     const frames = await Promise.all(seats.map((s, i) => this.seatHtml(s, i)));
     this.root.innerHTML = `
       <div class="mt-dora"><div class="lbl">ドラ表示</div><div class="tiles" id="mtDora"></div></div>
@@ -83,8 +94,10 @@ export class MatchHud {
   }
 
   setDora(indicators: string[], assist: boolean): void {
+    const el = $(this.root, '#mtDora');
+    if (!el) return;
     const slots = [0, 1, 2, 3, 4].map((i) => tileImg(indicators[i] ?? null, assist));
-    $(this.root, '#mtDora').innerHTML = slots.join('');
+    el.innerHTML = slots.join('');
   }
 
   /** 局ごとに、各席の風(0:東 1:南 2:西 3:北)を書き替える。東が親 */
@@ -170,6 +183,8 @@ export class MatchHud {
         art = `<img src="${url}" alt="" style="width:${width}px;left:${left}px;top:${top}px">`;
       } else art = `<div class="ph">${placeholderSvg(o.who, o.face)}</div>`;
     }
+    // 絵を読んでいる間に対局が終わっていたら出さない
+    if (!el.isConnected) return;
     el.style.setProperty('--c', c.color);
     el.style.setProperty('--d', c.dark);
     el.style.setProperty('--dur', `${o.ms}ms`);
@@ -179,9 +194,12 @@ export class MatchHud {
     el.classList.add('on');
     await new Promise<void>((resolve) => {
       let done = false;
+      let timer = 0;
       const end = (): void => {
         if (done) return;
         done = true;
+        clearTimeout(timer);
+        if (this.cutinEnd === end) this.cutinEnd = null;
         el.removeEventListener('pointerdown', skip);
         el.classList.remove('on');
         el.innerHTML = '';
@@ -191,8 +209,9 @@ export class MatchHud {
         e.stopPropagation();
         end();
       };
+      this.cutinEnd = end;
       el.addEventListener('pointerdown', skip);
-      window.setTimeout(end, o.ms);
+      timer = window.setTimeout(end, o.ms);
     });
   }
 
@@ -221,15 +240,17 @@ export class MatchHud {
   }
 
   setRiichi(seat: number, on: boolean): void {
-    $(this.root, `#mtSeat${seat}`).classList.toggle('riichi', on);
+    $(this.root, `#mtSeat${seat}`)?.classList.toggle('riichi', on);
   }
 
   /** 手牌の下に、打牌に使うキーを並べる。xs は牌の中心(画面の座標) */
   setKeys(xs: number[], drawnX: number | null): void {
+    const el = $(this.root, '#mtKeys');
+    if (!el) return;
     const labels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '^', '¥'];
     const keys = xs.map((x, i) => `<span style="left:${x}px">${labels[i] ?? ''}</span>`);
     if (drawnX !== null) keys.push(`<span class="space" style="left:${drawnX}px">Space</span>`);
-    $(this.root, '#mtKeys').innerHTML = keys.join('');
+    el.innerHTML = keys.join('');
   }
 
   /** ココアのおすすめのボタン(id の並び。鳴きは、種類のボタンと、組み合わせのボタンの両方) */
@@ -238,11 +259,12 @@ export class MatchHud {
   /** おすすめのボタンに印を付ける。空なら外す。ボタンを出し直しても、印は残る */
   markActs(ids: string[]): void {
     this.bestActs = ids;
-    $(this.root, '#mtActs').querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('best', ids.includes(b.dataset.id!)));
+    $(this.root, '#mtActs')?.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('best', ids.includes(b.dataset.id!)));
   }
 
   setActs(list: ActButton[], onPress: (id: string) => void): void {
     const el = $(this.root, '#mtActs');
+    if (!el) return;
     el.innerHTML = list
       .map((b) => {
         const own = (b.tiles ?? []).map((c) => tileImg(c, this.assist));
@@ -262,6 +284,7 @@ export class MatchHud {
   /** 「リーチ」などの宣言を、画面の真ん中に大きく出す */
   flash(text: string, color: string): void {
     const el = $(this.root, '#mtFlash');
+    if (!el) return;
     // 後ろに光の筋と帯、まわりに星を散らす
     const stars = [[-520, -120, 0], [500, -150, 0.06], [-430, 140, 0.12], [560, 110, 0.04], [-90, -200, 0.1], [120, 190, 0.16]]
       .map(([x, y, d]) => `<i style="--x:${x}px;--y:${y}px;animation-delay:${d}s">✦</i>`)
@@ -278,7 +301,7 @@ export class MatchHud {
   /** 右上の、補助の情報の枠。html が空なら隠す */
   setInfo(html: string): void {
     const el = $(this.root, '#mtInfo');
-    if (el.dataset.html === html) return;
+    if (!el || el.dataset.html === html) return;
     el.dataset.html = html;
     el.innerHTML = html;
     el.classList.toggle('on', !!html);
@@ -286,12 +309,15 @@ export class MatchHud {
 
   /** 手牌の上の小さな札(「テンパイ」「おすすめ」)。x は牌の中心(画面の座標) */
   setTags(tags: { x: number; text: string; kind: string }[]): void {
-    $(this.root, '#mtTags').innerHTML = tags.map((t) => `<span class="${t.kind}" style="left:${t.x}px">${t.text}</span>`).join('');
+    const el = $(this.root, '#mtTags');
+    if (!el) return;
+    el.innerHTML = tags.map((t) => `<span class="${t.kind}" style="left:${t.x}px">${t.text}</span>`).join('');
   }
 
   /** マウスを乗せた手牌の上に出す吹き出し。html が null なら隠す */
   showTip(x: number, html: string | null): void {
     const el = $(this.root, '#mtTip');
+    if (!el) return;
     if (!html) {
       el.classList.remove('on');
       return;
@@ -305,6 +331,7 @@ export class MatchHud {
   /** 「ココアに聞く」の答え。html が null なら隠す */
   showAdvice(html: string | null): void {
     const el = $(this.root, '#mtAdvice');
+    if (!el) return;
     if (!html) {
       el.classList.remove('on');
       return;
@@ -316,12 +343,14 @@ export class MatchHud {
   }
 
   setAskVisible(on: boolean): void {
-    $(this.root, '#mtAsk').hidden = !on;
+    const el = $(this.root, '#mtAsk');
+    if (el) el.hidden = !on;
   }
 
   /** 補助ボタンの小窓。html が null なら閉じる */
-  showPop(html: string | null): HTMLElement {
+  showPop(html: string | null): HTMLElement | null {
     const el = $(this.root, '#mtPop');
+    if (!el) return null;
     if (html === null) el.classList.remove('on');
     else {
       el.innerHTML = html;
@@ -331,7 +360,11 @@ export class MatchHud {
   }
 
   get popOpen(): boolean {
-    return $(this.root, '#mtPop').classList.contains('on');
+    return !!$(this.root, '#mtPop')?.classList.contains('on');
+  }
+
+  get modalOpen(): boolean {
+    return !!($(this.root, '#mtEnd')?.classList.contains('on') || $(this.root, '#mtCut')?.classList.contains('on'));
   }
 
   /** 牌の補助表示がオンか(ボタンや結果の牌の絵に使う) */
@@ -340,6 +373,7 @@ export class MatchHud {
   /** 局の結果などを、画面の真ん中の箱に出す。押されたボタンの id を返す */
   showPanel(title: string, body: string, buttons: PanelButton[], cls = ''): Promise<string> {
     const el = $(this.root, '#mtEnd');
+    if (!el) return new Promise(() => undefined);
     el.innerHTML = `<div class="box ${cls}"><h3>${title}</h3>${body}<div class="btns">${buttons
       .map((b) => `<button class="btn ${b.primary ? 'primary' : ''}" data-id="${b.id}">${b.label}</button>`)
       .join('')}</div></div>`;
@@ -354,11 +388,11 @@ export class MatchHud {
   }
 
   hidePanel(): void {
-    $(this.root, '#mtEnd').classList.remove('on');
+    $(this.root, '#mtEnd')?.classList.remove('on');
   }
 
   on(id: string, fn: () => void): void {
-    $(this.root, `#${id}`).addEventListener('click', (e) => {
+    $(this.root, `#${id}`)?.addEventListener('click', (e) => {
       e.stopPropagation();
       fn();
     });

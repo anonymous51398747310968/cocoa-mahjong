@@ -43,13 +43,15 @@ export function tileOrder(code: string): number {
 
 interface Rect { x: number; y: number; w: number; h: number }
 
-function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+/** 角丸の矩形パス(CanvasRenderingContext2D.roundRect 非対応の古い iOS Safari でも動く) */
+export function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
   ctx.closePath();
 }
 
@@ -117,7 +119,7 @@ function drawPin(ctx: CanvasRenderingContext2D, n: number, r: Rect, red: boolean
 
 function stick(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, color: string): void {
   ctx.fillStyle = color;
-  rr(ctx, cx - w / 2, cy - h / 2, w, h, w * 0.45);
+  roundRectPath(ctx, cx - w / 2, cy - h / 2, w, h, w * 0.45);
   ctx.fill();
   ctx.strokeStyle = '#fffaf0';
   ctx.lineWidth = Math.max(2, w * 0.22);
@@ -240,7 +242,7 @@ export function drawTileFace(code: string, assist: boolean): HTMLCanvasElement {
       // 白は補助表示があっても無地のままにする
     } else if (suit === 'z') {
       ctx.fillStyle = '#e9eef8';
-      rr(ctx, 30, 10, CW - 60, 56, 28);
+      roundRectPath(ctx, 30, 10, CW - 60, 56, 28);
       ctx.fill();
       text(ctx, HONOR_READ[num - 1], CW / 2, 40, 36, NAVY);
     } else {
@@ -263,6 +265,8 @@ export function drawTileFace(code: string, assist: boolean): HTMLCanvasElement {
 }
 
 const texCache = new Map<string, THREE.CanvasTexture>();
+const dataUrlCache = new Map<string, string>();
+
 export function tileTexture(code: string, assist: boolean): THREE.CanvasTexture {
   const key = `${code}:${assist ? 1 : 0}`;
   let t = texCache.get(key);
@@ -276,10 +280,22 @@ export function tileTexture(code: string, assist: boolean): THREE.CanvasTexture 
   return t;
 }
 
+/** 2D UI 用の牌画像 data URL(キャッシュして毎回の canvas 描画・PNG 変換を省く) */
+export function tileDataUrl(code: string, assist: boolean): string {
+  const key = `${code}:${assist ? 1 : 0}`;
+  let url = dataUrlCache.get(key);
+  if (!url) {
+    url = drawTileFace(code, assist).toDataURL();
+    dataUrlCache.set(key, url);
+  }
+  return url;
+}
+
 /** フォントの読み込み後などに、図柄を描き直させる */
 export function clearTileTextures(): void {
   texCache.forEach((t) => t.dispose());
   texCache.clear();
+  dataUrlCache.clear();
 }
 
 const TILE_FONT = '800 64px "M PLUS 1"';

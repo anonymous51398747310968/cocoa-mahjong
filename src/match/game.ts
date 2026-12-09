@@ -259,21 +259,34 @@ export class MatchGame {
       this.hud.assist = this.table.assistOn;
       this.hud.setDora(this.dora, this.table.assistOn);
     };
+    const clearHover = (): void => {
+      if (!this.view.hoveredSlot && !root.style.cursor) return;
+      this.view.hover(null);
+      root.style.cursor = '';
+      this.assist.hover(null);
+    };
     root.addEventListener('pointermove', (e) => {
-      if (!this.active) return;
+      if (!this.active || e.pointerType === 'touch') return;
+      if (document.querySelector('.overlay.on') || this.hud.popOpen || this.hud.modalOpen || (e.target as HTMLElement).closest('button, .mt-pop, .mt-end, .mt-cut')) {
+        clearHover();
+        return;
+      }
       const p = this.stagePoint(e);
       const before = this.view.hoveredSlot;
       this.view.hover(this.view.handAt(p.x, p.y));
       root.style.cursor = this.view.hoveredSlot ? 'pointer' : '';
       if (this.view.hoveredSlot !== before) this.assist.hover(this.view.hoveredSlot);
     });
+    root.addEventListener('pointerleave', clearHover);
     root.addEventListener('pointerdown', (e) => {
-      if (!this.active || e.button !== 0) return;
+      if (!this.active || !e.isPrimary || e.button !== 0) return;
+      const target = e.target as HTMLElement;
       // 補助の小窓が開いていれば、外を押したら閉じるだけにする
       if (this.hud.popOpen) {
-        if (!(e.target as HTMLElement).closest('#mtPop, #mtAssist')) this.hud.showPop(null);
+        if (!target.closest('#mtPop, #mtAssist')) this.hud.showPop(null);
         return;
       }
+      if (document.querySelector('.overlay.on') || this.hud.modalOpen || target.closest('button, .mt-end, .mt-cut')) return;
       const p = this.stagePoint(e);
       const s = this.view.handAt(p.x, p.y);
       if (s) this.clickSlot(s);
@@ -362,6 +375,8 @@ export class MatchGame {
     this.endScores = null;
     this.view.handEnabled = false;
     this.view.close();
+    this.hud.reset();
+    this.root.style.cursor = '';
     this.root.innerHTML = '';
   }
 
@@ -389,6 +404,7 @@ export class MatchGame {
       <div class="pr"><div class="pl">牌の数字と読み方</div>${seg('tile', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
       <div class="pr"><div class="pl">対局の補助</div>${seg('lv', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], s.assistLevel)}</div>
       <p class="note">フル: テンパイの印、待ちと残り枚数、ねらえる役、注意<br>ひかえめ: 注意だけ(どちらも「ココアに聞く」を使えます)</p>`);
+    if (!el) return;
     el.querySelectorAll<HTMLElement>('[data-k]').forEach((g) => g.addEventListener('click', (e) => {
       e.stopPropagation();
       const b = (e.target as HTMLElement).closest('button');
@@ -418,15 +434,15 @@ export class MatchGame {
     if (run !== this.run) return never();
     const m = ev.msg;
     let r: Reply | undefined;
-    if (m.qipai) await this.onQipai();
-    else if (m.zimo || m.gangzimo) r = await this.onZimo((m.zimo ?? m.gangzimo)!, !!m.gangzimo, ev.turn);
-    else if (m.dapai) r = await this.onDapai(m.dapai, ev.call);
-    else if (m.fulou) r = await this.onFulou(m.fulou, ev.turn);
-    else if (m.gang) r = await this.onGang(m.gang, !!ev.chankan);
+    if (m.qipai) await this.onQipai(run);
+    else if (m.zimo || m.gangzimo) r = await this.onZimo((m.zimo ?? m.gangzimo)!, !!m.gangzimo, run, ev.turn);
+    else if (m.dapai) r = await this.onDapai(m.dapai, run, ev.call);
+    else if (m.fulou) r = await this.onFulou(m.fulou, run, ev.turn);
+    else if (m.gang) r = await this.onGang(m.gang, !!ev.chankan, run);
     else if (m.kaigang) this.onKaigang(m.kaigang.baopai);
-    else if (m.hule) await this.onHule(m.hule);
-    else if (m.pingju) await this.onPingju(m.pingju);
-    else if (m.jieju) await this.onJieju(m.jieju);
+    else if (m.hule) await this.onHule(m.hule, run);
+    else if (m.pingju) await this.onPingju(m.pingju, run);
+    else if (m.jieju) await this.onJieju(m.jieju, run);
     // メニューなどを開いているあいだは、先へ進めない
     while (document.querySelector('.overlay.on') && run === this.run) await wait(150);
     if (run !== this.run) return never();
@@ -605,7 +621,7 @@ export class MatchGame {
     }
   }
 
-  private async onQipai(): Promise<void> {
+  private async onQipai(run: number): Promise<void> {
     const h = this.human!;
     const b = this.board;
     this.hand++;
@@ -652,10 +668,11 @@ export class MatchGame {
       [1, 2, 3].forEach((v, i) => this.say(v, 'start', 500 + i * 450));
       await this.pause(1900);
     } else await this.pause(1300);
+    if (run !== this.run) return;
     this.quiet = false;
   }
 
-  private async onZimo(z: { l: number; p: string }, rinshan: boolean, turn?: TurnOptions): Promise<Reply | undefined> {
+  private async onZimo(z: { l: number; p: string }, rinshan: boolean, run: number, turn?: TurnOptions): Promise<Reply | undefined> {
     const v = this.vs(z.l);
     if (rinshan) this.view.drawRinshan();
     else this.view.drawFromWall();
@@ -679,10 +696,11 @@ export class MatchGame {
     this.seats[v].drawn = true;
     this.view.setOppDrawn(v, true);
     await this.pause(120);
+    if (run !== this.run) return undefined;
     return undefined;
   }
 
-  private async onDapai(d: { l: number; p: string }, call?: CallOptions): Promise<Reply | undefined> {
+  private async onDapai(d: { l: number; p: string }, run: number, call?: CallOptions): Promise<Reply | undefined> {
     const v = this.vs(d.l);
     const code = d.p.slice(0, 2);
     const riichi = d.p.endsWith('*');
@@ -698,6 +716,7 @@ export class MatchGame {
       if (this.afterLine.delete(v) && !riichi) this.chat(v, 'afterDiscard', 1, { delay: 150 });
     }
     await this.view.addDiscard(v, disc);
+    if (run !== this.run) return undefined;
     if (riichi) {
       this.seats[v].riichi = true;
       this.view.setStick(v, true);
@@ -710,23 +729,29 @@ export class MatchGame {
         const o = this.someone();
         if (o !== null) this.say(o, 'playerRiichi', 500);
         await this.pause(900);
+        if (run !== this.run) return undefined;
       } else {
         this.face(v, 'proud', 2400);
         await this.declare(v, 'リーチ', 'riichi', 'proud', '#e2668a');
+        if (run !== this.run) return undefined;
         // ほかの相手キャラ(リーチしていない人)が1人、驚いて一言
         const o = this.anyCpu([v, ...[1, 2, 3].filter((x) => this.seats[x].riichi)]);
         if (o !== null && this.chat(o, 'otherRiichi', CHAT.otherRiichi, { delay: 150 })) this.face(o, 'surprise', 1600);
-        if (!this.cutinOn(true)) await this.pause(900);
+        if (!this.cutinOn(true)) {
+          await this.pause(900);
+          if (run !== this.run) return undefined;
+        }
       }
     }
     this.refreshPanel(v);
     const r = call ? await this.offerCall(call, { seat: v, code }) : undefined;
+    if (run !== this.run) return undefined;
     // 見送ったあとの様子(フリテンなど)を出す。ロンしたときは局が終わるので出さない
     if (!r?.hule) this.assist.refresh();
     return r;
   }
 
-  private async onFulou(f: { l: number; m: string }, turn?: TurnOptions): Promise<Reply | undefined> {
+  private async onFulou(f: { l: number; m: string }, run: number, turn?: TurnOptions): Promise<Reply | undefined> {
     const v = this.vs(f.l);
     const src = this.lastDiscard;
     if (src >= 0) {
@@ -759,10 +784,11 @@ export class MatchGame {
     }
     this.refreshPanel(v);
     await this.pause(600);
+    if (run !== this.run) return undefined;
     return v === 0 && turn ? this.myTurn(turn) : undefined;
   }
 
-  private async onGang(g: { l: number; m: string }, chankan: boolean): Promise<Reply | undefined> {
+  private async onGang(g: { l: number; m: string }, chankan: boolean, run: number): Promise<Reply | undefined> {
     const v = this.vs(g.l);
     const s = this.seats[v];
     const meld = toMeld(g.m);
@@ -785,8 +811,9 @@ export class MatchGame {
       this.hud.callout(v, 'カン');
     }
     await this.pause(600);
-    if (!chankan) return undefined;
+    if (run !== this.run || !chankan) return undefined;
     const r = await this.offerCall({ ron: true, chi: [], pon: [], kan: [] }, meld.added ? { seat: null, code: meld.added } : undefined);
+    if (run !== this.run) return undefined;
     if (!r?.hule) this.assist.refresh();
     return r;
   }
@@ -1047,7 +1074,7 @@ export class MatchGame {
     }
   }
 
-  private async onHule(h: HuleMsg): Promise<void> {
+  private async onHule(h: HuleMsg, run: number): Promise<void> {
     const v = this.vs(h.l);
     const from = h.baojia == null ? null : this.vs(h.baojia);
     this.quiet = true;
@@ -1067,8 +1094,10 @@ export class MatchGame {
     const word = from === null ? 'ツモ' : 'ロン';
     if (v === 0) this.hud.flash(word, '#ee9d4c');
     else await this.declare(v, word, from === null ? 'tsumo' : 'ron', 'smile', '#ee9d4c');
+    if (run !== this.run) return;
     this.reactToWin(v, from);
     await this.pause(v !== 0 && this.cutinOn(false) ? 1700 : 1900);
+    if (run !== this.run) return;
     const before = [0, 1, 2, 3].map((o) => this.board.defen[o]);
     const delta = [0, 1, 2, 3].map((o) => h.fenpei[this.lOf(o)]);
     const head = `<div class="res-head"><b>${this.names[v]}</b>の${from === null ? 'ツモ' : `ロン<small>(${this.names[from]}から)</small>`}</div>`;
@@ -1081,10 +1110,12 @@ export class MatchGame {
     // 自分のあがりは記録する。初めての役があれば、結果のあとにココアが一言
     const fresh = v === 0 ? recordWin(h.hupai) : [];
     await this.hud.showPanel('あがり', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
+    if (run !== this.run) return;
     this.endScores = before.map((b, o) => b + delta[o]);
     this.refreshPanel(-1);
     if (fresh.length) {
       const icon = await iconHtml('cocoa', 'smile');
+      if (run !== this.run) return;
       const names = fresh.map((k) => `<b>${recordLabel(k)}</b>`).join('・');
       // ココアは、いちばんまれな役についてひとこと
       const say = firstYakuComment(fresh[fresh.length - 1]).replace(/\n/g, '<br>');
@@ -1093,7 +1124,7 @@ export class MatchGame {
     }
   }
 
-  private async onPingju(p: { name: string; shoupai: string[]; fenpei: number[] }): Promise<void> {
+  private async onPingju(p: { name: string; shoupai: string[]; fenpei: number[] }, run: number): Promise<void> {
     this.quiet = true;
     this.relieved = -1;
     this.turnWait = null;
@@ -1105,6 +1136,7 @@ export class MatchGame {
     const o = this.someone();
     if (o !== null) this.say(o, 'ryukyoku', 400);
     await this.pause(1800);
+    if (run !== this.run) return;
     const before = [0, 1, 2, 3].map((o) => this.board.defen[o]);
     const delta = [0, 1, 2, 3].map((o) => p.fenpei[this.lOf(o)]);
     const tenpai = (o: number): boolean => !!p.shoupai[this.lOf(o)];
@@ -1115,18 +1147,21 @@ export class MatchGame {
     const hands = [0, 1, 2, 3].filter(tenpai).map((o) => `<div class="tp"><span class="nm">${this.names[o]}</span>${this.handHtml(p.shoupai[this.lOf(o)], false)}</div>`).join('');
     const body = `<div class="mt-res"><p class="note">${note}</p>${hands}${this.scoreRows(before, delta, (o) => `<span class="tag ${tenpai(o) ? 'on' : ''}">${tenpai(o) ? 'テンパイ' : 'ノーテン'}</span>`)}</div>`;
     await this.hud.showPanel('流局', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
+    if (run !== this.run) return;
     this.endScores = before.map((b, o) => b + delta[o]);
     this.refreshPanel(-1);
   }
 
-  private async onJieju(paipu: Paipu): Promise<void> {
+  private async onJieju(paipu: Paipu, run: number): Promise<void> {
     await this.pause(300);
+    if (run !== this.run) return;
     const order = [0, 1, 2, 3].sort((a, b) => paipu.rank[a] - paipu.rank[b]);
     // 順位に合わせた顔: 1位は笑顔、4位は困り顔
     for (let o = 1; o < 4; o++) this.face(o, paipu.rank[o] === 1 ? 'smile' : paipu.rank[o] === 4 ? 'trouble' : 'normal');
     // 順位ごとの一言。結果の箱に重ならないよう、箱を出す前に見せる
     [1, 2, 3].forEach((o, i) => this.say(o, paipu.rank[o] === 1 ? 'rank1' : paipu.rank[o] === 4 ? 'rank4' : 'mid', i * 350));
     await this.pause(2300);
+    if (run !== this.run) return;
     const rows = order.map((o) => `<div class="row rank${paipu.rank[o]}"><span class="rk">${paipu.rank[o]}位</span><span class="nm">${this.names[o]}</span><span class="sc after">${paipu.defen[o]}</span></div>`).join('');
     const mine = paipu.rank[0];
     recordGame(mine);
@@ -1140,6 +1175,7 @@ export class MatchGame {
       { id: 'title', label: 'タイトルへ' },
       { id: 'again', label: 'もう一度', primary: true },
     ]);
+    if (run !== this.run) return;
     if (id === 'again' && this.setup) void this.start(this.setup);
     else this.onExit?.();
   }

@@ -156,6 +156,7 @@ button { font-family: inherit; cursor: pointer; }
   animation: petalSpin 9s linear infinite;
 }
 .msg .name::before { left: 22px; } .msg .name::after { right: 22px; animation-direction: reverse; }
+.msg:not(.on) .name::before, .msg:not(.on) .name::after { animation-play-state: paused; }
 [data-w-tab-flowers="0"] .msg .name::before, [data-w-tab-flowers="0"] .msg .name::after { display: none; }
 @keyframes petalSpin { to { rotate: 360deg; } }
 /* 話す人が替わったとき、名札を小さく弾ませる */
@@ -235,8 +236,10 @@ button { font-family: inherit; cursor: pointer; }
   -webkit-mask: var(--flower-cut) center / contain no-repeat; mask: var(--flower-cut) center / contain no-repeat;
   transition: rotate .4s;
 }
-.choice:hover { transform: scale(1.03) translateY(-2px); background: #fff; box-shadow: 0 12px 28px rgba(80,50,70,.2); }
-.choice:hover::before { rotate: 72deg; }
+@media (hover: hover) {
+  .choice:hover { transform: scale(1.03) translateY(-2px); background: #fff; box-shadow: 0 12px 28px rgba(80,50,70,.2); }
+  .choice:hover::before { rotate: 72deg; }
+}
 .choice:active { transform: scale(.98) translateY(3px); }
 /* 卓の場面では、牌をかくさないよう横一列にして下に置く */
 .mode3d .choices { top: 590px; flex-direction: row; justify-content: center; gap: 28px; }
@@ -257,7 +260,7 @@ button { font-family: inherit; cursor: pointer; }
   box-shadow: 0 4px 14px rgba(80,50,70,.14); transition: transform .12s, background .12s, box-shadow .12s;
 }
 .topbar button svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.topbar button:hover { transform: translateY(-2px); background: #fff; box-shadow: 0 7px 18px rgba(80,50,70,.18); }
+@media (hover: hover) { .topbar button:hover { transform: translateY(-2px); background: #fff; box-shadow: 0 7px 18px rgba(80,50,70,.18); } }
 .topbar button:active { transform: translateY(2px); }
 .topbar button.active { background: var(--lav); color: #fff; box-shadow: 0 5px 16px rgba(130,90,145,.28); }
 
@@ -384,13 +387,13 @@ button { font-family: inherit; cursor: pointer; }
 .menu button:nth-child(1) { animation-delay: .5s; } .menu button:nth-child(2) { animation-delay: .56s; } .menu button:nth-child(3) { animation-delay: .62s; }
 .menu button:nth-child(4) { animation-delay: .68s; } .menu button:nth-child(5) { animation-delay: .74s; } .menu button:nth-child(6) { animation-delay: .8s; }
 .menu button svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.menu button:hover:not(:disabled) { transform: scale(1.035) translateY(-3px); filter: brightness(1.03); box-shadow: 0 12px 28px rgba(80,50,70,.2); }
+@media (hover: hover) { .menu button:hover:not(:disabled) { transform: scale(1.035) translateY(-3px); filter: brightness(1.03); box-shadow: 0 12px 28px rgba(80,50,70,.2); } }
 .menu button:active:not(:disabled) { transform: scale(.98) translateY(3px); }
 .menu button.main { background: var(--lav); color: #fff; box-shadow: 0 8px 24px rgba(130,90,145,.3); }
 .menu button.main::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.7), transparent); animation: shine 2.8s infinite; }
 /* ほかのボタンは、指を乗せたときに一度だけ光る */
 .menu button:not(.main)::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.9), transparent); }
-.menu button:not(.main):hover:not(:disabled)::after { animation: shineOnce .7s ease-out both; }
+@media (hover: hover) { .menu button:not(.main):hover:not(:disabled)::after { animation: shineOnce .7s ease-out both; } }
 @keyframes shineOnce { from { left: -40%; } to { left: 120%; } }
 .menu button:disabled { filter: grayscale(.5) opacity(.6); cursor: default; }
 .menu .badge { position: absolute; right: 26px; top: 6px; background: var(--ui-ink); color: #fff; font-size: 22px; padding: 1px 16px; border-radius: 999px; }
@@ -451,15 +454,15 @@ button { font-family: inherit; cursor: pointer; }
 [data-w-tab-flowers="0"] .panel h2::before, [data-w-tab-flowers="0"] .panel h2::after,
 [data-w-tab-flowers="0"] .mt-end h3::before, [data-w-tab-flowers="0"] .mt-end h3::after { display: none; }
 /* 影が切れないよう、スクロール領域の内側に余白を取る */
-.panel .body { overflow-y: auto; flex: 1; padding: 12px 22px 12px 12px; font-size: 32px; line-height: 1.6; color: var(--ink); }
+.panel .body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; flex: 1; padding: 12px 22px 12px 12px; font-size: 32px; line-height: 1.6; color: var(--ink); }
 .panel .body::-webkit-scrollbar { width: 16px; } .panel .body::-webkit-scrollbar-thumb { background: var(--lav-line); border-radius: 8px; }
 .panel .foot { display: flex; justify-content: center; gap: 24px; margin-top: 30px; }
 /* ボタン。上のボタンと同じ内側ボーダーなしのカプセル型。大事なほうはラベンダーで塗る */
 .btn { height: 86px; padding: 0 64px; border-radius: 999px; border: none; background: #fff; font-size: 35px; font-weight: 800; color: var(--ui-ink); white-space: nowrap; box-shadow: 0 5px 16px rgba(80,50,70,.14); transition: transform .12s, background .12s, box-shadow .12s; }
-.btn:hover:not(:disabled) { transform: translateY(-2px); background: #fff; box-shadow: 0 8px 20px rgba(80,50,70,.19); }
+@media (hover: hover) { .btn:hover:not(:disabled) { transform: translateY(-2px); background: #fff; box-shadow: 0 8px 20px rgba(80,50,70,.19); } }
 .btn:active:not(:disabled) { transform: translateY(3px); }
 .btn.primary { background: var(--lav); color: #fff; box-shadow: 0 6px 18px rgba(130,90,145,.28); }
-.btn.primary:hover:not(:disabled) { background: #b28cbb; }
+@media (hover: hover) { .btn.primary:hover:not(:disabled) { background: #b28cbb; } }
 .btn.warn { background: #ffeae6; color: #c0392b; }
 .btn:disabled { filter: grayscale(.5) opacity(.55); cursor: default; }
 .row { display: flex; align-items: center; justify-content: space-between; padding: 18px 8px; border-bottom: 3px solid var(--ui-sep); gap: 30px; }
@@ -468,7 +471,7 @@ button { font-family: inherit; cursor: pointer; }
 /* 選ぶボタンの組。説明が長くても縮めず、ボタンの字は折り返さない(説明のほうを折り返す) */
 .seg { display: flex; gap: 10px; flex: none; }
 .seg button { height: 66px; padding: 0 30px; border-radius: 999px; border: none; background: #fff; box-shadow: 0 3px 10px rgba(80,50,70,.11); font-size: 28px; font-weight: 800; color: var(--ui-ink); white-space: nowrap; transition: transform .1s, background .12s; }
-.seg button:hover:not(.sel) { background: #fff; transform: translateY(-1px); }
+@media (hover: hover) { .seg button:hover:not(.sel) { background: #fff; transform: translateY(-1px); } }
 .seg button.sel { background: var(--lav); color: #fff; box-shadow: 0 4px 12px rgba(130,90,145,.26); }
 .log-item { padding: 12px 6px; border-bottom: 3px solid var(--ui-sep); white-space: pre-wrap; font-size: 32px; display: flex; }
 .log-item .who { flex: 0 0 200px; font-weight: 800; }
@@ -489,8 +492,10 @@ button { font-family: inherit; cursor: pointer; }
   background: var(--lav-line); -webkit-mask: var(--flower-cut) center / contain no-repeat; mask: var(--flower-cut) center / contain no-repeat;
   transition: rotate .4s;
 }
-.chap:hover:not(:disabled) { background: #fff; transform: translateY(-2px); box-shadow: 0 8px 18px rgba(80,50,70,.16); }
-.chap:hover:not(:disabled)::before { rotate: 72deg; }
+@media (hover: hover) {
+  .chap:hover:not(:disabled) { background: #fff; transform: translateY(-2px); box-shadow: 0 8px 18px rgba(80,50,70,.16); }
+  .chap:hover:not(:disabled)::before { rotate: 72deg; }
+}
 .chap:disabled { filter: grayscale(.5) opacity(.55); cursor: default; }
 .chap .st { font-size: 26px; color: var(--brown2); }
 .chap.mid { justify-content: center; padding: 0 92px; }
@@ -540,7 +545,7 @@ button { font-family: inherit; cursor: pointer; }
 /* 左端の切り替え(内側ボーダーなしの白角丸) */
 .mt-side { position: absolute; left: 50px; top: 500px; display: flex; flex-direction: column; gap: 14px; }
 .mt-side button { width: 96px; height: 84px; border-radius: 26px; border: none; background: rgba(255,255,255,.94); box-shadow: 0 5px 14px rgba(80,50,70,.16); color: var(--ui-ink); font-size: 19px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: transform .12s, background .12s; }
-.mt-side button:hover { transform: translateY(-2px); background: #fff; }
+@media (hover: hover) { .mt-side button:hover { transform: translateY(-2px); background: #fff; } }
 .mt-side button:active { transform: translateY(2px); }
 .mt-side svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -612,7 +617,7 @@ button { font-family: inherit; cursor: pointer; }
 .mt-act { position: relative; overflow: hidden; height: 86px; min-width: 210px; padding: 0 40px; border-radius: 999px; border: none; color: #fff; font-size: 40px; font-weight: 800; letter-spacing: .06em; transition: transform .12s; animation: actIn .32s cubic-bezier(.3,1.6,.5,1) both; }
 .mt-act:not(.pass)::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.75), transparent); animation: shine 2.4s .4s infinite; }
 .mt-act:not(.pass)::before { content: "✦"; position: absolute; left: 16px; top: 8px; font-size: 18px; color: rgba(255,255,255,.9); text-shadow: none; }
-.mt-act:hover { transform: translateY(-3px); }
+@media (hover: hover) { .mt-act:hover { transform: translateY(-3px); } }
 .mt-act:active { transform: translateY(3px); }
 .mt-act.riichi { background: #e87296; box-shadow: 0 8px 22px rgba(180,60,100,.32); }
 .mt-act.win { background: #ee9d4c; box-shadow: 0 8px 22px rgba(180,100,30,.32); }
@@ -793,7 +798,7 @@ button { font-family: inherit; cursor: pointer; }
 .fs-opt .note { font-size: 19px; line-height: 1.4; color: var(--brown2); font-weight: 500; }
 .fs-char { position: relative; width: 196px; padding: 18px 0 12px; border-radius: 32px; border: none; background: #fff; box-shadow: 0 5px 16px rgba(80,50,70,.12);
   display: flex; flex-direction: column; align-items: center; gap: 10px; transition: transform .15s, box-shadow .15s; }
-.fs-char:hover { transform: translateY(-3px); }
+@media (hover: hover) { .fs-char:hover { transform: translateY(-3px); } }
 .fs-char .icon { width: 128px; height: 128px; transition: filter .2s; }
 .fs-char:not(.sel) .icon { filter: grayscale(.4) opacity(.75); }
 .fs-char .nm { font-size: 30px; font-weight: 800; color: var(--ink); }
@@ -847,7 +852,7 @@ button { font-family: inherit; cursor: pointer; }
 .ct-row { margin-top: 8px; }
 .ct-cell { position: relative; width: 104px; height: 104px; padding: 0; border: none; border-radius: 50%; background: none; display: flex; align-items: center; justify-content: center; }
 .ct-cell .icon { width: 94px; height: 94px; border-width: 5px; font-size: 40px; box-shadow: 0 0 0 3px rgba(107,74,52,.2); }
-.ct-cell:hover .icon { transform: scale(1.05); }
+@media (hover: hover) { .ct-cell:hover .icon { transform: scale(1.05); } }
 .ct-cell.sel::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 5px solid var(--pink2); box-shadow: 0 0 14px rgba(226,102,138,.6); pointer-events: none; }
 .ct-cell.done::before { content: "✓"; position: absolute; right: 2px; bottom: 2px; z-index: 1; width: 30px; height: 30px; border-radius: 50%; background: #6fc08a; color: #fff; font-size: 20px; font-weight: 800; line-height: 30px; border: 3px solid #fff; }
 .ct-cell.none { opacity: .4; pointer-events: none; }

@@ -8,7 +8,9 @@ function ac(): AudioContext | null {
   if (!save.settings.sound) return null;
   try {
     if (!ctx) {
-      ctx = new AudioContext();
+      const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      ctx = new AudioCtx();
       master = ctx.createGain();
       master.gain.value = 0.5;
       master.connect(ctx.destination);
@@ -152,6 +154,7 @@ export function playBgm(name: string): void {
 // スマホでは鳴らないままになることがある。そこで、操作のたびに、出口を用意し直し、止まったままの BGM を鳴らし直す。
 // 指のタップで「操作」と認められるのは、押したときではなく離したとき(touchend、pointerup、click)
 function unlock(): void {
+  if (!save.settings.sound) return;
   ac();
   if (bgm && bgm.paused) bgm.play().catch(() => { /* ファイルが無い、または再生不可 */ });
 }
@@ -161,4 +164,10 @@ export function stopBgm(): void {
     bgm.pause();
     bgm = null;
   }
+}
+
+/** 音の設定をOFFにしたとき、鳴っているBGMとAudioContextを止める */
+export function stopAudio(): void {
+  stopBgm();
+  if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
 }

@@ -153,7 +153,9 @@ export function boot(): { resume: boolean } {
 /** いまいる場所を控える。会話の途中なら、続きからの場所(save.progress)もいっしょに */
 export function mark(where: Run['where']): void {
   const place = where === 'novel' ? save.progress : null;
-  run = { where, place, t: Date.now(), build: BUILD, lost: run.lost && where !== 'title', auto: run.auto };
+  // 自動復帰した場所から進んだ(または別画面へ移った)ら、連続読み直し判定用の印を外す
+  const auto = where === 'novel' && same(run.auto, place) ? run.auto : null;
+  run = { where, place, t: Date.now(), build: BUILD, lost: run.lost && where !== 'title', auto };
   write(session, RUN_KEY, run);
   write(local, LAST_KEY, run);
 }

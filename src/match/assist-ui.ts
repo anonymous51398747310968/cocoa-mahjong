@@ -132,12 +132,12 @@ export class AssistUi {
       // 自分の番: 捨てるとテンパイになる牌
       this.hints.clear();
       for (const d of tenpaiDiscards(ctx, this.turnOpts.dapai)) this.hints.set(d.p.replace('_', ''), d);
+      const yk = lv === 'full' || (!sp.menqian && !this.hints.size) ? yakuHints(ctx) : [];
       if (lv === 'full') {
-        const yk = yakuHints(ctx);
         if (yk.length) parts.push(this.yakuHtml(yk));
         if (this.hints.size && !sp.lizhi) parts.push('<div class="sec"><p class="hint">「テンパイ」の牌を捨てると<br>あと1枚であがれる形になります</p></div>');
       }
-      if (!sp.menqian && !yakuHints(ctx).length && !this.hints.size) warns.push(NO_YAKU_FOUND);
+      if (!sp.menqian && !yk.length && !this.hints.size) warns.push(NO_YAKU_FOUND);
     } else if (sp._zimo) {
       // 捨てた直後で、盤面にはまだ捨てた牌が残っている。捨てた知らせが届いてから描き直す
       this.hints.clear();
@@ -146,8 +146,8 @@ export class AssistUi {
     } else {
       this.hints.clear();
       const t = tenpaiNow(ctx);
+      const yk = lv === 'full' || (!t && !sp.menqian) ? yakuHints(ctx) : [];
       if (lv === 'full') {
-        const yk = yakuHints(ctx);
         if (yk.length) parts.push(this.yakuHtml(yk));
         if (t) parts.push(`<div class="sec line"><div class="hd">待ち</div><div>${this.tiles(t.waits)}</div></div>`);
       }
@@ -164,7 +164,7 @@ export class AssistUi {
           else if (t.waits.some((w) => w.yakuTsumo)) warns.push(['役なし', 'ロンはできません。\nツモならあがれます']);
           else warns.push(['役なし', 'このままではあがれません']);
         }
-      } else if (!sp.menqian && !yakuHints(ctx).length) warns.push(NO_YAKU_FOUND);
+      } else if (!sp.menqian && !yk.length) warns.push(NO_YAKU_FOUND);
     }
     for (const [hd, body] of warns) parts.push(`<div class="warn"><b>${esc(hd)}</b>${esc(body).replace(/\n/g, '<br>')}</div>`);
     this.h.hud.setInfo(parts.join(''));

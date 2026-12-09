@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sfx } from './audio';
 import { canvasFont } from './fonts';
-import { TD, TH, TW, makeTile, tileOrder, type TileObj } from './tiles';
+import { TD, TH, TW, disposeTree, makeTile, tileOrder, type TileObj } from './tiles';
 
 type Ease = (t: number) => number;
 const linear: Ease = (t) => t;
@@ -310,6 +310,7 @@ export class Field {
       stick.position.lerpVectors(from, dest, e);
       stick.scale.setScalar(1 - 0.85 * e);
     }, easeOut).then(() => {
+      disposeTree(stick);
       stick.removeFromParent();
       this.drawPanel();
     });

@@ -1,6 +1,7 @@
 // 対局の結果の箱を、めったに出ない形で出して撮る(役の多いあがり、役満、カンの入った手、4人テンパイの流局、終局)。
 // 使い方: node scripts/shot.mjs dist/index.html x ./flow-match-panels.mjs
 // 名札(見出し)の上から箱の下までが画面(1080)に収まらなければ NG を出す。
+// 結果を出す関数には、いまの対局の番号(m.run)も渡す(やめた対局の続きは何もしない作りのため)。
 export default async function (page, shot) {
   await page.evaluate(() => {
     const g = window.__game;
@@ -55,7 +56,7 @@ export default async function (page, shot) {
         { name: '一盃口', fanshu: 1 }, { name: 'ドラ', fanshu: 2 }, { name: '赤ドラ', fanshu: 1 }, { name: '裏ドラ', fanshu: 2 }],
       // 1本場・リーチ棒1本(「リーチ棒・本場 +1300」が出る)
       fenpei: [0, 0, 0, 0].map((_, i) => (i === m.human.seat ? 49300 : -16100)),
-    });
+    }, m.run);
   });
   await check('hule-many');
 
@@ -72,7 +73,7 @@ export default async function (page, shot) {
       fu: 70, fanshu: 3, defen: 8000,
       hupai: [{ name: '役牌 白', fanshu: 1 }, { name: '自風 北', fanshu: 1 }, { name: 'ドラ', fanshu: 1 }],
       fenpei: f,
-    });
+    }, m.run);
   });
   await check('hule-kan');
 
@@ -87,23 +88,25 @@ export default async function (page, shot) {
       damanguan: 2, defen: 96000,
       hupai: [{ name: '国士無双十三面', fanshu: '**' }],
       fenpei: f,
-    });
+    }, m.run);
   });
   await check('hule-yakuman');
 
   // 4人テンパイの流局(鳴きあり)
   await page.evaluate(() => {
-    void window.__game.match.onPingju({
+    const m = window.__game.match;
+    void m.onPingju({
       name: '荒牌平局',
       shoupai: ['m123p456s789z11z2', 'm55,z111=,p5550,s777=7', 'p123456789s11s2', 'm1112345678999'],
       fenpei: [0, 0, 0, 0],
-    });
+    }, m.run);
   });
   await check('pingju-4');
 
   // 1人テンパイの流局
   await page.evaluate(() => {
-    void window.__game.match.onPingju({ name: '荒牌平局', shoupai: ['', 'm123p456s789z11z2', '', ''], fenpei: [-1000, 3000, -1000, -1000] });
+    const m = window.__game.match;
+    void m.onPingju({ name: '荒牌平局', shoupai: ['', 'm123p456s789z11z2', '', ''], fenpei: [-1000, 3000, -1000, -1000] }, m.run);
   });
   await check('pingju-1');
 
@@ -112,7 +115,7 @@ export default async function (page, shot) {
     const m = window.__game.match;
     m.onExit = () => {};
     // 1人が0点を下回って途中で終わった形(そのわけが出る)
-    void m.onJieju({ rank: [2, 1, 4, 3], defen: [27300, 51200, -1100, 22600], point: [] });
+    void m.onJieju({ rank: [2, 1, 4, 3], defen: [27300, 51200, -1100, 22600], point: [] }, m.run);
   });
   await page.waitForSelector('#mtEnd.on');
   await page.waitForTimeout(600);
