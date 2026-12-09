@@ -66,7 +66,7 @@ mountCurtain(stage, $('overlay'));
 /** 3D が使えないブラウザでは、真っ黒な画面のまま止まらないよう、理由と直し方を出して止める */
 function makeTable(): Table {
   try {
-    return new Table($<HTMLCanvasElement>('three'));
+    return new Table($<HTMLCanvasElement>('three'), LITE);
   } catch (e) {
     $('app').innerHTML = `<div class="nogl"><b>3Dの表示が使えないため、ゲームを始められません。</b>
 <p>ブラウザの設定で「ハードウェア アクセラレーション」(グラフィック アクセラレーション)をオンにしてから、開き直してください。</p></div>`;
@@ -102,8 +102,11 @@ function typing(): boolean {
 let bufTimer = 0;
 let bufSized = false;
 function sizeTable(s: number): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const apply = (): void => { bufTimer = 0; table.resize(1920 * s * dpr, 1080 * s * dpr); };
+  const dpr = Math.min(window.devicePixelRatio || 1, LITE ? 1.5 : 2);
+  const apply = (): void => {
+    bufTimer = 0;
+    if (!typing()) table.resize(1920 * s * dpr, 1080 * s * dpr);
+  };
   window.clearTimeout(bufTimer);
   if (!bufSized) { bufSized = true; apply(); return; }
   bufTimer = window.setTimeout(apply, 250);
@@ -120,7 +123,8 @@ function fit(): void {
   const s = turn ? Math.min(vh / 1920, vw / 1080) : Math.min(vw / 1920, vh / 1080);
   stage.style.transform = `${turn ? 'rotate(90deg) ' : ''}scale(${s}) translate(-50%, -50%)`;
   // キーボードが出ているあいだは、3Dの絵の大きさを変えない(閉じたら、もとの大きさに戻るだけなので)
-  if (!kb || !bufSized) sizeTable(s);
+  if (!kb) sizeTable(s);
+  else { window.clearTimeout(bufTimer); bufTimer = 0; }
 }
 let fitRaf = 0;
 function scheduleFit(): void {

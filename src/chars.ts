@@ -46,6 +46,7 @@ const cache = new Map<string, Promise<string | null>>();
  * 読んだ絵を持っておく。手放すと、ブラウザが読んだ中身を捨て、あとで <img> や背景に使うときに
  * もう一度読みに行くことがある(先読みしたのに、初めて出る立ち絵が遅れる)
  */
+// PCの章先読み専用。スマホではURLの成否だけ覚え、使い終えた画像をこの表に残さない。
 const held = new Map<string, HTMLImageElement>();
 
 /**
@@ -77,9 +78,9 @@ const LITE_SET = new Set<string>(typeof __LITE_FILES__ === 'undefined' ? [] : __
 function load(url: string, decode: boolean): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
-    held.set(url, img);
+    if (decode) held.set(url, img);
     img.onload = () => {
-      // 絵をほどき終えてから使う(差し替えたときに一瞬空になるのを防ぐ)。軽い読み方では、出す直前にほどく(heldImage)
+      // 絵をほどき終えてから使う(差し替えたときに一瞬空になるのを防ぐ)。軽い読み方では、画面に置く img を出す直前にほどく
       if (decode) void img.decode().catch(() => undefined).then(() => resolve(url));
       else resolve(url);
     };
@@ -98,11 +99,6 @@ function probe(url: string): Promise<string | null> {
   } else p = load(url, true);
   cache.set(url, p);
   return p;
-}
-
-/** 読んで持っている絵(probe が返した URL のもの)。無ければ undefined */
-export function heldImage(url: string): HTMLImageElement | undefined {
-  return held.get(url);
 }
 
 /** 表情つきの立ち絵。無い表情は通常の絵で代用し、それも無ければ null */
