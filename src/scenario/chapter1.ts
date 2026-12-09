@@ -60,23 +60,23 @@ export const chapter1: Chapter = {
     pick('「5のマンズ」をえらんでね', ['m5'], [
       cocoa('おしい！\n「五」と「萬」が書いてある牌を探してみて。'),
     ]),
-    cocoa('正解！　バッチリだね！', { emote: 'heart' }),
+    cocoa('正解！　バッチリだね！', { face: 'smile', emote: 'heart', jump: true }),
 
     scene('pin', onTable),
     three('focus', { row: 1 }),
     cocoa('次は2列目！\n丸がいっぱい描いてあるよね。'),
-    rize('射撃の的みたいだな。'),
+    rize('射撃の的みたいだな。', { emote: 'sparkle' }),
     cocoa('この丸い模様の牌は\n「[筒子|ピンズ]」って呼ぶよ。'),
     term('pinzu'),
     cocoa('ピンポン玉みたいに丸いから「ピンズ」！\n覚えやすいでしょ？\n丸の数がそのまま数字なんだよ。'),
     chino('丸が7つなら「7のピンズ」ですね。'),
     cocoa('チノちゃんのみこみが早い！\nさすが私の妹！', { emote: 'sparkle' }),
-    chino('妹じゃありません。'),
+    chino('妹じゃないです。'),
     cocoa('それじゃあ問題！\n「8のピンズ」をえらんでみて。'),
     pick('「8のピンズ」をえらんでね', ['p8'], [
       cocoa('丸の数を数えてみて！\n8つあるのはどれかな？'),
     ]),
-    cocoa('お見事！　どんどんいこう！', { emote: 'note' }),
+    cocoa('お見事！　その調子でどんどんいこう！', { face: 'smile', emote: 'note' }),
 
     scene('sou', onTable),
     three('focus', { row: 2 }),
@@ -98,7 +98,7 @@ export const chapter1: Chapter = {
     pick('「6のソーズ」をえらんでね', ['s6'], [
       cocoa('竹の本数を数えてみて！\n6本あるのはどれかな？'),
     ]),
-    cocoa('大正解！\n数えるのももう慣れてきたね。', { emote: 'heart' }),
+    cocoa('大正解！\n数えるのももうお手のものだね！', { face: 'smile', emote: 'heart', jump: true }),
 
     scene('suhai', onTable),
     three('focus', { rows: [0, 1, 2] }),
@@ -114,7 +114,7 @@ export const chapter1: Chapter = {
       cocoa('丸い模様の牌の名前、思い出せるかな？\nピンポン玉みたいに丸いから……？'),
     ]),
     three('focus', { rows: [0, 1, 2] }),
-    cocoa('せいかーい！　バッチリ覚えてたね！', { emote: 'note' }),
+    cocoa('せいかーい！　バッチリ覚えてたね！', { face: 'smile', emote: 'note', jump: true }),
 
     scene('ji', onTable),
     three('focus', { row: 3 }),
@@ -135,9 +135,9 @@ export const chapter1: Chapter = {
     term('sangenpai'),
     three('hl', { codes: ['z5'] }),
     chino('ココアさん。\nこの牌だけ何も描いてありません。'),
-    chino('……不良品でしょうか。', { emote: 'question' }),
-    cocoa('ううん、それで合ってるの！\n字牌でこの子だけは何も書いてないの。\nまっしろだから「白」だよ。'),
-    rize('潔いな。なんだか嫌いじゃないぞ。'),
+    chino('……不良品でしょうか。', { face: 'trouble', emote: 'question' }),
+    cocoa('ううん、それで合ってるの！\n字牌でこの子だけは何も書いてないの。\nまっしろだから「白」だよ。', { face: 'smile' }),
+    rize('潔いな。なんだか嫌いじゃないぞ。', { face: 'smile' }),
     three('hl', { codes: [] }),
     cocoa('字牌は7種類だけだから\nすぐ仲良くなれるよ。'),
     three('focus', {}),
@@ -146,7 +146,7 @@ export const chapter1: Chapter = {
     pick('「1のソーズ」をえらんでね', ['s1'], [
       cocoa('竹の仲間なのに竹じゃない絵の牌だよ。\n上から3列目を探してみて！'),
     ]),
-    cocoa('大正解！\n鳥さんとはもうお友だちだね。', { emote: 'heart' }),
+    cocoa('大正解！\n鳥さんとはもうお友だちだね！', { face: 'smile', emote: 'heart', jump: true }),
 
     scene('four', onTable),
     three('focus', {}),
@@ -162,7 +162,7 @@ export const chapter1: Chapter = {
       cocoa('マンズは9種類。\nそれぞれが4枚ずつあるから……？'),
     ]),
     cocoa('正解！　9種類×4枚で36枚！\nえへへ、私けっこう暗算が得意なんだよ！', { emote: 'sparkle' }),
-    chino('そこだけは本当にすごいですよね……'),
+    chino('そこだけは本当にすごいですよね……', { emote: 'dots' }),
 
     scene('yomi', [...cafe, three('mat'), { t: 'mode3d', on: true }]),
     three('lay', ALL),
@@ -191,33 +191,34 @@ export const chapter1: Chapter = {
     pick('「7のソーズ」をえらんでね', ['s7'], [
       cocoa('ソーズは竹の絵の牌だよ。\n竹の本数を数えてみて！'),
     ]),
-    cocoa('いい調子！　じゃあ第2問！\n字牌の「白」はどれだったかな？'),
+    cocoa('いい調子！　さっそく第2問！\n字牌の「白」はどれだったかな？', { face: 'smile', emote: 'note' }),
     pick('「白」をえらんでね', ['z5'], [
       cocoa('「白」はまっしろな牌だったよね。\n一番下の列を見てみて！'),
     ]),
-    chino('不良品ではありませんでしたね。'),
+    chino('不良品ではありませんでしたね。', { face: 'smile' }),
     cocoa('ふふっ、第3問いくよ！\n「2のピンズ」をえらんでね。', { face: 'smile' }),
     pick('「2のピンズ」をえらんでね', ['p2'], [
       cocoa('ピンズは丸い模様の牌！\n丸が2つの牌を探してね。'),
     ]),
-    cocoa('はやいね〜！　第4問！\n「三元牌」をどれか1つえらんでね。', { face: 'smile' }),
+    cocoa('はやいね〜！　じゃあ第4問！\n「三元牌」をどれか1つえらんでね。', { face: 'smile', emote: 'sparkle' }),
     pick('「三元牌」を1つえらんでね', ['z5', 'z6', 'z7'], [
       cocoa('三元牌は字牌の右側の3つ。\n白・發・中だよ！'),
     ]),
-    rize('3つの特別な牌、よく見極めたな。'),
+    rize('よし、3つの特別な牌を見極めたな！', { face: 'smile' }),
     cocoa('あと2問！　第5問！\n「9のマンズ」をえらんでね。'),
     pick('「9のマンズ」をえらんでね', ['m9'], [
       cocoa('マンズは「萬」の字がある牌だよ。\n漢数字の「九」を探してみて！'),
     ]),
-    cocoa('最後の問題！\n麻雀で使う牌は全部で何枚だったかな？'),
+    cocoa('大正解！　漢数字もバッチリだね！', { face: 'smile', emote: 'sparkle' }),
+    cocoa('さあ最後の問題！\n麻雀で使う牌は全部で何枚だったかな？', { face: 'proud' }),
     quiz(['34枚', '108枚', '◎136枚'], [
       cocoa('牌は34種類。\nそれぞれが4枚ずつあったよね。'),
     ]),
     { t: 'assist', mode: 'restore' },
     se('fanfare'),
-    cocoa('全問クリア！\n{n}、すごいよ〜！', { emote: 'heart' }),
-    chino('おめでとうございます。\nよく覚えましたね。'),
-    rize('見事だ。\n初日の特訓としては上出来だな！'),
+    cocoa('全問クリア！\n{n}、すごいよ〜！', { face: 'smile', emote: 'heart', jump: true }),
+    chino('おめでとうございます。\nこんなに早く覚えるなんてすごいです。', { face: 'smile' }),
+    rize('見事だ。\n初日の特訓としては上出来だな！', { face: 'proud', emote: 'sparkle' }),
 
     scene('table', onTable),
     cocoa('がんばったごほうびに\nいいものを見せてあげる！', { face: 'smile' }),

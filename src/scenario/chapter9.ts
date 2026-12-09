@@ -136,6 +136,7 @@ export const chapter9: Chapter = {
       cocoa('一番右を見て！　1枚だけポツンと浮いている\n風牌の「西」があるよ！'),
     ]),
     discard(0, 'z3'),
+    cocoa('ナイス一打！　まずはすっきり整理だね！', { face: 'smile', emote: 'note' }),
     three('view', { name: 'table' }),
     turn(1),
     draw(1),

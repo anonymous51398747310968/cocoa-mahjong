@@ -68,9 +68,8 @@ export const opening: Chapter = {
     chino('おじいちゃんの[麻雀牌|マージャンパイ]ですね。'),
     chino('昔、常連さんと\n遊んでいたそうです。'),
     tippy('懐かしいのう……'),
-    chino('……今のは腹話術です。', { emote: 'sweat' }),
-    cocoa('わあっ、チノちゃんまた上手になったね！', { emote: 'sparkle' }),
-    chino('……話を戻しましょう。'),
+    chino('今のは気のせいです。'),
+    cocoa('ふふっ、ティッピーも嬉しそうだね！', { face: 'smile', emote: 'note' }),
     { t: 'mode3d', on: false },
     wait(400),
 
