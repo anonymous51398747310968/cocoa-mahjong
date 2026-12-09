@@ -139,6 +139,8 @@ export const epilogue: Chapter = {
     cocoa('おっ、リゼちゃん気づいちゃった〜？\nじつはまだまだ、面白い役も奥深い作戦も\nたっくさんあるんだよ！', { face: 'proud', emote: 'note' }),
     chino('……私も、最初は難しそうと思っていましたが、\n今ではパズルやチェスみたいに夢中です。', { face: 'smile', emote: 'note' }),
     chino('もしよければ……次の「応用編」も、\nぜひ開いてください、ココア先生。', { face: 'smile', emote: 'heart' }),
+    cocoa('きゃーっ！　チノちゃんに先生って呼ばれたーっ！\nお姉ちゃん、今日いちばん嬉しいかもっ！\nよし、次は「お姉ちゃん先生」って呼んでみて！', { face: 'smile', emote: 'sparkle', jump: true }),
+    chino('……やっぱり、今のなしにします。', { face: 'trouble', emote: 'sweat' }),
     tippy('わしも混ぜてほしいのう！\n頭の上から見ているだけでは物足りなくなってきたわい！'),
     chino('おじいちゃん……じゃなくて、ティッピーは\n牌を持てないでしょう。', { face: 'trouble', emote: 'sweat' }),
     cocoa('あははっ！　みんなすっかり\n麻雀にハマっちゃったんだね！！', { face: 'smile', emote: 'sparkle', jump: true }),
