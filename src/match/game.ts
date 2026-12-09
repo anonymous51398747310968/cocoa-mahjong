@@ -23,6 +23,7 @@ import { matchRule, type MatchLength } from './rules';
 import { HumanSeat, type CallOptions, type SeatEvent, type TurnOptions } from './seat';
 import { MatchView, type HandSlot, type Meld, type SeatState } from './view';
 import { scoreLabel, yakuFan, yakuName } from './yaku';
+import { localOf } from '../stage';
 
 export interface MatchSetup {
   /** 相手3人 */
@@ -314,8 +315,8 @@ export class MatchGame {
 
   /** 画面の座標(1920×1080)に直す */
   private stagePoint(e: PointerEvent): { x: number; y: number } {
-    const r = document.getElementById('stage')!.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * 1920, y: ((e.clientY - r.top) / r.height) * 1080 };
+    const p = localOf(document.getElementById('stage')!, e.clientX, e.clientY);
+    return { x: p.u * 1920, y: p.v * 1080 };
   }
 
   // ---- 始める・やめる ----

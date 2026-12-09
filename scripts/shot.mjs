@@ -22,7 +22,8 @@ try {
 }
 const shotDir = process.env.SHOT_DIR ?? path.join(os.tmpdir(), 'shots');
 fs.mkdirSync(shotDir, { recursive: true });
-const url = pathToFileURL(path.resolve(process.argv[2])).href;
+// URL_SUFFIX='#lite1' のように、URL のうしろに付けるものを渡せる(スマホ向けの軽い読み方を、PC の開き方で確かめるとき)
+const url = pathToFileURL(path.resolve(process.argv[2])).href + (process.env.URL_SUFFIX ?? '');
 const launch = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] };
 if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
 else if (fs.existsSync('/usr/bin/google-chrome')) launch.executablePath = '/usr/bin/google-chrome';

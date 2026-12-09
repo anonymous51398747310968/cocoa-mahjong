@@ -5,6 +5,7 @@
 import { CHARS, cropImg, hasImage, iconUrl } from './chars';
 import { DEFAULT_CROP, ICON_CROPS, clearDraft, loadDraft, saveDraft, setDraft, type Crop, type CropTable } from './icon-crops';
 import type { Face, Who } from './script';
+import { localDelta, shownWidth } from './stage';
 
 type CharId = Exclude<Who, 'narr'>;
 
@@ -198,10 +199,11 @@ export async function openCropTool(panel: HTMLElement, onClose: () => void): Pro
   });
   big.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const k = big.getBoundingClientRect().width / big.offsetWidth; // 画面の拡縮
+    const k = shownWidth(big) / big.offsetWidth; // 画面の拡縮
     const size = big.clientWidth * k;
-    const dx = ((e.clientX - drag.x) / size) * 100;
-    const dy = ((e.clientY - drag.y) / size) * 100;
+    const d = localDelta(e.clientX - drag.x, e.clientY - drag.y);
+    const dx = (d.dx / size) * 100;
+    const dy = (d.dy / size) * 100;
     drag = { x: e.clientX, y: e.clientY };
     change((c) => ({ ...c, l: c.l + dx, t: c.t + dy }));
   });

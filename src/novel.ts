@@ -3,6 +3,7 @@ import { muteSfx, playBgm, sfx } from './audio';
 import { CAFE_BACK, CAFE_FRONT, FESTIVAL_BACK, FESTIVAL_FRONT, svgUrl } from './art';
 import { winVars } from './deco';
 import { fastTest } from './testmode';
+import { localOf } from './stage';
 import { CHARS, LITE, bgImage, callName, charIcon, charImage, heldImage, iconHtml, placeholderSvg, propImage } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
@@ -855,10 +856,9 @@ export class Novel {
    * 波紋は1つだけ、細い線で、押したところから(2026-12-09 作者の指示)
    */
   burst(clientX: number, clientY: number): void {
-    const stage = $('stage').getBoundingClientRect();
-    const k = 1920 / stage.width;
-    const x = (clientX - stage.left) * k;
-    const y = (clientY - stage.top) * k;
+    const at = localOf($('stage'), clientX, clientY);
+    const x = at.u * 1920;
+    const y = at.v * 1080;
     const host = $('fx');
     const bunnyPath =
       'M60 54C56 30 47 10 37 12 26 14 25 37 36 58 22 66 15 80 19 95 24 111 41 120 60 120 79 120 96 111 101 95 105 80 98 66 84 58 95 37 94 14 83 12 73 10 64 30 60 54Z';

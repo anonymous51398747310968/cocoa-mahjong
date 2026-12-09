@@ -23,6 +23,8 @@ export interface Settings {
   seatNames: boolean;
   /** 卓の影。fine:きれい(いままでの見た目) light:かるい(影を粗くして、スマホでの重さを抑える) */
   shadow: 'fine' | 'light';
+  /** スマホを縦に持っているとき、舞台を 90 度回して横長に出すか */
+  turnPortrait: boolean;
 }
 
 export type AssistLevel = 'full' | 'light' | 'none';
@@ -70,7 +72,7 @@ function defaults(): SaveData {
     name: '',
     settings: {
       textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', cpuSpeed: 'normal',
-      riichiAuto: true, assistLevel: 'full', cutin: 'always', seatNames: false, shadow: 'fine',
+      riichiAuto: true, assistLevel: 'full', cutin: 'always', seatNames: false, shadow: 'fine', turnPortrait: true,
     },
     progress: null,
     cleared: [],

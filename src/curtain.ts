@@ -2,6 +2,7 @@
 // 幕が閉じているあいだ(絵を読んでいるあいだ)は、右下でうさぎが跳ねる。
 // 舞台(1920×1080)の中に置く。タイトルより前、設定などの画面より後ろ。
 
+import { shownWidth } from './stage';
 import { fastTest } from './testmode';
 
 const W = 1920;
@@ -56,7 +57,7 @@ export function mountCurtain(stage: HTMLElement, before: HTMLElement): void {
 /** canvas の大きさを、画面に出ている大きさに合わせる(大きすぎる絵を毎コマ描かない)。変わったら、水玉の地を描き直す */
 function fit(): void {
   if (!root || !cv) return;
-  const shown = root.getBoundingClientRect().width * Math.min(window.devicePixelRatio || 1, 2);
+  const shown = shownWidth(root) * Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.max(480, Math.min(W, Math.round(shown)));
   if (cv.width === w && ground) return;
   const h = Math.round((w * H) / W);

@@ -7,6 +7,7 @@ import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold 
 import { applyDecoVars } from './deco';
 import { CHAPTERS, COMING } from './scenario';
 import { DEFAULT_NAME, persist, save } from './state';
+import { setTurned } from './stage';
 import type { CpuStyle } from './match/cpu';
 import { MatchGame, type MatchSetup } from './match/game';
 import { Table } from './table';
@@ -81,9 +82,17 @@ window.addEventListener('unhandledrejection', (e) => noteError(String((e.reason 
 const novel = new Novel(table);
 const match = new MatchGame(table, $('match'));
 
+/** 指で操作する端末か(スマホ、タブレット)。指も使える PC は入れない */
+const TOUCH_DEVICE = !!window.matchMedia && matchMedia('(pointer: coarse)').matches;
 function fit(): void {
-  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-  stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  // スマホを縦に持っているときは、舞台を右へ 90 度回して、横長のまま大きく出す(2026-12-09 作者の依頼。設定で切れる)。
+  // ブラウザは画面の向きを変えさせてくれない(iPhone)ので、絵のほうを回す。横に持ち直せば、回さない
+  const turn = TOUCH_DEVICE && save.settings.turnPortrait && vh > vw;
+  setTurned(turn);
+  const s = turn ? Math.min(vh / 1920, vw / 1080) : Math.min(vw / 1920, vh / 1080);
+  stage.style.transform = `${turn ? 'rotate(90deg) ' : ''}scale(${s}) translate(-50%, -50%)`;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   table.resize(1920 * s * dpr, 1080 * s * dpr);
 }
@@ -111,6 +120,19 @@ function closePanel(): void {
   overlay.classList.remove('on');
   overlay.innerHTML = '';
 }
+// 設定の画面は、外(暗いところ)を押しても閉じる(2026-12-09 作者の依頼)。
+// 押しはじめも外だったときだけ(中で押して外で離したときは閉じない)。閉じるのは離したとき(click)なので、
+// 同じ操作が、下のメッセージや手牌に届くことはない
+let downOnBackdrop = false;
+overlay.addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === overlay; });
+overlay.addEventListener('click', (e) => {
+  const ok = downOnBackdrop && e.target === overlay && !!overlay.querySelector('.set-panel');
+  downOnBackdrop = false;
+  if (!ok) return;
+  // 名前を打っている途中なら、先に確定させる(入力を終えたときに保存する作りのため)
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  closePanel();
+});
 novel.blocked = () => overlay.classList.contains('on') || $('title').classList.contains('on') || match.active;
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && overlay.classList.contains('on') && !overlay.querySelector('[data-modal]')) closePanel();
@@ -137,6 +159,7 @@ function openSettings(): void {
         <div class="row"><div class="label">文字の速さ</div>${seg('speed', [['0', 'おそい'], ['1', 'ふつう'], ['2', 'はやい'], ['3', '一瞬']], String(s.textSpeed))}</div>
         <div class="row"><div><div class="label">牌の補助表示</div><div class="note">牌に数字や読み方を小さく表示します</div></div>${seg('assist', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
         <div class="row"><div class="label">ココアからの呼び方</div>${seg('call', [['ちゃん', 'ちゃん'], ['くん', 'くん'], ['さん', 'さん']], s.cocoaCall)}</div>
+        ${TOUCH_DEVICE ? `<div class="row"><div><div class="label">縦に持ったとき</div><div class="note">「横向きに回す」は、スマホを縦に持っていても、画面を横長に大きく出します</div></div>${seg('turn', [['1', '横向きに回す'], ['0', 'そのまま']], s.turnPortrait ? '1' : '0')}</div>` : ''}
         <div class="row"><div><div class="label">全画面表示</div><div class="note">キーボードの F11 で切り替えできます</div></div></div>
         <div class="row"><div><div class="label">ウィンドウを隠す</div><div class="note">会話中に右クリック(または H キー)で切り替えできます。スマホでは、画面を長押しします</div></div></div>
       </div>
@@ -196,6 +219,7 @@ function openSettings(): void {
         case 'cutin': s.cutin = v as typeof s.cutin; break;
         case 'snames': s.seatNames = v === '1'; applySeatNames(); break;
         case 'shadow': s.shadow = v as typeof s.shadow; table.setShadow(s.shadow); break;
+        case 'turn': s.turnPortrait = v === '1'; fit(); break;
       }
       persist();
       sfx('select');

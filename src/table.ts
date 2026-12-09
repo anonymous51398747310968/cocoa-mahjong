@@ -7,6 +7,7 @@ import { BOX_OUT_D, BOX_OUT_W, BOX_TOP_Y, buildBoxSet, type BoxSet } from './box
 import { Field } from './field';
 import { canvasFont, waitGlyphs } from './fonts';
 import type { ThreeAct } from './script';
+import { clientOf, localOf } from './stage';
 import { fastTest } from './testmode';
 import { ALL_CODES, BACK_COLOR, BODY_COLOR, TD, TH, TW, disposeTree, makeTile, roundRectPath, tileTexture, type TileObj } from './tiles';
 
@@ -512,8 +513,8 @@ export class Table {
   }
 
   private hit(e: PointerEvent): TileObj | null {
-    const r = this.canvas.getBoundingClientRect();
-    this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    const p = localOf(this.canvas, e.clientX, e.clientY);
+    this.ndc.set(p.u * 2 - 1, -p.v * 2 + 1);
     this.raycaster.setFromCamera(this.ndc, this.camera);
     const hits = this.raycaster.intersectObjects(this.tiles.map((t) => t.group), true);
     for (const h of hits) {
@@ -540,8 +541,7 @@ export class Table {
     this.camera.lookAt(this.look);
     this.camera.updateMatrixWorld();
     const v = t.home.clone().project(this.camera);
-    const r = this.canvas.getBoundingClientRect();
-    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+    return clientOf(this.canvas, (v.x + 1) / 2, (1 - v.y) / 2);
   }
 
   /** 木目の模様 */
