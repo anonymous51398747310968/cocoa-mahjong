@@ -13,7 +13,42 @@ const web = path.join(root, 'dist-web');
 for (const d of [dist, web]) fs.rmSync(d, { recursive: true, force: true });
 fs.mkdirSync(path.join(dist, 'fonts'), { recursive: true });
 
+// スマホ向けの小さい絵(static/lite/<もとと同じ道>.webp)の一覧。あるものだけを小さい絵で読ませる(src/chars.ts の probe)
+const liteDir = path.join(root, 'static/lite');
+const liteFiles = [];
+const walkLite = (dir) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walkLite(p);
+    else if (e.name.endsWith('.webp')) liteFiles.push(path.relative(liteDir, p).split(path.sep).join('/').slice(0, -5));
+  }
+};
+if (fs.existsSync(liteDir)) walkLite(liteDir);
+liteFiles.sort();
+// もとの絵を差し替えたのに、小さい絵を作り直していないものを知らせる(スマホだけ前の絵のままになる)
+{
+  const file = path.join(root, 'scripts/lite-manifest.json');
+  const noted = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const stale = [];
+  const walkSrc = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walkSrc(p);
+      else if (e.name.endsWith('.png')) {
+        const rel = path.relative(path.join(root, 'static'), p).split(path.sep).join('/').slice(0, -4);
+        const h = createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+        if (noted[rel] !== h || !liteFiles.includes(rel)) stale.push(rel);
+      }
+    }
+  };
+  for (const top of ['assets/characters', 'assets/bg', 'props']) walkSrc(path.join(root, 'static', top));
+  if (stale.length) console.warn(`\n★ スマホ向けの小さい絵が、もとの絵と合っていない(${stale.length} 枚): ${stale.join(', ')}\n  python3 scripts/make-lite.py で作り直す\n`);
+}
+
 await build({
+  // 1つの文字列で渡す(配列で渡すと、esbuild が遅れて作る別の部品にして、使う前に空のことがある)
+  define: { __LITE_FILES__: JSON.stringify(liteFiles.join('|')) },
   entryPoints: [path.join(root, 'src/main.ts')],
   bundle: true,
   format: 'iife',
@@ -81,6 +116,7 @@ for (const f of ['game.js', 'game.css', 'LICENSES.txt']) fs.copyFileSync(path.jo
 fs.cpSync(path.join(root, 'static/assets'), path.join(web, 'assets'), { recursive: true });
 // 小物の絵(作者の依頼で画像生成したもの。作者の素材 assets/ とは分けて置く)
 if (fs.existsSync(path.join(root, 'static/props'))) fs.cpSync(path.join(root, 'static/props'), path.join(web, 'props'), { recursive: true });
+if (fs.existsSync(liteDir)) fs.cpSync(liteDir, path.join(web, 'lite'), { recursive: true });
 const links = FONTS.flatMap((f) => f.weights.map((w) => `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/${f.pkg}@${f.ver}/${w}.css">`));
 const html = fs
   .readFileSync(path.join(root, 'static/index.html'), 'utf8')

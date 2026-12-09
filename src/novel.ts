@@ -3,7 +3,7 @@ import { muteSfx, playBgm, sfx } from './audio';
 import { CAFE_BACK, CAFE_FRONT, FESTIVAL_BACK, FESTIVAL_FRONT, svgUrl } from './art';
 import { winVars } from './deco';
 import { fastTest } from './testmode';
-import { CHARS, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg, propImage } from './chars';
+import { CHARS, LITE, bgImage, callName, charIcon, charImage, heldImage, iconHtml, placeholderSvg, propImage } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
@@ -1038,6 +1038,17 @@ export class Novel {
     if (!s || (!force && s.face === face)) return;
     s.face = face;
     const url = await charImage(who, face);
+    if (url && LITE) {
+      // 軽い読み方では、先読みで絵をほどいていない。出す直前にほどく(ほどく前に貼ると、差し替えで一瞬空になる)
+      let im = heldImage(url);
+      if (!im) {
+        im = new Image();
+        im.src = url;
+      }
+      await im.decode().catch(() => undefined);
+      // ほどいているあいだに別の顔へ替わっていたら、貼らない
+      if (s.face !== face) return;
+    }
     if (this.slots.get(who) !== s) return;
     s.body.innerHTML = url ? `<img src="${url}" alt="">` : placeholderSvg(who, face);
   }

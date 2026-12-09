@@ -121,8 +121,8 @@ function seg(id: string, options: [string, string][], current: string): string {
 }
 
 let settingsTab: 'basic' | 'match' | 'sound' | 'dev' = 'basic';
-/** 確認版か(開発用の道具は、確認版にだけ出す) */
-const WEB_BUILD = document.documentElement.dataset.build === 'web';
+/** 開発用の道具を出すか。確認版ではいつも出す。公開版では、URL に ?dev=1 か #dev を付けたときだけ(スマホで「動作の記録」を見るため。2026-12-09 作者が別のセッションで入れた) */
+const WEB_BUILD = document.documentElement.dataset.build === 'web' || /[?&]dev=1(&|$)/.test(location.search) || /dev/.test(location.hash);
 function openSettings(): void {
   const s = save.settings;
   // 調整の道具は、本物のメッセージ枠や顔枠を見本に使うので、会話や対局の途中では開かせない

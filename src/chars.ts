@@ -48,20 +48,61 @@ const cache = new Map<string, Promise<string | null>>();
  */
 const held = new Map<string, HTMLImageElement>();
 
+/**
+ * スマホ向けの軽い読み方をするか(2026-12-09 作者が別のセッションで入れたものを、ソースに入れ直した。iPhone で落ちるため)。
+ * 指で操作する端末で、画面の短い辺が 1024 以下のとき(タブレットも入る)。URL に ?lite=1 か #lite1 を付けると PC でも入り、
+ * ?lite=0 か #lite0 を付けるとスマホでも切れる(確かめるとき用)。
+ * 入っているあいだは、(1) 小さい絵(lite/<同じ道>.webp)があればそれを読み、(2) 先読みでは絵をほどかない
+ * (ほどいた絵は1枚で数 MB のメモリを使う。立ち絵 25 枚ぶんを持つと、iPhone ではページが落ちる)。
+ */
+export const LITE: boolean = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('lite');
+    const h = location.hash;
+    if (q === '1' || /lite1/.test(h)) return true;
+    if (q === '0' || /lite0/.test(h)) return false;
+    const touch = navigator.maxTouchPoints > 0 || (!!window.matchMedia && matchMedia('(pointer:coarse)').matches);
+    return touch && Math.min(screen.width, screen.height) <= 1024;
+  } catch {
+    return false; // 画面の無いところ(自動対局など)
+  }
+})();
+if (typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__lite = LITE;
+
+/** 小さい絵がある絵(拡張子なしの道を | でつないだもの)。build.mjs が static/lite/ の中身から作って埋める。画面なしで動かすときは空 */
+declare const __LITE_FILES__: string | undefined;
+const LITE_SET = new Set<string>(typeof __LITE_FILES__ === 'undefined' ? [] : __LITE_FILES__.split('|').filter(Boolean));
+
+/** 絵を1枚読む。decode: 読んだあと、ほどき終えるまで待つか */
+function load(url: string, decode: boolean): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    held.set(url, img);
+    img.onload = () => {
+      // 絵をほどき終えてから使う(差し替えたときに一瞬空になるのを防ぐ)。軽い読み方では、出す直前にほどく(heldImage)
+      if (decode) void img.decode().catch(() => undefined).then(() => resolve(url));
+      else resolve(url);
+    };
+    img.onerror = () => { held.delete(url); resolve(null); };
+    img.src = url;
+  });
+}
+
 function probe(url: string): Promise<string | null> {
   let p = cache.get(url);
-  if (!p) {
-    p = new Promise((resolve) => {
-      const img = new Image();
-      held.set(url, img);
-      // 絵をほどき終えてから使う(差し替えたときに一瞬空になるのを防ぐ)
-      img.onload = () => void img.decode().catch(() => undefined).then(() => resolve(url));
-      img.onerror = () => { held.delete(url); resolve(null); };
-      img.src = url;
-    });
-    cache.set(url, p);
-  }
+  if (p) return p;
+  if (LITE) {
+    const base = url.endsWith('.png') ? url.slice(0, -4) : '';
+    // 小さい絵が読めなければ、もとの絵で代える
+    p = LITE_SET.has(base) ? load(`lite/${base}.webp`, false).then((u) => u ?? load(url, false)) : load(url, false);
+  } else p = load(url, true);
+  cache.set(url, p);
   return p;
+}
+
+/** 読んで持っている絵(probe が返した URL のもの)。無ければ undefined */
+export function heldImage(url: string): HTMLImageElement | undefined {
+  return held.get(url);
 }
 
 /** 表情つきの立ち絵。無い表情は通常の絵で代用し、それも無ければ null */
