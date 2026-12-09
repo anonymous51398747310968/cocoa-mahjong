@@ -30,4 +30,54 @@ export default async function (page, shot, { settle }) {
   const open = await page.evaluate(() => document.getElementById('overlay').classList.contains('on'));
   console.log('暗いところを指で押した: 閉じた', !open);
   if (open) fail('指で外を押しても閉じない');
+
+  // ---- 字を打つ欄(キーボードが出るところ)。打っているあいだは回さない。3Dの絵の大きさも変えない。出たら、また回る ----
+  const state = () => page.evaluate(() => ({
+    tf: document.getElementById('stage').style.transform, w: window.__game.table.renderer.domElement.width,
+    focus: document.activeElement?.id ?? '', set: JSON.stringify(window.__game.save.settings), name: window.__game.save.name,
+    panel: !!document.querySelector('.overlay.on .panel'), setPanel: !!document.querySelector('.overlay.on .set-panel'),
+  }));
+  // 設定の名前の欄を、回した画面のまま指で押す
+  c = await center('#tSet'); await tap(c.x, c.y);
+  const s0 = await state();
+  c = await center('#sName'); await tap(c.x, c.y);
+  await page.waitForTimeout(500);
+  const s1 = await state();
+  console.log('設定の名前の欄を指で押した:', s1.tf, ' 欄にいる:', s1.focus, ' 3Dの幅:', s0.w, '→', s1.w);
+  if (!s1.setPanel) fail('名前の欄を押したら、設定が閉じた');
+  if (s1.focus !== 'sName') fail('名前の欄に入れていない');
+  if (/rotate/.test(s1.tf)) fail('字を打つあいだも回っている');
+  if (s1.set !== s0.set) fail('名前の欄を押したら、設定の値が変わった');
+  if (s1.w !== s0.w) fail('字を打つあいだに、3Dの絵の大きさが変わった');
+  await shot('turnset-typing');
+  await page.keyboard.press('Control+A'); await page.keyboard.insertText('テスト');
+  const b2 = await page.evaluate(() => { const b = document.getElementById('stage').getBoundingClientRect(); return { x: b.left + 8, y: b.top + 8 }; });
+  await tap(b2.x, b2.y);
+  await page.waitForTimeout(500);
+  const s2 = await state();
+  console.log('打ってから外を指で押した: 閉じた', !s2.panel, ' 名前:', s2.name, ' ', s2.tf, ' 3Dの幅:', s2.w);
+  if (s2.panel) fail('外を押しても閉じない');
+  if (s2.name !== 'テスト') fail('名前が保存されていない');
+  if (!/rotate/.test(s2.tf)) fail('欄から出たのに、回らない');
+  if (s2.w !== s0.w) fail('欄から出たあと、3Dの絵の大きさが前と違う');
+  // 「はじめから」: 開いただけでは欄に入らない(キーボードを勝手に出さない)。欄を押すと回らなくなり、Enter で決めると、また回る
+  c = await center('#tNew'); await tap(c.x, c.y);
+  const n0 = await state();
+  console.log('「はじめから」を指で押した: 欄にいる', JSON.stringify(n0.focus), ' ', n0.tf);
+  if (!n0.panel) fail('名前を聞く画面が出ない');
+  if (n0.focus === 'nameInput') fail('開いただけで欄に入っている');
+  if (!/rotate/.test(n0.tf)) fail('名前を聞く画面で回っていない');
+  await shot('turnset-askname');
+  c = await center('#nameInput'); await tap(c.x, c.y);
+  await page.waitForTimeout(400);
+  const n1 = await state();
+  console.log('名前の欄を指で押した:', n1.tf, ' 欄にいる:', n1.focus);
+  if (n1.focus !== 'nameInput' || /rotate/.test(n1.tf)) fail('名前の欄に入ったのに、回ったまま(か、入れていない)');
+  await shot('turnset-askname-typing');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  const n2 = await state();
+  console.log('Enter で決めた: 画面が閉じた', !n2.panel, ' ', n2.tf, ' 3Dの幅:', n2.w);
+  if (n2.panel) fail('Enter で決まらない');
+  if (!/rotate/.test(n2.tf)) fail('名前を決めたあと、回らない(欄を消しただけでは、向きが戻らない)');
 }

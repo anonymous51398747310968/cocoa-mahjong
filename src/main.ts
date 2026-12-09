@@ -84,17 +84,43 @@ const match = new MatchGame(table, $('match'));
 
 /** 指で操作する端末か(スマホ、タブレット)。指も使える PC は入れない */
 const TOUCH_DEVICE = !!window.matchMedia && matchMedia('(pointer: coarse)').matches;
+/**
+ * 字を打つ欄にいるか。スマホでは、このあいだキーボードが出ている。
+ * キーボードは回らない(縦のまま出る)ので、このあいだは舞台も回さない。3Dの絵の大きさも変えない(下の sizeTable)
+ */
+function typing(): boolean {
+  const a = document.activeElement;
+  if (!TOUCH_DEVICE || !a) return false;
+  return a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && !/^(range|checkbox|radio|color|button|submit|file)$/.test(a.type));
+}
+/**
+ * 3Dの絵の大きさは、画面の大きさが落ち着いてから1回だけ合わせる。
+ * キーボードやブラウザの帯が出入りするあいだ、画面の大きさは毎コマ変わる。そのたびに WebGL の絵を作り直すと、
+ * スマホではメモリが足りなくなってページが落ちるおそれがある(2026-12-09 作者の報告: 名前を打つ欄でキーボードが出るときに落ちる)。
+ * 舞台の拡縮(CSS)はすぐ合わせるので、待つあいだは絵が少し粗い・細かいだけで、位置はずれない
+ */
+let bufTimer = 0;
+let bufSized = false;
+function sizeTable(s: number): void {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const apply = (): void => { bufTimer = 0; table.resize(1920 * s * dpr, 1080 * s * dpr); };
+  window.clearTimeout(bufTimer);
+  if (!bufSized) { bufSized = true; apply(); return; }
+  bufTimer = window.setTimeout(apply, 250);
+}
 function fit(): void {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const kb = typing();
   // スマホを縦に持っているときは、舞台を右へ 90 度回して、横長のまま大きく出す(2026-12-09 作者の依頼。設定で切れる)。
-  // ブラウザは画面の向きを変えさせてくれない(iPhone)ので、絵のほうを回す。横に持ち直せば、回さない
-  const turn = TOUCH_DEVICE && save.settings.turnPortrait && vh > vw;
+  // ブラウザは画面の向きを変えさせてくれない(iPhone)ので、絵のほうを回す。横に持ち直せば、回さない。
+  // 字を打っているあいだは回さない(キーボードと同じ向きで、字を読めるように)
+  const turn = TOUCH_DEVICE && save.settings.turnPortrait && vh > vw && !kb;
   setTurned(turn);
   const s = turn ? Math.min(vh / 1920, vw / 1080) : Math.min(vw / 1920, vh / 1080);
   stage.style.transform = `${turn ? 'rotate(90deg) ' : ''}scale(${s}) translate(-50%, -50%)`;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  table.resize(1920 * s * dpr, 1080 * s * dpr);
+  // キーボードが出ているあいだは、3Dの絵の大きさを変えない(閉じたら、もとの大きさに戻るだけなので)
+  if (!kb || !bufSized) sizeTable(s);
 }
 let fitRaf = 0;
 function scheduleFit(): void {
@@ -104,6 +130,16 @@ function scheduleFit(): void {
     fit();
   });
 }
+// 字を打つ欄に入った・出た。入ったときは、ブラウザが欄を見える所へ動かす前に向きを直しておきたいので、その場で合わせる
+let wasTyping = false;
+function onFocusMove(): void {
+  const now = typing();
+  if (now === wasTyping) return;
+  wasTyping = now;
+  fit();
+}
+document.addEventListener('focusin', onFocusMove);
+document.addEventListener('focusout', () => requestAnimationFrame(onFocusMove));
 window.addEventListener('resize', scheduleFit);
 window.addEventListener('orientationchange', scheduleFit);
 fit();
@@ -111,14 +147,26 @@ fit();
 // ---- 重ねる画面 ----
 
 const overlay = $('overlay');
+/**
+ * 重ねる画面の中身を入れ替える・消す前に、字を打つ欄から出ておく。
+ * 欄を画面から消しても、ブラウザは「欄から出た」と知らせてこない。知らせが無いと、舞台が「字を打っている向き」のまま残る
+ */
+function leaveField(): void {
+  const a = document.activeElement as HTMLElement | null;
+  if (a && a !== document.body && overlay.contains(a)) a.blur();
+}
 function openPanel(html: string, small = false): HTMLElement {
+  leaveField();
   overlay.innerHTML = `<div class="panel ${small ? 'small' : ''}">${html}</div>`;
   overlay.classList.add('on');
+  onFocusMove();
   return overlay.firstElementChild as HTMLElement;
 }
 function closePanel(): void {
+  leaveField();
   overlay.classList.remove('on');
   overlay.innerHTML = '';
+  onFocusMove();
 }
 // 設定の画面は、外(暗いところ)を押しても閉じる(2026-12-09 作者の依頼)。
 // 押しはじめも外だったときだけ(中で押して外で離したときは閉じない)。閉じるのは離したとき(click)なので、
@@ -346,7 +394,8 @@ function askName(): Promise<boolean> {
       if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !ok.disabled) ok.click();
     });
     upd();
-    input.focus();
+    // スマホでは、開いたときに欄へ入らない(キーボードを勝手に出さない。名前は入っているので、そのまま「けってい」を押せる)
+    if (!TOUCH_DEVICE) input.focus();
     ok.addEventListener('click', () => {
       save.name = Array.from(input.value.trim()).slice(0, 6).join('');
       persist();
