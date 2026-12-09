@@ -30,6 +30,8 @@ npm run play:advice  # 「ココアに聞く」を、仕込んだ手で撮る(AD
 npm run play:draw-sig  # 卓は「見えているものが変わったコマだけ描く」。その印が同じなら絵も同じかを、通しを進めながら比べる(CHAPTER=ch3 など。描かせながら進むので遅い)
 npm run play:draw-idle # SLOW=1 を付けて動かす。止まっている画面のあいだに3Dを何回描くかを数える(会話の卓、場、対局)
 npm run play:gpu       # 場面と対局を開き直して、GPU の図形とテクスチャが増えつづけないかを見る。WebGL を止めて戻したときに絵が戻るかも見る
+npm run play:turn      # スマホを縦に持ったときの形(390×844、指)で開く。舞台が回るか、指で押した牌が合うか、ログを指で動かせるか、設定の「縦に持ったとき」が効くか
+npm run play:set-close # 設定の画面が、外を押したときだけ閉じるか(中を押す、中から外へ引く、名前を打ってから外、会話の途中、対局の途中)
 ```
 
 `play:*` は、最後の行に `result: OK` か `result: NG` を出す。流れが途中で失敗したとき、通した章の目印を撮れなかったとき、ページでエラーや警告が出たときは NG(終了コード 1)。
@@ -143,6 +145,7 @@ build.mjs          esbuild でまとめ、フォント(woff2)を同梱する
 - 対局のコードを変えたときだけ: `sim`、`seattest`、`play:match`。対局の画面(`game.ts`、`hud.ts`、`view.ts`)だけを変えたときは `play:match` と `play:match-panels`(`sim` と `seattest` は画面を通らない)
 - 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(そのままと、`npm run seattest -- 600 7 advice`)と、`play:advice` の2つ。セリフを足したら、出てくる字が `adviceGlyphs` に入っているかも `seattest` が見る
 - 卓の描き方(`table.ts` の `loop`・`signature`、片づけ)を変えたときだけ: `play:draw-sig`、`play:draw-idle`、`play:gpu`
+- 舞台の向きや、押した場所の直し方(`stage.ts`、`main.ts` の `fit`、`getBoundingClientRect` を使うところ)を変えたとき: `play:turn`。設定などの重ねる画面の閉じ方を変えたとき: `play:set-close`
 - 間や動きの長さ(幕、絵の先読み、見せ方)そのものを確かめるときだけ `SLOW=1`
 
 通し(`play:full`、`play:chapter`)が見ているのは、最後まで止まらずに進むこと、ページのエラーが無いこと、問題の答えが選択肢にあること、牌えらびの答えの牌が卓にあること、章ごとの目印の画面を撮れること。文の中身や、絵として正しいかは見ていないので、撮れた画面は目で見る。通しは選択肢の1つめだけを選び、わざとまちがえるのは最初の問題と牌えらびだけ。2つめの選択肢や、ほかの問題のヒントを見たいときは `play:scene`(`CHOICE=2`。問題はどれも2回まちがえる)。

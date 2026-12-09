@@ -19,6 +19,8 @@
     "play:draw-sig": "node scripts/shot.mjs dist/index.html x ./flow-draw-sig.mjs",
     "play:draw-idle": "node scripts/shot.mjs dist/index.html x ./flow-draw-idle.mjs",
     "play:gpu": "node scripts/shot.mjs dist/index.html x ./flow-gpu.mjs",
+    "play:turn": "VIEWPORT=390x844 PHONE=1 node scripts/shot.mjs dist/index.html x ./flow-turn.mjs && VIEWPORT=390x844 PHONE=1 node scripts/shot.mjs dist/index.html x ./flow-turn-setting.mjs",
+    "play:set-close": "node scripts/shot.mjs dist/index.html x ./flow-set-close.mjs",
     "sim": "esbuild scripts/sim.ts --bundle --platform=node --format=cjs --outfile=.tmp/sim.cjs --log-level=warning && node .tmp/sim.cjs",
     "seattest": "esbuild scripts/seattest.ts --bundle --platform=node --format=esm --outfile=.tmp/seattest.mjs --log-level=warning && node .tmp/seattest.mjs"
   },
