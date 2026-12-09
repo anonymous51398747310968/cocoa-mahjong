@@ -434,8 +434,8 @@ button { font-family: inherit; cursor: pointer; }
 }
 .panel { width: 1320px; max-height: 940px; padding: 58px 56px 44px; display: flex; flex-direction: column; }
 .panel.small { width: 1040px; }
-/* 設定: 中身の少ないタブでも同じ高さ(.panel の上限と同じ)。タブを替えたときに、タブの列が上下に動かないように */
-.panel.set-panel { height: 940px; }
+/* 設定、役一覧・用語集: 中身の少ないタブでも同じ高さ(.panel の上限と同じ)。タブを替えたときに、タブの列が上下に動かないように */
+.panel.set-panel, .panel.tall { height: 940px; }
 /* 見出しの名札(メッセージ枠の名札と同じカプセル型＋両わきの花) */
 .panel h2, .mt-end h3 {
   position: absolute; left: var(--w-tab-left, 46px); top: 0; transform: translateY(-50%); margin: 0;

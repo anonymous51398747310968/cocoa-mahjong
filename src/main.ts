@@ -168,18 +168,22 @@ function closePanel(): void {
   overlay.innerHTML = '';
   onFocusMove();
 }
-// 設定の画面は、外(暗いところ)を押しても閉じる(2026-12-09 作者の依頼)。
+// 重ねる画面は、外(暗いところ)を押しても閉じる(2026-12-09 作者の依頼。はじめは設定だけ、あとで、ほかの似た画面にも)。
+// 閉じるボタン(#pClose。「とじる」「もどる」)のある画面だけで、そのボタンを押したのと同じことをする。
+// 閉じない画面: 名前を聞く画面(data-modal。答えが要る)、終わりの挨拶(data-stay。自分で開く画面ではないので、
+// 送りの続きで押して読まずに消してしまわないように)、作者用の調整の画面(閉じるボタンが別にある)。
 // 押しはじめも外だったときだけ(中で押して外で離したときは閉じない)。閉じるのは離したとき(click)なので、
 // 同じ操作が、下のメッセージや手牌に届くことはない
 let downOnBackdrop = false;
 overlay.addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === overlay; });
 overlay.addEventListener('click', (e) => {
-  const ok = downOnBackdrop && e.target === overlay && !!overlay.querySelector('.set-panel');
+  const btn = overlay.querySelector('[data-modal], [data-stay]') ? null : overlay.querySelector<HTMLElement>('#pClose');
+  const ok = downOnBackdrop && e.target === overlay && !!btn;
   downOnBackdrop = false;
   if (!ok) return;
   // 名前を打っている途中なら、先に確定させる(入力を終えたときに保存する作りのため)
-  (document.activeElement as HTMLElement | null)?.blur?.();
-  closePanel();
+  leaveField();
+  btn!.click();
 });
 novel.blocked = () => overlay.classList.contains('on') || $('title').classList.contains('on') || match.active;
 window.addEventListener('keydown', (e) => {
@@ -347,6 +351,8 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
     <div class="tabs seg"><button data-tab="terms" class="${tab === 'terms' ? 'sel' : ''}">用語集</button><button data-tab="yaku" class="${tab === 'yaku' ? 'sel' : ''}">役一覧</button></div>
     <div class="body">${tab === 'terms' ? terms : yaku}</div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  // 用語集と役一覧で、画面の大きさを変えない(設定と同じ。タブを替えたときに、タブの列が上下に動かないように)
+  p.classList.add('tall');
   p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => openGlossary(b.dataset.tab as 'terms' | 'yaku')));
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
@@ -690,10 +696,10 @@ async function startChapter(id: string, sceneId?: string, at?: number, quick = f
   if (run !== startRun) return;
   const p = openPanel(COMING.length ? `
     <h2>いまの版はここまでです</h2>
-    <div class="body center">${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0]}」は制作中です。</div>
+    <div class="body center" data-stay>${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0]}」は制作中です。</div>
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>` : `
     <h2>ご卒業おめでとうございます！</h2>
-    <div class="body center">「ココア先生のまーじゃん教室」本編を<br>最後までおつかれさまでした！<br>これからは「フリー対局」でみんなと何度でも遊べます。</div>
+    <div class="body center" data-stay>「ココア先生のまーじゃん教室」本編を<br>最後までおつかれさまでした！<br>これからは「フリー対局」でみんなと何度でも遊べます。</div>
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>`, true);
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }

@@ -1,4 +1,5 @@
-// 設定の画面: 外(暗いところ)を押したら閉じる。中を押しても、中から外へ引いても閉じない。ほかの画面は閉じない
+// 重ねる画面(設定、役一覧・用語集、章セレクト、フリー対局、記録、メニュー、ログ): 外(暗いところ)を押したら閉じる。
+// 中を押しても、中から外へ引いても閉じない。名前を聞く画面は閉じない。役一覧・用語集は、タブを替えても大きさが同じ
 export default async function (page, shot, { settle }) {
   const fail = (m) => { console.log('NG:', m); throw new Error(m); };
   await page.waitForTimeout(800);
@@ -28,6 +29,38 @@ export default async function (page, shot, { settle }) {
   console.log('名前を打って外を押した:', nm, ' 開いている:', await anyOpen());
   if (nm !== 'テスト' || (await anyOpen())) fail('名前が保存されない');
 
+  // 2b. タイトルから開く、ほかの画面
+  const panelH = () => page.evaluate(() => { const p = document.querySelector('.overlay.on .panel'); return p ? p.offsetHeight : 0; });
+  await page.click('#tGloss'); await settle(300);
+  const gh1 = await panelH();
+  await page.mouse.click(inn.x, inn.y); await settle(200);
+  if (!(await anyOpen())) fail('役一覧・用語集: 中を押したら閉じた');
+  await page.click('[data-tab="yaku"]'); await settle(200);
+  const gh2 = await panelH();
+  await shot('setclose-yaku');
+  console.log('役一覧・用語集の高さ: 用語集', gh1, ' 役一覧', gh2);
+  if (gh1 !== 940 || gh2 !== 940) fail('役一覧・用語集の大きさが、タブで変わる');
+  await page.mouse.click(out.x, out.y); await settle(200);
+  if (await anyOpen()) fail('役一覧・用語集が、外を押しても閉じない');
+  await page.click('#tChap'); await settle(300);
+  if (!(await anyOpen())) fail('章セレクトが開かない');
+  await page.mouse.click(out.x, out.y); await settle(200);
+  if (await anyOpen()) fail('章セレクトが、外を押しても閉じない');
+  await page.click('#tFree'); await page.waitForSelector('.fs-char'); await settle(200);
+  await page.click('#fsRec'); await settle(300);
+  await page.mouse.click(out.x, out.y); await settle(400);
+  if (!(await page.evaluate(() => !!document.querySelector('.overlay.on .fs-char')))) fail('記録: 外を押したら、フリー対局の準備へ戻るはず(「もどる」と同じ)');
+  await page.mouse.click(out.x, out.y); await settle(300);
+  if (await anyOpen()) fail('フリー対局の準備が、外を押しても閉じない');
+  console.log('役一覧・用語集、章セレクト、記録(→準備へ戻る)、フリー対局の準備: 外で閉じた');
+  // 名前を聞く画面は、外を押しても閉じない
+  await page.click('#tNew'); await settle(300);
+  await page.mouse.click(out.x, out.y); await settle(300);
+  const askOpen = await page.evaluate(() => !!document.querySelector('.overlay.on #nameInput'));
+  console.log('名前を聞く画面: 外を押したあとも開いている:', askOpen);
+  if (!askOpen) fail('名前を聞く画面が閉じた');
+  await page.click('#nCancel'); await settle(200);
+
   // 3. 会話の途中: 外を押しても、メッセージは進まない
   await page.evaluate(() => { const g = window.__game; g.save.settings.textSpeed = 3; void g.startChapter('ch4', 'tanyao'); });
   await page.waitForSelector('#msg.on', { timeout: 40000 }); await settle(800);
@@ -42,13 +75,16 @@ export default async function (page, shot, { settle }) {
   console.log('会話の途中: 押した所', at, ' 閉じた:', !(await anyOpen()), ' 文は同じ:', t0 === t1);
   if ((await anyOpen()) || t0 !== t1) fail('会話の途中で外を押したときがおかしい');
 
-  // 4. ログは、外を押しても閉じない
+  // 4. ログとメニューも、外を押すと閉じる。文は進まない
   await page.click('#btnLog'); await settle(300);
+  if (!(await page.evaluate(() => !!document.querySelector('.overlay.on #logBody')))) fail('ログが開かない');
   await page.mouse.click(out.x, out.y); await settle(300);
-  const logOpen = await page.evaluate(() => !!document.querySelector('.overlay.on #logBody'));
-  console.log('ログ: 外を押したあとも開いている:', logOpen);
-  if (!logOpen) fail('ログが閉じた');
-  await page.click('#pClose'); await settle(200);
+  if (await anyOpen()) fail('ログが、外を押しても閉じない');
+  await page.click('#btnMenu'); await settle(300);
+  await page.mouse.click(out.x, out.y); await settle(300);
+  if (await anyOpen()) fail('メニューが、外を押しても閉じない');
+  console.log('ログ、メニュー: 外で閉じた。文は同じ:', (await text()) === t0);
+  if ((await text()) !== t0) fail('ログやメニューを外で閉じたら、文が進んだ');
 
   // 5. 対局の途中: 外(手牌の上)を押しても、牌を捨てない
   await page.click('#btnMenu'); await settle(300);
