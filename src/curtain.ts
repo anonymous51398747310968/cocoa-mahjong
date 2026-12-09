@@ -1,4 +1,4 @@
-// 章の切り替えの幕。うさぎの形の穴がしぼんで画面をおおい、次の章の絵を読み終えたら、穴が広がって見せる。
+// 章の切り替えの幕。うさぎの形の穴がしぼんで画面をおおい、次の章の絵を読み終えたら(最低でも1.5秒は閉じたまま)、穴が広がって見せる。
 // 幕が閉じているあいだ(絵を読んでいるあいだ)は、右下でうさぎが跳ねる。
 // 舞台(1920×1080)の中に置く。タイトルより前、設定などの画面より後ろ。
 
@@ -30,6 +30,10 @@ let g: CanvasRenderingContext2D | null = null;
 let ground: HTMLCanvasElement | null = null;
 let scale = OPEN;
 let run = 0;
+/** 幕が閉じきった時刻(開けるまでに、最低これだけは閉じたままにする、の起点) */
+let closedAt = 0;
+/** 幕を閉じたままにする、最低の長さ。絵の読み込みがすぐ終わっても、右下で跳ねるうさぎを見せる(2026-12-09 作者の指示「最低1.5秒くらい」) */
+const HOLD_MS = 1500;
 
 const easeOut = (t: number): number => 1 - Math.pow(1 - t, 3);
 const easeIn = (t: number): number => t * t * t;
@@ -152,13 +156,22 @@ export async function closeCurtain(): Promise<void> {
   await sleep(200);
   if (id !== run) return;
   await tween(0, 260, easeIn, id);
-  if (id === run) root.classList.add('closed');
+  if (id === run) {
+    root.classList.add('closed');
+    closedAt = performance.now();
+  }
 }
 
 /** 幕を開ける。うさぎの形の穴があいて、少し止めてから広がる */
 export async function openCurtain(): Promise<void> {
   if (!root || scale >= OPEN) return;
   const id = ++run;
+  // 閉じきってから HOLD_MS たつまでは、閉じたまま待つ(速い進行では待たない)
+  if (scale === 0) {
+    const rest = HOLD_MS - (performance.now() - closedAt);
+    if (rest > 0) await sleep(rest);
+    if (id !== run) return;
+  }
   root.classList.remove('closed');
   if (scale < PEEK) {
     await tween(PEEK, 340, easeOut, id);
@@ -167,6 +180,11 @@ export async function openCurtain(): Promise<void> {
     if (id !== run) return;
   }
   await tween(OPEN, 640, easeIn, id);
+}
+
+/** 次に開けるとき、閉じたままの待ちを入れない(ページが読み直されて、同じ場所へ戻すとき。早く戻したい) */
+export function skipCurtainHold(): void {
+  closedAt = -1e9;
 }
 
 /** すぐに開けた状態にもどす(途中でタイトルへもどったときなど) */

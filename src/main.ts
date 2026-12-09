@@ -3,7 +3,7 @@ import { sfx } from './audio';
 import { CHARS, bgImage, iconHtml } from './chars';
 import { TERMS, YAKU_IDS } from './glossary';
 import { Novel, formatText, preloadChapter } from './novel';
-import { closeCurtain, mountCurtain, openCurtain, resetCurtain } from './curtain';
+import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold } from './curtain';
 import { applyDecoVars } from './deco';
 import { CHAPTERS, COMING } from './scenario';
 import { DEFAULT_NAME, persist, save } from './state';
@@ -111,21 +111,25 @@ function seg(id: string, options: [string, string][], current: string): string {
   return `<div class="seg" data-seg="${id}">${options.map(([v, l]) => `<button data-v="${v}" class="${v === current ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
 }
 
-let settingsTab: 'basic' | 'match' = 'basic';
+let settingsTab: 'basic' | 'match' | 'sound' | 'dev' = 'basic';
+/** 確認版か(開発用の道具は、確認版にだけ出す) */
+const WEB_BUILD = document.documentElement.dataset.build === 'web';
 function openSettings(): void {
   const s = save.settings;
+  // 調整の道具は、本物のメッセージ枠や顔枠を見本に使うので、会話や対局の途中では開かせない
+  const atTitle = $('title').classList.contains('on');
+  if (settingsTab === 'dev' && !WEB_BUILD) settingsTab = 'basic';
   const p = openPanel(`
     <h2>設定</h2>
-    <div class="tabs seg"><button data-tab="basic">全般</button><button data-tab="match">対局・見た目</button></div>
+    <div class="tabs seg"><button data-tab="basic">全般</button><button data-tab="match">対局・見た目</button><button data-tab="sound">サウンド</button>${WEB_BUILD ? '<button data-tab="dev">開発用</button>' : ''}</div>
     <div class="body">
       <div class="tabpage" data-page="basic">
         <div class="row"><div><div class="label">あなたの名前</div><div class="note">6文字まで。みんながこの名前で呼んでくれます</div></div><input class="name-input" id="sName" maxlength="6" value="${escAttr(save.name)}"></div>
         <div class="row"><div class="label">文字の速さ</div>${seg('speed', [['0', 'おそい'], ['1', 'ふつう'], ['2', 'はやい'], ['3', '一瞬']], String(s.textSpeed))}</div>
         <div class="row"><div><div class="label">牌の補助表示</div><div class="note">牌に数字や読み方を小さく表示します</div></div>${seg('assist', [['1', 'オン'], ['0', 'オフ']], s.tileAssist ? '1' : '0')}</div>
         <div class="row"><div class="label">ココアからの呼び方</div>${seg('call', [['ちゃん', 'ちゃん'], ['くん', 'くん'], ['さん', 'さん']], s.cocoaCall)}</div>
-        <div class="row"><div class="label">音</div>${seg('sound', [['1', 'オン'], ['0', 'オフ']], s.sound ? '1' : '0')}</div>
         <div class="row"><div><div class="label">全画面表示</div><div class="note">キーボードの F11 で切り替えできます</div></div></div>
-        <div class="row"><div><div class="label">ウィンドウを隠す</div><div class="note">会話中に右クリック(または H キー)で切り替えできます</div></div></div>
+        <div class="row"><div><div class="label">ウィンドウを隠す</div><div class="note">会話中に右クリック(または H キー)で切り替えできます。スマホでは、画面を長押しします</div></div></div>
       </div>
       <div class="tabpage" data-page="match">
         <div class="row"><div><div class="label">卓の見え方</div><div class="note">「大きく」は捨て牌が読みやすく、向かいの手牌の上が少し切れます</div></div>${seg('view', [['near', '大きく'], ['whole', '全体']], s.tableView)}</div>
@@ -136,8 +140,20 @@ function openSettings(): void {
         <div class="row"><div><div class="label">卓の名前</div><div class="note">卓のまわりの顔のアイコンの横に、名前を出します</div></div>${seg('snames', [['1', '出す'], ['0', '出さない']], s.seatNames ? '1' : '0')}</div>
         <div class="row"><div><div class="label">カットイン</div><div class="note">「あがりだけ」はリーチのカットインを出しません</div></div>${seg('cutin', [['always', 'いつも'], ['win', 'あがりだけ'], ['off', 'なし']], s.cutin)}</div>
       </div>
+      <div class="tabpage" data-page="sound">
+        <div class="row"><div><div class="label">音</div><div class="note">効果音と BGM を鳴らします</div></div>${seg('sound', [['1', 'オン'], ['0', 'オフ']], s.sound ? '1' : '0')}</div>
+      </div>
+      ${WEB_BUILD ? `<div class="tabpage" data-page="dev">
+        <div class="row"><div><div class="label">動作の記録</div><div class="note">ページを開いた、読み直された、エラーが出た、などの記録を見ます</div></div><button class="btn dev" id="sDiag">ひらく</button></div>
+        <div class="row"><div><div class="label">ウィンドウの調整</div><div class="note">メッセージ枠の位置や色を、本物の枠を見ながら変えます</div></div><button class="btn dev" id="sWin" ${atTitle ? '' : 'disabled'}>ひらく</button></div>
+        <div class="row"><div><div class="label">顔枠の調整</div><div class="note">丸い顔枠の切り抜き位置を変えます</div></div><button class="btn dev" id="sCrop" ${atTitle ? '' : 'disabled'}>ひらく</button></div>
+        ${atTitle ? '' : '<div class="row"><div class="note">2つの調整は、タイトル画面から設定を開いたときに使えます</div></div>'}
+      </div>` : ''}
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  p.querySelector('#sDiag')?.addEventListener('click', () => { sfx('select'); openDiag(); });
+  p.querySelector('#sWin')?.addEventListener('click', () => { sfx('select'); openWin(); });
+  p.querySelector('#sCrop')?.addEventListener('click', () => { sfx('select'); openCrop(); });
   const showTab = (t: typeof settingsTab): void => {
     settingsTab = t;
     p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === t));
@@ -259,19 +275,15 @@ function openLog(): void {
 }
 
 function openMenu(): void {
-  // 会話のあいだだけ、枠を隠せる(右クリック・H キーと同じ。スマホにはどちらも無いので、ここにも置く)
-  const canHide = novel.running() && !match.active;
   const p = openPanel(`
     <h2>メニュー</h2>
     <div class="body center">
-      ${canHide ? '<button class="chap mid" id="mHide">メッセージの枠を隠す</button>' : ''}
       <button class="chap mid" id="mSettings">設定</button>
       <button class="chap mid" id="mGloss">役一覧・用語集</button>
       <button class="chap mid" id="mTitle">タイトルへもどる</button>
-      <div class="hint">${match.active ? 'この対局は保存されません' : 'ここまでの進行は自動で保存されています'}${canHide ? '<br>隠した枠は、画面を押すと戻ります' : ''}</div>
+      <div class="hint">${match.active ? 'この対局は保存されません' : 'ここまでの進行は自動で保存されています'}</div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
-  p.querySelector('#mHide')?.addEventListener('click', () => { closePanel(); novel.setHidden(true); });
   p.querySelector('#mSettings')!.addEventListener('click', openSettings);
   p.querySelector('#mGloss')!.addEventListener('click', () => openGlossary());
   p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); resetCurtain(); endMatch(); showTitle(); });
@@ -353,13 +365,12 @@ function showTitle(): void {
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
     <div class="foot">確認版　オープニング〜エピローグ、フリー対局(東風戦・半荘戦)を遊べます</div>
-    ${titleNotes()}
-    ${document.documentElement.dataset.build === 'web' ? '<div class="tool-btns left"><button class="tool-btn" id="tDiag">動作の記録</button></div><div class="tool-btns"><button class="tool-btn" id="tWin">ウィンドウの調整</button><button class="tool-btn" id="tCrop">顔枠の調整</button></div>' : ''}`;
+    ${titleNotes()}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
   probe.innerHTML = html;
   const deco = (probe.querySelector('.logo')?.textContent ?? '') + (probe.querySelector('.menu')?.textContent ?? '');
-  const small = ['.foot', '.notes', '.tool-btns.left', '.tool-btns:not(.left)'].map((q) => probe.querySelector(q)?.textContent ?? '').join('');
+  const small = ['.foot', '.notes'].map((q) => probe.querySelector(q)?.textContent ?? '').join('');
   void waitGlyphs(small, deco).then(() => showTitleNow(t, html));
 }
 
@@ -395,7 +406,7 @@ function logLine(e: LogEvent): string {
   return `<div class="diag-ev"><b>${when}</b>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`;
 }
 
-/** 動作の記録(作者用、確認版だけ)。スマホで試したときに、何が起きたかを見分けるためのもの */
+/** 動作の記録(作者用、確認版だけ。設定の「開発用」から開く)。スマホで試したときに、何が起きたかを見分けるためのもの */
 function openDiag(): void {
   const st = table.stats;
   const ev = logEvents();
@@ -438,18 +449,15 @@ function showTitleNow(t: HTMLElement, html: string): void {
   t.querySelector('#tFree')!.addEventListener('click', () => { sfx('select'); void openFreeSetup(); });
   t.querySelector('#tGloss')!.addEventListener('click', () => { sfx('select'); openGlossary(); });
   t.querySelector('#tSet')!.addEventListener('click', () => { sfx('select'); openSettings(); });
-  t.querySelector('#tCrop')?.addEventListener('click', () => { sfx('select'); openCrop(); });
-  t.querySelector('#tWin')?.addEventListener('click', () => { sfx('select'); openWin(); });
-  t.querySelector('#tDiag')?.addEventListener('click', () => { sfx('select'); openDiag(); });
 }
 
-/** 顔枠の調整(作者用。確認版のタイトルから開く) */
+/** 顔枠の調整(作者用。確認版の、タイトルから開いた設定の「開発用」から開く) */
 function openCrop(): void {
   const p = openPanel('<h2>顔枠の調整</h2><div class="body center">絵を読み込んでいます…</div>');
   void openCropTool(p, closePanel);
 }
 
-/** ウィンドウの調整(作者用。確認版のタイトルから開く)。本物のメッセージ枠を見ながら変える */
+/** ウィンドウの調整(作者用。確認版の、タイトルから開いた設定の「開発用」から開く)。本物のメッセージ枠を見ながら変える */
 function openWin(): void {
   const p = openPanel('');
   void openWinTool(p, closePanel);
@@ -460,20 +468,14 @@ function openWin(): void {
 const FREE_CHARS: CpuStyle[] = ['cocoa', 'chino', 'rize', 'chiya', 'sharo'];
 
 /** 対局の前に、相手3人・長さ・強さを選ぶ。前回選んだものが初期値 */
-/** チュートリアルを卒業したか(最後の章を終えたか) */
-const graduated = (): boolean => save.cleared.includes('ch9');
-
 async function openFreeSetup(keep?: CpuStyle[]): Promise<void> {
   const f = save.free;
   let picked = (keep ?? f.opponents).filter((w) => FREE_CHARS.includes(w)).slice(0, 3);
   const cards = await Promise.all(FREE_CHARS.map(async (w) => `<button class="fs-char" data-who="${w}" style="--c:${CHARS[w].dark}">${await iconHtml(w)}<span class="nm">${CHARS[w].name}</span><span class="ck">✓</span></button>`));
-  // 卒業する前は、ココアが「先に特訓しない？」と一言添える(止めはしない)
-  const cocoa = graduated() ? '' : `<div class="fs-cocoa">${await iconHtml('cocoa', 'smile')}<div class="say">先に特訓しない？　……なーんてね。まずは打ってみるのもいい練習だよ！</div></div>`;
   const opt = (label: string, note: string, html: string): string => `<div class="fs-opt"><div class="label">${label}</div>${html}<div class="note">${note}</div></div>`;
   const p = openPanel(`
     <h2>フリー対局</h2>
     <div class="body">
-      ${cocoa}
       <div class="fs-head">いっしょに打つ人を3人えらんでね<span class="fs-count" id="fsCount"></span></div>
       <div class="fs-chars">${cards.join('')}</div>
       <div class="fs-opts">
@@ -550,13 +552,15 @@ function endMatch(): void {
 match.onMenu = openMenu;
 match.onExit = () => { endMatch(); showTitle(); };
 
-async function startChapter(id: string, sceneId?: string, at?: number): Promise<void> {
+async function startChapter(id: string, sceneId?: string, at?: number, quick = false): Promise<void> {
   let idx = CHAPTERS.findIndex((c) => c.id === id);
   if (idx < 0) idx = 0;
   // 切り替えの幕(うさぎの形)を閉じてから始める。タイトルは、舞台ができて絵を読み終えてから下げ、幕を開ける
   const run = ++startRun;
   await closeCurtain();
   if (run !== startRun) return;
+  // 読み直しから戻すとき(quick)は、幕を閉じたままの待ち(最低1.5秒)を入れない
+  if (quick) skipCurtainHold();
   let from = sceneId;
   let fromAt = at;
   for (;;) {
@@ -622,12 +626,12 @@ void preloadTileFont().then(() => {
   clearTileTextures();
   table.setAssist(save.settings.tileAssist);
   // 会話の途中でページが読み直されたときは、タイトルを挟まずに同じ場所へ戻す
-  if (booted.resume && save.progress) void startChapter(save.progress.chapter, save.progress.scene, save.progress.at);
+  if (booted.resume && save.progress) void startChapter(save.progress.chapter, save.progress.scene, save.progress.at, true);
   else showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！よくがんばったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)先に特訓しない？　……なーんてね。まずは打ってみるのもいい練習だよ！東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
-    'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどる' +
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！よくがんばったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
+    'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどるサウンド開発用ひらく全般対局・見た目' +
       'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );
   // 確認版はフォントをネットから読むので、待ち時間を過ぎてから届くことがある。届いたら一度だけ牌の図柄を描き直す

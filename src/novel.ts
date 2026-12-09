@@ -268,6 +268,10 @@ export class Novel {
   /** いま出している問題の答え(動作確認用。自動で遊ばせるときに使う) */
   answer: { quiz: string } | { pick: TileSel } | null = null;
   hidden = false;
+  /** 指で画面にさわった、いちばん最近の時刻(長押しで来る contextmenu を見分ける) */
+  private touchAt = -1e9;
+  /** 長押しで隠したところ(指を離したあとの click を捨てるための印) */
+  private holdFired = false;
   log: LogEntry[] = [];
   chapterId = '';
   /** 他の画面(設定など)が開いている間は送りを止める */
@@ -304,8 +308,54 @@ export class Novel {
     world.addEventListener('contextmenu', (e) => {
       if (!this.running() || this.blocked()) return;
       e.preventDefault();
+      // 指の長押しでも contextmenu が来る端末がある(Android)。長押しは下で扱うので、ここでは切り替えない
+      if (performance.now() - this.touchAt < 1500) return;
       this.setHidden(!this.hidden);
     });
+    // スマホ: 画面を長押しすると隠す(右クリックも H キーも無いため。2026-12-09 作者の指示)。戻すのは、画面を押す
+    const HOLD_MS = 550;
+    const HOLD_MOVE = 14;
+    let holdTimer = 0;
+    let holdX = 0;
+    let holdY = 0;
+    const holdCancel = (): void => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; } };
+    world.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      this.touchAt = performance.now();
+      holdCancel();
+      this.holdFired = false;
+      if (!e.isPrimary || !this.running() || this.blocked() || this.hidden) return;
+      // 牌を選んでいるあいだは、押した時点で牌が選ばれるので、長押しは扱わない
+      if (this.table.pickable) return;
+      if ((e.target as HTMLElement).closest('button, .overlay, .title, .choices, .topbar')) return;
+      holdX = e.clientX;
+      holdY = e.clientY;
+      holdTimer = window.setTimeout(() => {
+        holdTimer = 0;
+        if (!this.running() || this.blocked() || this.hidden) return;
+        this.holdFired = true;
+        this.setHidden(true);
+      }, HOLD_MS);
+    });
+    world.addEventListener('pointermove', (e) => {
+      if (holdTimer && Math.hypot(e.clientX - holdX, e.clientY - holdY) > HOLD_MOVE) holdCancel();
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
+      world.addEventListener(ev, (e) => {
+        if ((e as PointerEvent).pointerType !== 'touch') return;
+        this.touchAt = performance.now();
+        holdCancel();
+        // 指を離したあとの click は、長押しの続き。少し待っても来なければ、印を下ろす
+        if (this.holdFired) window.setTimeout(() => { this.holdFired = false; }, 400);
+      });
+    }
+    // 長押しで隠した直後の click は捨てる(そのまま通すと、隠した枠がすぐ戻る)
+    world.addEventListener('click', (e) => {
+      if (!this.holdFired) return;
+      this.holdFired = false;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true);
     window.addEventListener('keydown', (e) => {
       if (this.blocked()) return;
       const el = document.activeElement;
@@ -528,8 +578,6 @@ export class Novel {
     $('bg').style.backgroundImage = `url("${url ?? svgUrl(backSvg)}")`;
     // 手前の層は、付属の絵を使うときか、専用の画像があるときだけ重ねる
     $('front').style.backgroundImage = url ? (front ? `url("${front}")` : 'none') : `url("${svgUrl(frontSvg)}")`;
-    // 手前の層が無い背景では、立ち絵の下のはしをぼかす(枠を隠したときに、絵が途中で切れて見えないように)
-    $('chars').classList.toggle('nofront', !!url && !front);
     $('bg3d').style.backgroundImage = table ? `url("${table}")` : '';
     $('bg3d').classList.toggle('has-image', !!table);
   }
@@ -790,7 +838,8 @@ export class Novel {
   }
 
   /**
-   * 画面上の位置(ブラウザの座標)から、正解のお祝いとしてうさぎ型のシンプルな波紋を広げる
+   * 画面上の位置(ブラウザの座標)から、正解のお祝いとしてうさぎ型のシンプルな波紋を広げる。
+   * 波紋は1つだけ、細い線で、押したところから(2026-12-09 作者の指示)
    */
   burst(clientX: number, clientY: number): void {
     const stage = $('stage').getBoundingClientRect();
@@ -800,17 +849,13 @@ export class Novel {
     const host = $('fx');
     const bunnyPath =
       'M60 54C56 30 47 10 37 12 26 14 25 37 36 58 22 66 15 80 19 95 24 111 41 120 60 120 79 120 96 111 101 95 105 80 98 66 84 58 95 37 94 14 83 12 73 10 64 30 60 54Z';
-    const waves: [string, number][] = [['#f48aa8', 0], ['#bba6e6', 0.13]];
-    for (const [color, delay] of waves) {
-      const el = document.createElement('span');
-      el.className = 'bunny-ripple';
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      el.style.animationDelay = `${delay}s`;
-      el.innerHTML = `<svg viewBox="0 0 120 130"><path d="${bunnyPath}" fill="none" stroke="${color}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
-      host.appendChild(el);
-      setTimeout(() => el.remove(), 960);
-    }
+    const el = document.createElement('span');
+    el.className = 'bunny-ripple';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.innerHTML = `<svg viewBox="0 0 120 130"><path d="${bunnyPath}" fill="none" stroke="#f48aa8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+    host.appendChild(el);
+    setTimeout(() => el.remove(), 960);
   }
 
 
@@ -1132,6 +1177,9 @@ export class Novel {
     return { plain };
   }
 
+  /** いちばん最近、選択肢を押した位置(ブラウザの座標) */
+  private chosenAt = { x: 0, y: 0 };
+
   private async choose(options: { label: string; glow?: boolean }[], id: number): Promise<number> {
     if (this.skip) this.setSkip(false);
     await waitGlyphs(options.map((o) => o.label).join(''));
@@ -1143,9 +1191,13 @@ export class Novel {
         const b = document.createElement('button');
         b.className = 'choice' + (o.glow ? ' glow' : '');
         b.textContent = o.label;
-        b.addEventListener('click', () => {
+        b.addEventListener('click', (e) => {
           if (id !== this.runId) { reject(new Abort()); return; }
           sfx('select');
+          // 押したところ(正解の波紋を、そこから広げる)。キーボードで選んだときは座標が無いので、ボタンの真ん中
+          const r = b.getBoundingClientRect();
+          const keyed = e.detail === 0 || (e.clientX === 0 && e.clientY === 0);
+          this.chosenAt = keyed ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: e.clientX, y: e.clientY };
           host.innerHTML = '';
           resolve(i);
         });
@@ -1173,8 +1225,7 @@ export class Novel {
       if (c.options[i].ok) {
         this.answer = null;
         sfx('ok');
-        const r = $('stage').getBoundingClientRect();
-        this.burst(r.left + r.width / 2, r.top + r.height * 0.4);
+        this.burst(this.chosenAt.x, this.chosenAt.y);
         return;
       }
       wrong++;

@@ -208,6 +208,7 @@ export function yakuHints(ctx: AssistCtx, sp: Shoupai = ctx.shoupai): YakuHint[]
 // 考え方(強さより、教わったことに沿った分かりやすさを優先する):
 // ・あがりまでの距離が近くなる牌を選ぶ。同じなら、ほしい牌(あがりに近づく牌)が多く見えていないほう
 // ・ほしい牌の数がほぼ同じなら、ドラ・赤ドラと、2枚ある役牌を残す(1枚だけの字牌のドラは、あと1枚でテンパイの手では、ほしい牌を減らしてまでは残さない)。赤い5とふつうの5の両方を捨てられるときは、赤は候補にしない
+// ・ほしい牌の数に大きな差があって、ドラ・赤ドラを捨てるほうをすすめるときは、ドラだと言ったうえですすめる(fastDora、fastAka。2026-12-09 作者の答え)
 // ・鳴いている手は、役の道が残る牌を選ぶ
 // ・テンパイにできるなら、待ちが見えていないもの、フリテンでないもの、役がある(かリーチできる)ものを先に
 // ・リーチされていて、あがりまで遠ければ守る。近ければ攻めるが、同じくらいなら安全な牌から
@@ -217,7 +218,7 @@ export type AdviceReason =
   | 'tsumo' | 'none' | 'afterRiichi' | 'kan'
   | 'foldSafe' | 'foldHonor' | 'foldSuji' | 'foldRisky' | 'pushSafe' | 'push'
   | 'tenpai' | 'deadWait' | 'tenpaiNoYaku'
-  | 'honor' | 'honorYaku' | 'loneDora' | 'isolated' | 'edge' | 'widest' | 'keepDora' | 'keepAka' | 'keepYakuhai' | 'keepYaku' | 'tanyao' | 'tie'
+  | 'honor' | 'honorYaku' | 'loneDora' | 'fastDora' | 'fastAka' | 'isolated' | 'edge' | 'widest' | 'keepDora' | 'keepAka' | 'keepYakuhai' | 'keepYaku' | 'tanyao' | 'tie'
   | 'ron' | 'ponYakuhai' | 'callTenpai' | 'callTenpaiLate' | 'callAdvance' | 'callForYaku' | 'kanYes'
   | 'callNoYaku' | 'callNoYakuOpen' | 'callNoGain' | 'callFold' | 'callKeepRiichi' | 'callKeepMenzen' | 'kanNo';
 
@@ -262,6 +263,8 @@ export const LINES: Record<AdviceReason, string[]> = {
   honor: ['{t}はほかの牌とつながらないから\n先に手放しちゃおう！', '{t}は1枚だけだね。\n字牌は同じ牌でしかそろわないから\n先に捨てよう！'],
   honorYaku: ['{t}は役牌だけど、1枚だけだね。\nほかの牌を残したほうが\nあがりに近いよ。'],
   loneDora: ['{t}はドラだけど、1枚だけだね。\nあがりが近いから\nここは手放しちゃおう！'],
+  fastDora: ['{t}はドラだけど、\nこれを捨てると、ほしい牌が\nいちばん多くなるよ。', 'ドラはもったいないけど、\n{t}を捨てると、\nほしい牌がいちばん多いんだ。'],
+  fastAka: ['{t}は赤ドラだけど、\nこれを捨てると、ほしい牌が\nいちばん多くなるよ。', '赤ドラはもったいないけど、\n{t}を捨てると、\nほしい牌がいちばん多いんだ。'],
   isolated: ['{t}はほかの牌と離れてるから\n手放しちゃおう！', '{t}のまわりの牌がないね。\nつながりにくいから捨てよう！'],
   edge: ['{t}ははしっこの牌で\nつながりにくいから、手放そう！', '1と9は順子になりにくいんだ。\n{t}を捨てよう！'],
   widest: ['{t}を捨てるのがおすすめだよ！\nほしい牌が一番たくさんになるよ。', '{t}を捨てよう！\nあがりに近づく牌が、\n見えていないだけで{n}枚あるよ。', '{t}がいらないかな。\nこれを捨てると、ほしい牌が\nいちばん多くなるんだ。'],
@@ -562,6 +565,9 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
     if (kept.dora > best.dora) return say(kept.key[1] === '0' ? 'keepAka' : 'keepDora', { d: T(kept) });
     return say('keepYakuhai', { d: T(kept) });
   }
+  // ドラや赤ドラをすすめるときは、ドラだと分かったうえで捨てることを言う(「つながりにくい」とは言わない。赤い5はつながりやすい牌)。
+  // 「ほしい牌がいちばん多い」と言えるときだけ(ほかの牌のほうが多いときは、下の理由にまかせる)
+  if (best.dora > 0 && best.n >= bestN) return say(best.key[1] === '0' ? 'fastAka' : 'fastDora');
   const k = norm(best.key);
   const single = (hidden.get(k) ?? 0) === 1;
   if (single && k[0] === 'z') return say(isYakuhai(ctx, k) ? 'honorYaku' : 'honor');

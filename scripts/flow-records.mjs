@@ -1,4 +1,4 @@
-// フリー対局の準備の画面(卒業前のココアの一言)と、記録の画面を撮る動作確認。
+// フリー対局の準備の画面(卒業の前と後)と、記録の画面を撮る動作確認。
 // 使い方: node scripts/shot.mjs dist/index.html x ./flow-records.mjs
 export default async function (page, shot) {
   const fail = (msg) => {
@@ -9,9 +9,8 @@ export default async function (page, shot) {
   await page.click('#tFree');
   await page.waitForSelector('.fs-char');
   await page.waitForTimeout(500);
-  const say = await page.evaluate(() => document.querySelector('.fs-cocoa .say')?.textContent ?? null);
-  console.log('ココアの一言:', say);
-  if (!say || !say.includes('先に特訓しない？')) fail('卒業前なのに、ココアの一言が無い');
+  // 卒業前でも、ココアの一言は出さない(2026-12-09 に廃止)
+  if (await page.evaluate(() => !!document.querySelector('.fs-cocoa'))) fail('卒業前に、ココアの一言が出ている(廃止したはず)');
   const fits = await page.evaluate(() => {
     const b = document.querySelector('.panel .body');
     return { scroll: b.scrollHeight, client: b.clientHeight };

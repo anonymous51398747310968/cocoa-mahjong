@@ -75,9 +75,6 @@ button { font-family: inherit; cursor: pointer; }
 .chars { position: absolute; inset: 0; transition: opacity .3s; pointer-events: none; }
 .mode3d .chars, .mode3d .prop, .mode3d .front { opacity: 0; }
 .chr { position: absolute; bottom: 190px; width: 480px; margin-left: -240px; opacity: 0; transition: left .35s, opacity .3s, transform .35s, filter .25s; }
-/* 手前の景色の層(カウンターなど)が無い背景では、立ち絵の下のはしを、ぼかして消す。枠を隠したときに、絵が途中で切れて見えないように。
-   絵そのものに掛ける(.chr に掛けると、枠の外へ出る漫符や、はねたときの頭まで切れるため) */
-.chars.nofront .chr-body img { -webkit-mask-image: linear-gradient(#000 calc(100% - 150px), transparent); mask-image: linear-gradient(#000 calc(100% - 150px), transparent); }
 .chr.pos-left { left: 24%; }
 .chr.pos-center { left: 50%; }
 .chr.pos-right { left: 76%; }
@@ -87,8 +84,10 @@ button { font-family: inherit; cursor: pointer; }
 .chr.leave { opacity: 0; }
 .chr.dim { filter: brightness(.8) saturate(.82); }
 .chr.speaking .chr-body { transform: scale(1.04); }
-.chr-body { width: 480px; height: 740px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; transform-origin: 50% 100%; transition: transform .2s; }
-.chr-body img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 0 5px rgba(255,255,255,.75)); }
+.chr-body { position: relative; width: 480px; height: 740px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; transform-origin: 50% 100%; transition: transform .2s; }
+/* 立ち絵は全身(880×2010)。絵の x=40〜840、y=0〜1200 が、この枠の下から 720px ぶん(前の 800×1200 の絵があった所)に重なる。
+   ひざから下は枠の下へはみ出し、カウンターやメッセージ枠、画面の下のはしに隠れる */
+.chr-body img { position: absolute; left: -24px; top: 20px; width: 528px; height: auto; max-width: none; filter: drop-shadow(0 0 5px rgba(255,255,255,.75)); }
 .chr-body svg { height: 740px; filter: drop-shadow(0 0 5px rgba(255,255,255,.6)); }
 .chr.jump .chr-body { animation: jump .42s; }
 @keyframes jump { 0%,100% { transform: translateY(0) scale(1.04); } 35% { transform: translateY(-46px) scale(1.04, 1.08); } 70% { transform: translateY(0) scale(1.08, .98); } }
@@ -325,11 +324,11 @@ button { font-family: inherit; cursor: pointer; }
 .choice.instant { animation: none; }
 .fade.on { opacity: 1; }
 .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-/* 正解のお祝い(novel.ts の burst)。うさぎ型のシンプルな波紋がふわっと広がる */
+/* 正解のお祝い(novel.ts の burst)。うさぎ型の細い線の波紋が、押したところから1つだけ広がる */
 .bunny-ripple {
   position: absolute; width: 150px; height: 162px; margin: -86px 0 0 -75px;
   pointer-events: none;
-  filter: drop-shadow(0 0 8px rgba(255,255,255,.95));
+  filter: drop-shadow(0 0 5px rgba(255,255,255,.95));
   animation: bunnyRipple .78s cubic-bezier(.18,.78,.32,1) both;
 }
 .bunny-ripple svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -403,9 +402,9 @@ button { font-family: inherit; cursor: pointer; }
 .curtain { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .curtain.on { visibility: visible; pointer-events: auto; }
 .curtain canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* 閉じたまま絵を読んでいるあいだ、右下でうさぎが走る(すぐ読めたときは出さない) */
+/* 閉じたまま絵を読んでいるあいだ、右下でうさぎが走る。幕は最低1.5秒は閉じたままなので、閉じたらすぐ出す */
 .curtain-load { position: absolute; right: 90px; bottom: 70px; display: flex; align-items: flex-end; gap: 14px; opacity: 0; transition: opacity .25s; }
-.curtain.closed .curtain-load { opacity: 1; transition-delay: .45s; }
+.curtain.closed .curtain-load { opacity: 1; }
 .curtain-load .ct-bun {
   width: 96px; height: 81px;
   background: var(--bunny-sprite) 0 0 / 1200% 100% no-repeat;
@@ -726,15 +725,14 @@ button { font-family: inherit; cursor: pointer; }
   box-shadow: 0 6px 18px rgba(70,45,60,.2); font-size: 23px; line-height: 1.45; font-weight: 700; color: var(--ink); animation: sayIn var(--life, 2.6s) both; z-index: 3; }
 .mt-seat.s1 .mt-say, .mt-seat.s2 .mt-say { left: auto; right: calc(100% + 14px); }
 /* 吹き出しのしっぽ(顔の方を向く白い三角) */
-.mt-say, .mt-advice .say, .mt-first .say, .fs-cocoa .say { --tb: 0px; --tc: #fff; --tbg: #fff; }
+.mt-say, .mt-advice .say, .mt-first .say { --tb: 0px; --tc: #fff; --tbg: #fff; }
 .mt-say { --cy: 27px; }
 .mt-advice .say { --cy: 39px; }
 .mt-first .say { --cy: 62px; }
-.fs-cocoa .say { --cy: 50%; }
-.mt-say::before, .mt-advice .say::before, .mt-first .say::before, .fs-cocoa .say::before,
-.mt-say::after, .mt-advice .say::after, .mt-first .say::after, .fs-cocoa .say::after { content: ""; position: absolute; top: var(--cy); clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
-.mt-say::before, .mt-advice .say::before, .mt-first .say::before, .fs-cocoa .say::before { left: -12px; width: 13px; height: 16px; margin-top: -8px; background: var(--tc); }
-.mt-say::after, .mt-advice .say::after, .mt-first .say::after, .fs-cocoa .say::after { display: none; }
+.mt-say::before, .mt-advice .say::before, .mt-first .say::before,
+.mt-say::after, .mt-advice .say::after, .mt-first .say::after { content: ""; position: absolute; top: var(--cy); clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
+.mt-say::before, .mt-advice .say::before, .mt-first .say::before { left: -12px; width: 13px; height: 16px; margin-top: -8px; background: var(--tc); }
+.mt-say::after, .mt-advice .say::after, .mt-first .say::after { display: none; }
 /* 顔が吹き出しの右にある席は、右向き */
 .mt-seat.s1 .mt-say::before, .mt-seat.s2 .mt-say::before { left: auto; right: -12px; clip-path: polygon(100% 50%, 0 0, 0 100%); }
 @keyframes sayIn { 0% { opacity: 0; transform: translateY(8px) scale(.85); } 8% { opacity: 1; transform: none; } 88% { opacity: 1; } 100% { opacity: 0; } }
@@ -803,9 +801,6 @@ button { font-family: inherit; cursor: pointer; }
 .fs-char.sel .ck { transform: scale(1); }
 
 /* フリー対局の準備: ココアの一言と、記録 */
-.fs-cocoa { display: flex; align-items: center; justify-content: center; gap: 16px; margin: -6px 0 14px; }
-.fs-cocoa .icon { width: 78px; height: 78px; border-width: 5px; flex: none; }
-.fs-cocoa .say { position: relative; padding: 10px 24px; border-radius: 24px; background: #fff; box-shadow: 0 4px 14px rgba(80,50,70,.12); font-size: 25px; font-weight: 700; color: var(--ink); }
 .rec-top { display: flex; align-items: center; gap: 26px; margin-bottom: 16px; }
 .rec-num { display: flex; flex-direction: column; align-items: center; width: 170px; padding: 8px 0 6px; border-radius: 26px; background: #fff; box-shadow: 0 4px 14px rgba(80,50,70,.11); }
 .rec-num span { font-size: 24px; font-weight: 800; color: var(--brown2); }
@@ -832,12 +827,8 @@ button { font-family: inherit; cursor: pointer; }
 }
 .mt-keys span, .mt-res .row .sc, .mt-res .row .d { font-family: var(--f-num); font-weight: var(--f-num-w); font-synthesis: none; }
 
-/* ---- 顔枠の調整(作者用、確認版だけ) ---- */
-.title .tool-btns { position: absolute; right: 30px; bottom: 18px; display: flex; gap: 14px; }
-.title .tool-btn { height: 52px; padding: 0 26px; border-radius: 999px; border: none; background: rgba(255,255,255,.94);
-  box-shadow: 0 4px 14px rgba(80,50,70,.14); font-size: 22px; font-weight: 800; color: var(--ui-ink); transition: transform .12s; }
-.title .tool-btn:hover { background: #fff; transform: translateY(-2px); }
-.title .tool-btns.left { left: 30px; right: auto; }
+/* ---- 設定の「開発用」(作者用、確認版だけ)。行の右に置く小さめのボタン ---- */
+.btn.dev { flex: none; height: 66px; padding: 0 40px; font-size: 28px; }
 /* タイトルの知らせ(保存ができない、読み直しでタイトルに戻った) */
 .title .notes { position: absolute; bottom: 78px; padding: 8px 30px; border-radius: 999px; background: rgba(255,255,255,.94); box-shadow: 0 4px 14px rgba(80,50,70,.14);
   font-size: 24px; font-weight: 800; line-height: 1.5; color: var(--ui-ink); text-align: center; }
