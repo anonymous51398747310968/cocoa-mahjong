@@ -322,7 +322,7 @@ export const chapter9: Chapter = {
     cocoa('じゃじゃーん！　5人ぜんいんぶん、\n私お手製の「卒業証書」を作ってきたんだよ！\nうさぎのハンコも押しておいたからね！', { face: 'smile', emote: 'heart' }),
     chino('わあ……私のぶんまであるんですね。\n……ありがとうございます、ココアさん。', { face: 'smile', emote: 'note' }),
     tippy('みんな本当によくがんばったのう！'),
-    chino('……コホン。おじいちゃんもきっと\n喜んでいると思います。', { emote: 'sweat' }),
+    chino('……コホン。おじいちゃんもきっと\n喜んでいると思います。'),
     rize('最初は牌の名前も知らなかった私たちが、\nこうして本気で勝負できるようになったんだな……！', { face: 'proud', emote: 'sparkle' }),
     prop(null),
     hide('chino'),

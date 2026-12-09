@@ -194,7 +194,7 @@ export const chapter7: Chapter = {
     show('chino', 'center', 'smile', 'right'),
     chino('お団子とコーヒーも合いますね。\nごちそうさまです。', { face: 'smile' }),
     tippy('わしは渋いお茶がよいのう……'),
-    chino('……コホン。少し喉が渇いただけです。', { emote: 'sweat' }),
+    chino('……コホン。少し喉が渇いただけです。'),
     prop(null),
     sharo('よし、忘れないうちに私も確かめておきたいの！\n{n}、前半の4つの役を\nいっしょに復習しましょ！'),
     sharo('前半の4つのうち、*鳴いても作れる*のは\nどっちの組み合わせだった？'),
