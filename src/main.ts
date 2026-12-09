@@ -148,6 +148,7 @@ function openSettings(): void {
         <div class="row"><div><div class="label">対局中の補助</div><div class="note">「ひかえめ」は注意と「ココアに聞く」だけを出します</div></div>${seg('alevel', [['full', 'フル'], ['light', 'ひかえめ'], ['none', 'なし']], s.assistLevel)}</div>
         <div class="row"><div><div class="label">卓の名前</div><div class="note">卓のまわりの顔のアイコンの横に、名前を出します</div></div>${seg('snames', [['1', '出す'], ['0', '出さない']], s.seatNames ? '1' : '0')}</div>
         <div class="row"><div><div class="label">カットイン</div><div class="note">「あがりだけ」はリーチのカットインを出しません</div></div>${seg('cutin', [['always', 'いつも'], ['win', 'あがりだけ'], ['off', 'なし']], s.cutin)}</div>
+        <div class="row"><div><div class="label">卓の影</div><div class="note">「かるい」は影を粗くします。スマホで動きが重いときや、熱くなるときに</div></div>${seg('shadow', [['fine', 'きれい'], ['light', 'かるい']], s.shadow)}</div>
       </div>
       <div class="tabpage" data-page="sound">
         <div class="row"><div><div class="label">音</div><div class="note">効果音と BGM を鳴らします</div></div>${seg('sound', [['1', 'オン'], ['0', 'オフ']], s.sound ? '1' : '0')}</div>
@@ -194,6 +195,7 @@ function openSettings(): void {
         case 'alevel': s.assistLevel = v as typeof s.assistLevel; match.applyPrefs(); break;
         case 'cutin': s.cutin = v as typeof s.cutin; break;
         case 'snames': s.seatNames = v === '1'; applySeatNames(); break;
+        case 'shadow': s.shadow = v as typeof s.shadow; table.setShadow(s.shadow); break;
       }
       persist();
       sfx('select');
@@ -646,6 +648,7 @@ novel.onStateChange = () => {
 void preloadTileFont().then(() => {
   clearTileTextures();
   table.setAssist(save.settings.tileAssist);
+  table.setShadow(save.settings.shadow);
   // 会話の途中でページが読み直されたときは、タイトルを挟まずに同じ場所へ戻す
   if (booted.resume && save.progress) void startChapter(save.progress.chapter, save.progress.scene, save.progress.at, true);
   else showTitle();

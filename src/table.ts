@@ -181,12 +181,11 @@ export class Table {
     const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
     sun.position.set(7, 20, 9);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
     const sc = sun.shadow.camera;
     sc.left = -19; sc.right = 19; sc.top = 19; sc.bottom = -19; sc.near = 1; sc.far = 60;
     sun.shadow.bias = -0.0004;
-    sun.shadow.radius = 5;
-    sun.shadow.blurSamples = 14;
+    this.sun = sun;
+    this.setShadow('fine');
     this.scene.add(sun);
     const lamp = new THREE.PointLight(0xffd9a0, 40, 60, 1.6);
     lamp.position.set(-6, 16, -4);
@@ -256,6 +255,32 @@ export class Table {
     this.camera.updateProjectionMatrix();
   }
 
+  /**
+   * 影の細かさ(設定の「卓の影」)。fine はいままでの見た目。light は影の絵を小さくし、ぼかしを軽くする(スマホで重いとき用)。
+   * 影は signature に入らないので、替えたら redraw で描かせる
+   */
+  setShadow(q: 'fine' | 'light'): void {
+    const sh = this.sun.shadow;
+    const size = q === 'light' ? 1024 : 2048;
+    if (sh.mapSize.x !== size) {
+      sh.mapSize.set(size, size);
+      // three は、影の絵が無いときにしか作らない。大きさを替えるときは、前の絵を捨てて、次に描くときに作り直させる
+      if (sh.map) {
+        sh.map.depthTexture?.dispose();
+        sh.map.dispose();
+        sh.map = null;
+      }
+      if (sh.mapPass) {
+        sh.mapPass.dispose();
+        sh.mapPass = null;
+      }
+    }
+    sh.radius = q === 'light' ? 3 : 5;
+    sh.blurSamples = q === 'light' ? 6 : 14;
+    this.redraw = true;
+    this.ensureLoop();
+  }
+
   setAssist(on: boolean): void {
     this.assist = on;
     this.onAssist?.(on);
@@ -314,6 +339,7 @@ export class Table {
   private drawAsked = false;
   /** 次のコマで必ず描く(大きさが変わった、画面に戻ってきた、など、見えているものの印では分からない変化) */
   private redraw = true;
+  private sun!: THREE.DirectionalLight;
   /** 最後に描いたときの印と時刻 */
   private drawnSig = 0;
   private drawnAt = 0;

@@ -1,7 +1,7 @@
 # ココア先生のまーじゃん教室
 
 「ご注文はうさぎですか？」のココアに麻雀を教わるノベルゲーム。作者ひとりが自分で遊ぶためのもの。
-この GitHub のリポジトリは、作者の判断で公開にしてある(2026-12-09)。ファイルにもコミットの文にも、作者の個人情報(名前、メールアドレス)や鍵を書かない。
+この GitHub のリポジトリは、作者の判断で公開にしてある(2026-12-09)。ゲームそのものも、作者が Netlify に置いて公開している(下の「公開版」)。ファイルにもコミットの文にも、作者の個人情報(名前、メールアドレス)や鍵を書かない。
 麻雀の用語を一つも知らない人が、チュートリアルを終えると一通り打てるようになることが目的。
 
 最初に読むもの:
@@ -16,6 +16,7 @@
 npm install          # 初回のみ
 npm run verify       # 型チェック → シナリオの行長チェック → ビルド。変更のたびに通す
 npm run build        # dist/ と dist-web/ を作る。dist/index.html をダブルクリックすると遊べる
+npm run zip:site     # 公開用の zip(cocoa-mahjong-netlify.zip)を dist/ から作る。先に build しておく
 npm run play:full    # ブラウザを自動操作して最後まで通す(要 playwright と Chrome。下の「動作確認」参照)
 npm run play:chapter # CHAPTER=ch4 を付けて、その章だけ通す
 npm run play:scene   # SCENES='ch4:tanyao,ch4:test' を付けて、その場面だけ動かす。問題と牌えらびは、わざと2回まちがえてから正解する
@@ -41,6 +42,15 @@ npm run play:gpu       # 場面と対局を開き直して、GPU の図形とテ
 - 載せ直すときは `publish_files` で、変わったファイルだけ送る(ふつうは `index.html`、`game.js`、`game.css`)。作者の画像は差し替えがあったときだけ、中身を見てから送る。小物の絵(`props/`)も、作り直したときだけ送る。
 - ページは作者専用のまま。共有や公開はしない(作者の判断。リポジトリは公開だが、このページは別)。載せる前に毎回 `get_artifact` の `read` を見て、`owner` でなければ載せずに作者へ聞く。
 - 確認版だけ、フォントを CDN(cdn.jsdelivr.net)から読む。フォントの分割ファイルが数百あり、1回に送れるファイル数を超えるため。本番の `dist/` はフォントを同梱する。
+
+## 公開版(Netlify)
+
+作者は、ゲームを Netlify に自分で置いて公開している(2026-12-09 作者の判断)。こちらからは置けない。
+
+- 作者に「zip をくれ」と言われたら、`npm run build` のあと `npm run zip:site` で作り、`cocoa-mahjong-netlify.zip` を渡す。作者が Netlify の画面にドラッグして置く。
+- 中身は本番用の `dist/` から README を除いたもの(フォント同梱、開発用の画面なし)。zip の一番上に `index.html` が来る。要らないものを入れない(作者の指定)。ライセンスの文は残す。
+- 確認版と公開版は別。確認版に載せても、公開版は変わらない。公開版を替えるのは、作者が言ったときだけ。
+- Cloudflare Pages と GitHub Pages は、ここからは載せられなかった(Cloudflare の API へ届かない、GitHub の Pages の設定は変えられない)。
 
 ## 守ること
 
@@ -111,7 +121,7 @@ src/wintool.ts     ウィンドウの調整(作者用。確認版の、設定の
 src/testmode.ts    動作確認の速い進行(window.__fastTest)。自動操作だけが使う
 src/style.css      見た目すべて。舞台は 1920×1080 で作り、ウィンドウに合わせて拡縮する
 static/            そのまま dist/ にコピーされるもの(index.html、README、assets/、props/)。props/ は生成した小物の絵と、生成した背景(props/bg/)。作者のものではない
-scripts/           行長チェック(check.ts)、ブラウザ自動操作の動作確認(shot.mjs と flow-*.mjs。ノベルを進める共通の部品は play-lib.mjs)、画面なしの自動対局(sim.ts)、作者のシートから立ち絵と顔アイコンを切り出す(sheet-to-sprites.py。Python と OpenCV が要る)
+scripts/           公開用の zip を作る(site-zip.mjs)、行長チェック(check.ts)、ブラウザ自動操作の動作確認(shot.mjs と flow-*.mjs。ノベルを進める共通の部品は play-lib.mjs)、画面なしの自動対局(sim.ts)、作者のシートから立ち絵と顔アイコンを切り出す(sheet-to-sprites.py。Python と OpenCV が要る)
 build.mjs          esbuild でまとめ、フォント(woff2)を同梱する
 ```
 

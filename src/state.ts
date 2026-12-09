@@ -21,6 +21,8 @@ export interface Settings {
   cutin: 'always' | 'win' | 'off';
   /** 卓のまわりの顔枠の横に名前を出すか(会話の卓と対局の両方) */
   seatNames: boolean;
+  /** 卓の影。fine:きれい(いままでの見た目) light:かるい(影を粗くして、スマホでの重さを抑える) */
+  shadow: 'fine' | 'light';
 }
 
 export type AssistLevel = 'full' | 'light' | 'none';
@@ -68,7 +70,7 @@ function defaults(): SaveData {
     name: '',
     settings: {
       textSpeed: 1, tileAssist: true, cocoaCall: 'ちゃん', sound: true, scoreFacing: 'me', tableView: 'near', cpuSpeed: 'normal',
-      riichiAuto: true, assistLevel: 'full', cutin: 'always', seatNames: false,
+      riichiAuto: true, assistLevel: 'full', cutin: 'always', seatNames: false, shadow: 'fine',
     },
     progress: null,
     cleared: [],
