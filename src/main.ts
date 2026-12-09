@@ -151,6 +151,8 @@ function openSettings(): void {
       </div>` : ''}
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  // タブを替えても、タブの列と「とじる」が動かないように、いちばん高いタブの高さで止める
+  p.classList.add('set-panel');
   p.querySelector('#sDiag')?.addEventListener('click', () => { sfx('select'); openDiag(); });
   p.querySelector('#sWin')?.addEventListener('click', () => { sfx('select'); openWin(); });
   p.querySelector('#sCrop')?.addEventListener('click', () => { sfx('select'); openCrop(); });
@@ -158,6 +160,7 @@ function openSettings(): void {
     settingsTab = t;
     p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === t));
     p.querySelectorAll<HTMLElement>('.tabpage').forEach((g) => { g.hidden = g.dataset.page !== t; });
+    p.querySelector<HTMLElement>('.body')!.scrollTop = 0;
   };
   showTab(settingsTab);
   p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => {

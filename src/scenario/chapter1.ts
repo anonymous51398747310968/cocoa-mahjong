@@ -171,10 +171,10 @@ export const chapter1: Chapter = {
     cocoa('1から順に\nイー、リャン、サン、スー、ウー。'),
     cocoa('6からは\nロー、チー、パー、キュー！'),
     term('yomi'),
-    cocoa('「3のマンズ」なら\n「サンマン」って読むの。'),
+    cocoa('「2のマンズ」なら\n「リャンマン」って読むの。'),
     rize('暗号みたいで格好いいな！', { emote: 'sparkle' }),
     chino('一度には覚えられそうにないです……', { emote: 'sweat' }),
-    cocoa('今は覚えなくて平気だよ！\n「3のマンズ」でちゃんと通じるからね。', { face: 'smile' }),
+    cocoa('今は覚えなくて平気だよ！\n「2のマンズ」でちゃんと通じるからね。', { face: 'smile' }),
     cocoa('用語集にも入れておいたから\n気になったときにのぞいてみてね。'),
 
     scene('test', onTable),
