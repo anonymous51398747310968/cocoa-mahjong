@@ -177,7 +177,7 @@ export const chapter6: Chapter = {
     rize('1の隣には0がないからな。\n3のマンズしか待てないわけか。'),
     cocoa('そのとおり！　1・2に3を待ったり、\n8・9に7を待つ、はしの片側だけの待ちを\n「ペンチャン待ち」って呼ぶよ！'),
     term('penchan'),
-    chino('これも待ちは1種類、最大4枚ですね。\n両面待ちの半分しかありません。'),
+    chino('これも待ちは1種類、最大4枚ですね。\n両面待ちの半分しかないです。'),
     three('label', { items: [] }),
     three('hl', { codes: [] }),
     three('lay', { rows: [PRAC_WAIT1, PRAC_WAIT1_OPTS] }),

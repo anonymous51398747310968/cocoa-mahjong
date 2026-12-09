@@ -134,7 +134,7 @@ export const chapter1: Chapter = {
     cocoa('3つ合わせて「[三元牌|サンゲンパイ]」！\nちょっと特別な牌なんだ。'),
     term('sangenpai'),
     three('hl', { codes: ['z5'] }),
-    chino('ココアさん。\nこの牌だけ何も描いてありません。'),
+    chino('ココアさん。\nこの牌だけ何も描いてないです。'),
     chino('……不良品でしょうか。', { face: 'trouble', emote: 'question' }),
     cocoa('ううん、それで合ってるの！\n字牌でこの子だけは何も書いてないの。\nまっしろだから「白」だよ。', { face: 'smile' }),
     rize('潔いな。なんだか嫌いじゃないぞ。', { face: 'smile' }),
@@ -195,7 +195,7 @@ export const chapter1: Chapter = {
     pick('「白」をえらんでね', ['z5'], [
       cocoa('「白」はまっしろな牌だったよね。\n一番下の列を見てみて！'),
     ]),
-    chino('不良品ではありませんでしたね。', { face: 'smile' }),
+    chino('不良品ではなかったですね。', { face: 'smile' }),
     cocoa('ふふっ、第3問いくよ！\n「2のピンズ」をえらんでね。', { face: 'smile' }),
     pick('「2のピンズ」をえらんでね', ['p2'], [
       cocoa('ピンズは丸い模様の牌！\n丸が2つの牌を探してね。'),

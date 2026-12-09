@@ -17,7 +17,7 @@ export const opening: Chapter = {
     cocoa('{n}、いらっしゃい！', { face: 'smile', jump: true }),
     cocoa('今日のおすすめはね、私の笑顔だよ！', { emote: 'note' }),
     show('chino', 'left', 'normal', 'left'),
-    chino('ココアさん、それはメニューにありません。', { emote: 'sweat' }),
+    chino('ココアさん、それはメニューにないです。', { emote: 'sweat' }),
     chino('……ご注文はブレンドでよろしいですか？'),
     choice(
       ['ブレンドをお願いします', [chino('かしこまりました。少々お待ちください。')]],
@@ -90,7 +90,7 @@ export const opening: Chapter = {
     rize('待て、賞品に目がくらむな。\nここにいるのはほぼ全員初心者だぞ。', { emote: 'sweat' }),
     cocoa('だいじょうぶ！', { face: 'smile' }),
     cocoa('私がぜんぶ教えてあげる！\nお姉ちゃんにまっかせなさ〜い！', { face: 'proud', jump: true }),
-    chino('……不安しかありません。', { face: 'trouble', emote: 'dots' }),
+    chino('……不安しかないです。', { face: 'trouble', emote: 'dots' }),
     rize('だが、やるからには全力だ。\n今日から特訓開始だな！', { face: 'proud' }),
     cocoa('{n}もいっしょにがんばろうね！', { face: 'smile' }),
     choice(
