@@ -9,7 +9,7 @@
 //   (ドラが増えた知らせ kaigang には callback が無い)。
 // ・出せない返事は、進行役が黙ってツモ切りなどに替える。なので返事は、ここで数えた文字列をそのまま使う。
 import { Player, type Msg, type Reply } from '@kobalab/majiang-core';
-import type { AssistCtx } from './assist';
+import { norm, type AssistCtx } from './assist';
 
 /** 自分の番にできること。文字列は、そのまま返事に使う形 */
 export interface TurnOptions {
@@ -74,6 +74,12 @@ export class HumanSeat extends Player {
   private stopped = false;
   /** 数えたできることの外の返事を、ui が返した回数(試験で 0 を確かめる) */
   mismatches = 0;
+  /**
+   * 席(l)ごとの、その人のリーチのあとに、だれか(自分も含む)が捨てた牌。局ごとに空にする。
+   * リーチした人は、あがれる牌を見逃すと、その局はずっとロンできない(ライブラリの決まり)。
+   * なので、ここにある牌は、その人にはもうロンされない(「ココアに聞く」が、守るときの安全な牌に数える)
+   */
+  private passed: Set<string>[] = [new Set(), new Set(), new Set(), new Set()];
   onError: ((e: unknown) => void) | null = null;
 
   constructor(private ui: SeatUi) {
@@ -103,6 +109,7 @@ export class HumanSeat extends Player {
       shoupai: this.shoupai,
       he: this.he,
       nengRong: this._neng_rong,
+      passed: this.passed,
     };
   }
 
@@ -110,6 +117,11 @@ export class HumanSeat extends Player {
     if (this.stopped) return;
     const ev: SeatEvent = { msg };
     this.building = ev;
+    if (msg.qipai) this.passed = [new Set(), new Set(), new Set(), new Set()];
+    // 捨てた人のほかに、もうリーチしている人がいれば、その人にはこの牌が通ったことになる
+    // (その人がこの牌でロンすれば、局はここで終わる。リーチを宣言した牌そのものは、宣言した人の捨て牌)
+    const d = msg.dapai;
+    if (d) for (let l = 0; l < 4; l++) if (l !== d.l && this._model.shoupai[l].lizhi) this.passed[l].add(norm(d.p));
     // 盤面を進める。返事の要る知らせなら action_* が呼ばれ、できることを ev に書き足す
     super.action(msg, callback ? () => undefined : undefined);
     this.building = null;

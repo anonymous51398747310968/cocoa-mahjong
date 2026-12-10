@@ -12,6 +12,7 @@
 //     おすすめが、その場でできることの中にある / 赤い5を、ふつうの5も捨てられるのにすすめない /
 //     セリフが吹き出しに収まる(1行22字まで、4行まで)/ セリフの字が、先に読ませる字の中にある
 //     どの理由のセリフが何回出たかを数え、1回も出なかった理由を並べる
+//   ・リーチした人が、リーチのあとにだれかが捨てた牌(席が「もうロンされない」と数えた牌)で、ロンしない
 //   ・セリフの表(LINES)の全部の言い方に、いちばん長い牌の名前・呼び方を入れても、1行22字・4行に収まる
 // 3つめの引数に advice を付けると、主人公がココアのおすすめどおりに打つ(おすすめの鳴きやリーチが、進行にそのまま使われるかを見る)
 import { Game, Util, type Reply } from '@kobalab/majiang-core';
@@ -41,7 +42,7 @@ const fail = (m: string): void => { if (problems.length < 20) problems.push(m); 
 const count = { hands: 0, games: 0, asked: 0, used: 0, yielded: 0, rejected: 0 };
 /** 主人公の成績(おすすめどおりに打つときの、強さの目安) */
 const score = { win: 0, dealIn: 0, winPts: 0, rank: [0, 0, 0, 0], pts: 0 };
-const ac = { ron: 0, ronYes: 0, tsumo: 0, tsumoYes: 0, furiten: 0, furitenYes: 0, advice: 0, callAdvice: 0 };
+const ac = { ron: 0, ronYes: 0, tsumo: 0, tsumoYes: 0, furiten: 0, furitenYes: 0, advice: 0, callAdvice: 0, passedRon: 0, passedMax: 0 };
 const did = new Map<string, number>();
 /** 「ココアに聞く」で、理由ごとに出た回数 */
 const reasons = new Map<string, number>();
@@ -237,6 +238,9 @@ async function playOne(): Promise<void> {
     (game as unknown as { delay(cb: () => void): void }).delay = (cb) => { setTimeout(cb, 0); };
     const model = game.model as Parameters<typeof tilesOk>[0] & { defen: number[]; lizhibang: number };
     let steps = 0;
+    // 捨てられる前の「リーチのあとに通った牌」の控えと、その捨て牌(この知らせは、席に届くより先に来る)
+    let before: Set<string>[] | null = null;
+    let last = '';
     game.view = {
       kaiju() {}, say() {}, summary() {},
       redraw() {
@@ -248,8 +252,17 @@ async function playOne(): Promise<void> {
       update(paipu?: Ev) {
         if (!paipu || paipu.kaigang) return;
         resolve(paipu);
+        if (paipu.dapai) {
+          before = human.assistCtx().passed!.map((s) => new Set(s));
+          ac.passedMax = Math.max(ac.passedMax, ...before.map((s) => s.size));
+          last = norm(paipu.dapai.p!);
+        } else if (!paipu.hule) before = null;
         if (paipu.hule) {
           const h = paipu.hule as unknown as { l: number; baojia: number | null; defen: number };
+          if (h.baojia !== null && before) {
+            ac.passedRon++;
+            if (before[h.l].has(last)) fail(`リーチのあとに通った牌でロンされた: 席 ${h.l} 牌 ${last}`);
+          }
           if (h.l === human.seat) { score.win++; score.winPts += h.defen; }
           else if (h.baojia === human.seat) score.dealIn++;
         }
@@ -284,6 +297,7 @@ console.log(`東風戦 ${count.games} 回 / ${count.hands} 局 / ${((Date.now() 
 console.log(`主人公の返事 ${count.asked}: そのとおり使われた ${count.used}、鳴きを譲った ${count.yielded}、替えられた ${count.rejected}`);
 console.log('主人公がしたこと: ' + [...did].map(([k, v]) => `${k} ${v}`).join('、'));
 console.log(`補助の照らし合わせ: ロン ${ac.ron} 回(あがれる ${ac.ronYes})、ツモ ${ac.tsumo} 回(あがれる ${ac.tsumoYes})、捨てたあとのフリテン ${ac.furiten} 回(フリテン ${ac.furitenYes})、おすすめ ${ac.advice} 回`);
+console.log(`リーチのあとに通った牌: ロン ${ac.passedRon} 回のうち、通ったと数えた牌でのロンは 0 回のはず(あれば下の「問題」に出る)。1局で数えた牌の種類は、多くて ${ac.passedMax}`);
 console.log(`ココアに聞く: 自分の番 ${ac.advice} 回、鳴きを聞かれたとき ${ac.callAdvice} 回(主人公の打ち方: ${MODE === 'advice' ? 'おすすめどおり' : '乱数'})`);
 console.log('  出た理由: ' + [...reasons].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join('、'));
 console.log(`主人公の成績: あがり ${score.win} 回(${(100 * score.win / count.hands).toFixed(1)}%、平均 ${score.win ? Math.round(score.winPts / score.win) : 0} 点)、ロンされた ${score.dealIn} 回(${(100 * score.dealIn / count.hands).toFixed(1)}%)、順位 ${score.rank.join('/')}、終わりの持ち点の平均 ${Math.round(score.pts / count.games)}`);

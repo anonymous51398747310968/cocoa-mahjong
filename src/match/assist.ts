@@ -54,6 +54,11 @@ export interface AssistCtx {
   he: He;
   /** ロンできる状態か(フリテンでない)。ライブラリの Player が持っている値 */
   nengRong: boolean;
+  /**
+   * 席(l)ごとの、その人のリーチのあとに、だれかが捨てた牌(赤は区別しない)。
+   * リーチした人は、見逃すとその局はずっとロンできないので、その人にはもうロンされない。無ければ、数えない
+   */
+  passed?: ReadonlySet<string>[];
 }
 
 export interface WaitInfo {
@@ -212,13 +217,15 @@ export function yakuHints(ctx: AssistCtx, sp: Shoupai = ctx.shoupai): YakuHint[]
 // ・鳴いている手は、役の道が残る牌を選ぶ
 // ・テンパイにできるなら、待ちが見えていないもの、フリテンでないもの、役がある(かリーチできる)ものを先に
 // ・リーチされていて、あがりまで遠ければ守る。近ければ攻めるが、同じくらいなら安全な牌から
+// ・安全な順は、リーチした人が捨てた牌とリーチのあとにだれかが捨てた牌 → 2枚以上見えている字牌 → スジ → 1・9と字牌 → 片側だけのスジ → そのほか。
+//   スジは、4・5・6なら両側(1と7、2と8、3と9)が要る。リーチのあとにだれかが捨てた牌も、スジの手がかりに数える(応用編で教える内容と同じ。docs/OUYOU.md)
 // 返事には、選んだ理由(reason)を付ける。セリフは理由ごとに LINES から選ぶ(理由と文がずれないように)
 
 export type AdviceReason =
   | 'tsumo' | 'none' | 'afterRiichi' | 'kan'
-  | 'foldSafe' | 'foldHonor' | 'foldSuji' | 'foldRisky' | 'pushSafe' | 'push'
+  | 'foldSafe' | 'foldPassed' | 'foldHonor' | 'foldSuji' | 'foldRisky' | 'pushSafe' | 'pushPassed' | 'push'
   | 'tenpai' | 'deadWait' | 'tenpaiNoYaku'
-  | 'honor' | 'honorYaku' | 'loneDora' | 'fastDora' | 'fastAka' | 'isolated' | 'edge' | 'widest' | 'keepDora' | 'keepAka' | 'keepYakuhai' | 'keepYaku' | 'tanyao' | 'tie'
+  | 'honor' | 'honorYaku' | 'loneDora' | 'fastDora' | 'fastAka' | 'isolated' | 'edge' | 'widest' | 'keepDora' | 'keepAka' | 'keepYakuhai' | 'keepYaku' | 'tanyao' | 'weakPair' | 'tie'
   | 'ron' | 'ponYakuhai' | 'callTenpai' | 'callTenpaiLate' | 'callAdvance' | 'callForYaku' | 'kanYes'
   | 'callNoYaku' | 'callNoYakuOpen' | 'callNoGain' | 'callFold' | 'callKeepRiichi' | 'callKeepMenzen' | 'kanNo';
 
@@ -252,10 +259,12 @@ export const LINES: Record<AdviceReason, string[]> = {
   afterRiichi: ['リーチしたあとは\n引いた牌をそのまま捨てよう！', 'リーチ中は手を変えられないよ。\n引いた牌を捨てて、あがりを待とう！'],
   kan: ['カンができるよ！\nドラが1枚ふえて、\nもう1枚引けるんだ。', '同じ牌が4枚そろったね！\n「カン」を押すと、ドラがふえるよ。'],
   foldSafe: ['{who}がリーチしてるから守ろう！\n{t}は{who}が捨てた牌だから\n{who}にはロンされないよ。', '{who}のリーチが来てるね。\n{t}なら、{who}が自分で\n捨ててるから安心だよ。'],
+  foldPassed: ['{who}がリーチしてるから守ろう！\n{t}は、リーチのあとに捨てられて\nロンされなかった牌だから安心だよ。', '{who}のリーチが来てるね。\n{t}は、リーチのあとに\nもう捨てられてる牌だから\nロンされないよ。'],
   foldHonor: ['{who}がリーチしてるから守ろう！\n{t}はもう何枚も見えてるから\nあたりにくいはずだよ。'],
   foldSuji: ['{who}がリーチしてるから守ろう！\n{t}ならほかの牌よりは\nあたりにくいはずだよ。'],
   foldRisky: ['{who}がリーチしてるから守りたいけど\n安全な牌がないみたい…。\n{t}がいちばんましかな。'],
   pushSafe: ['{who}がリーチしてるね。\n{t}は{who}が捨てた牌だから\n安心して捨てられるよ！'],
+  pushPassed: ['{who}がリーチしてるね。\n{t}は、リーチのあとに\nもう捨てられてる牌だから\n安心して捨てられるよ！'],
   push: ['{who}がリーチしてるけど\nあがりが近いから攻めよう！\n{t}を捨ててね。', '{who}のリーチはこわいけど\nこっちもあと少し！\n{t}を捨てて勝負だよ！'],
   tenpai: ['{t}を捨てるとテンパイ！'],
   deadWait: ['テンパイにできるけど、待ちの牌が\nもう全部見えちゃってるよ。\n{t}を捨てて、待ちを変えよう！'],
@@ -273,6 +282,7 @@ export const LINES: Record<AdviceReason, string[]> = {
   keepYakuhai: ['{t}を捨てよう！\n{d}は3枚そろうと役になるから\n残しておこうね。', '{d}は役牌だよ。\nもう1枚来たら役になるから\n{t}を捨てよう！'],
   keepYaku: ['{t}を捨てよう！\n{d}を捨てると\n役がなくなっちゃうよ。', '鳴いたあとは役が大事！\n{y}をねらえるように\n{t}を捨てよう。'],
   tanyao: ['{t}を捨てて\nタンヤオをねらおう！', 'タンヤオが見えてきたね。\n1・9・字牌はいらないから\n{t}を捨てよう！'],
+  weakPair: ['{t}か{d}を捨てると、\nほしい牌がいちばん多くなるよ。\n{t}を捨ててみよう！', '{t}と{d}は、\nどっちを捨てても、ほしい牌が\nいちばん多くなるよ。\n{t}にしよう！'],
   tie: ['{t}がおすすめかな。\nほしい牌の数は、ほかの牌と\n同じくらいだよ。', 'うーん、迷うね！\nどれも同じくらいだけど\n{t}を捨ててみよう。'],
   ron: ['ロンであがれるよ！\n「ロン」を押してね！', 'それ、あがりの牌だよ！\n「ロン」を押そう！'],
   ponYakuhai: ['ポンしよう！\n{t}が3枚そろって、役になるよ。', '{t}は役牌だよ！\nポンすれば、それだけで役がつくんだ。'],
@@ -293,10 +303,12 @@ export const LINES: Record<AdviceReason, string[]> = {
 /** リーチしているのがココアのとき(「私」)の言い方。無い理由は LINES を使う */
 export const LINES_ME: Partial<Record<AdviceReason, string[]>> = {
   foldSafe: ['えへへ、私がリーチ中だよ！\n{t}は私が捨てた牌だから\n私にはロンされないよ〜。'],
+  foldPassed: ['えへへ、私がリーチ中だよ！\n{t}は、リーチのあとに\nもう捨てられてる牌だから\n私にはロンされないよ〜。'],
   foldHonor: ['えへへ、私がリーチ中だよ！\n{t}はもう何枚も見えてるから\nあたりにくいはず！'],
   foldSuji: ['えへへ、私がリーチ中だよ！\n{t}ならほかの牌よりは\nあたりにくいはず！'],
   foldRisky: ['えへへ、私がリーチ中だよ！\n安全な牌はないみたいだね…。\n{t}がいちばんましかな。'],
   pushSafe: ['えへへ、私がリーチ中だよ！\n{t}は私が捨てた牌だから\n安心して捨てられるよ〜。'],
+  pushPassed: ['えへへ、私がリーチ中だよ！\n{t}は、リーチのあとに\nもう捨てられてる牌だから\n安心して捨てられるよ〜。'],
   push: ['私がリーチ中だけど、\n{n2}もあがりが近いね！\n{t}を捨てて勝負だよ！'],
   callFold: ['えへへ、私がリーチ中だよ！\n鳴かずに守るのが\nおすすめかな〜。'],
 };
@@ -347,23 +359,44 @@ function line(reason: AdviceReason, v: Record<string, string | number>, seed: nu
   return fill(list[Math.abs(seed) % list.length], v);
 }
 
-/** リーチした人に対する、牌の危なさ。0 は安全(その人が捨てた牌) */
-function danger(b: Board, p: string, seats: number[], seen: Map<string, number>): number {
+/**
+ * リーチした人(席 l)に、その牌がもうロンされないわけ。
+ * 'he' はその人が自分で捨てた牌、'passed' はその人のリーチのあとにだれかが捨てた牌。どちらでもなければ null
+ */
+function goneFor(ctx: AssistCtx, l: number, k: string): 'he' | 'passed' | null {
+  if (ctx.board.he[l].find(k)) return 'he';
+  return ctx.passed?.[l]?.has(k) ? 'passed' : null;
+}
+
+/**
+ * リーチした人に対する、牌の危なさ(何人かいれば、いちばん危ない人に合わせる)。
+ * 0 安全(その人が捨てた牌、リーチのあとにだれかが捨てた牌) / 1 2枚以上見えている字牌 / 1.5 スジ /
+ * 2 1・9と、1枚しか見えていない字牌 / 2.5 片側だけのスジ(4・5・6) / 3 そのほか
+ */
+function danger(ctx: AssistCtx, p: string, seats: number[], seen: Map<string, number>): number {
   let worst = 0;
   const k = norm(p);
   for (const l of seats) {
-    const he = b.he[l];
-    if (he.find(k)) continue;
+    if (goneFor(ctx, l, k)) continue;
     let v: number;
     if (k[0] === 'z') v = (seen.get(k) ?? 0) >= 2 ? 1 : 2;
     else {
       const n = Number(k[1]);
-      const suji = (n > 3 && he.find(k[0] + (n - 3))) || (n < 7 && he.find(k[0] + (n + 3)));
-      v = suji ? 1.5 : n === 1 || n === 9 ? 2 : 3;
+      const lo = n > 3 && !!goneFor(ctx, l, k[0] + (n - 3));
+      const hi = n < 7 && !!goneFor(ctx, l, k[0] + (n + 3));
+      // 4・5・6 は、両側がそろってスジ(4なら1と7)。片側だけなら、少しあたりにくいだけ
+      const mid = n >= 4 && n <= 6;
+      v = (mid ? lo && hi : lo || hi) ? 1.5 : n === 1 || n === 9 ? 2 : lo || hi ? 2.5 : 3;
     }
     worst = Math.max(worst, v);
   }
   return worst;
+}
+
+/** 安全な牌(danger が 0)が、リーチのあとに捨てられた牌だから安全なのか(リーチした人のだれかにとって、その人の捨て牌ではない) */
+function safeByPassed(ctx: AssistCtx, p: string, seats: number[]): boolean {
+  const k = norm(p);
+  return seats.some((l) => goneFor(ctx, l, k) === 'passed');
 }
 
 /** ドラ表示の牌から、ドラの牌 */
@@ -415,9 +448,11 @@ interface Cand {
   dora: number;
   /** 手放すと惜しい度合い(ドラ、2枚ある役牌) */
   loss: number;
-  /** 捨てやすさ(1枚だけの字牌 > はしっこの孤立 > 孤立 > そのほか) */
+  /** 捨てやすさ(1枚だけの字牌 > はしっこの孤立 > 2・8の孤立 > 3〜7の孤立 > そのほか) */
   junk: number;
   d: number;
+  /** d が 0 のとき、リーチのあとに捨てられた牌だから安全なのか(リーチした人の捨て牌ではない) */
+  passed: boolean;
   route: boolean;
 }
 
@@ -459,11 +494,15 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
     const k = norm(key);
     const dora = doraCount(b, key);
     const pairYaku = isYakuhai(ctx, k) && (hidden.get(k) ?? 0) === 2 ? 1 : 0;
+    const iso = isolatedOf(k);
+    const d = threats.length ? danger(ctx, key, threats, seen) : 0;
     return {
       p, key, after, x, n, dora,
       loss: dora * 10 + pairYaku * 6,
-      junk: isolatedOf(k) * 2 + (isYaochu(k) ? 1 : 0),
-      d: threats.length ? danger(b, key, threats, seen) : 0,
+      // つながっていない牌は、字牌 → 1・9 → 2・8 → 3〜7 の順に捨てやすい(2と8は、順子の作り方が2通りしかない)
+      junk: iso * 4 + (isYaochu(k) ? 2 : 0) + (iso === 1 && (k[1] === '2' || k[1] === '8') ? 1 : 0),
+      d,
+      passed: threats.length > 0 && d === 0 && safeByPassed(ctx, key, threats),
       // 鳴いていない手はリーチがある。テンパイになる牌は、あとで、あがりの判定そのもので役を確かめる
       route: !open || x === 0 || routes(ctx, after).length > 0,
     };
@@ -479,7 +518,7 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
   // リーチされていて、あがりまで遠ければ守る
   if (threats.length && nowX >= 2) {
     const safe = [...list].sort((a, c) => a.d - c.d || a.loss - c.loss || a.x - c.x || c.n - a.n)[0];
-    const reason: AdviceReason = safe.d === 0 ? 'foldSafe' : safe.d === 1 ? 'foldHonor' : safe.d === 1.5 ? 'foldSuji' : 'foldRisky';
+    const reason: AdviceReason = safe.d === 0 ? (safe.passed ? 'foldPassed' : 'foldSafe') : safe.d === 1 ? 'foldHonor' : safe.d === 1.5 ? 'foldSuji' : 'foldRisky';
     return { p: safe.p, reason, text: line(reason, { who, t: T(safe) }, seedOf(ctx, safe.key)) };
   }
 
@@ -556,7 +595,7 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
 
   if (noYaku) return say('tenpaiNoYaku', { y: routes(ctx, best.after)[0] ?? '役' });
   if (tenpai.length) return say('deadWait');
-  if (threats.length) return say(best.d === 0 ? 'pushSafe' : 'push');
+  if (threats.length) return say(best.d === 0 ? (best.passed ? 'pushPassed' : 'pushSafe') : 'push');
   if (loneDora) return say('loneDora');
   if (lostRoute) return say('keepYaku', { d: T(lostRoute), y: routes(ctx, best.after)[0] ?? '役' });
   // ほしい牌の数が同じか多いのに、選ばなかった牌(その牌を残した理由を言う)
@@ -580,6 +619,14 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
   let yaochuLeft = 0;
   for (const [h, c] of hidden) if (isYaochu(h)) yaochuLeft += c;
   if (isYaochu(k) && yaochuLeft - 1 <= 1 && routes(ctx, best.after).includes('タンヤオ')) return say('tanyao');
+  // かたまりが多い手で、弱い2枚組(ペンチャン、カンチャンなど)の片方をすすめるとき。
+  // 同じ数になるのが、となりか1つとばしの1枚だけで、ほかの牌を捨てると、ほしい牌がはっきり減るときだけ言う
+  // (「ほかの牌と同じくらい」と言うと、両面をこわしても同じに聞こえるため)
+  const same = pool.filter((c) => c !== best && c.n >= best.n);
+  if (same.length === 1 && best.n >= bestN && k[0] !== 'z' && pool.some((c) => c.n < best.n)) {
+    const o = norm(same[0].key);
+    if (o[0] === k[0] && o !== k && Math.abs(Number(o[1]) - Number(k[1])) <= 2) return say('weakPair', { d: T(same[0]) });
+  }
   return say('tie');
 }
 
