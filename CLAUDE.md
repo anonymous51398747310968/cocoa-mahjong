@@ -27,7 +27,7 @@ npm run sim          # 進行役と相手の打ち方を、画面なしで1000�
 npm run seattest     # 主人公の席を、でたらめに操作する打ち手で300局打たせ、返事が正しく使われるかを確かめる。「ココアに聞く」も全部の場面で出させて確かめる(引数: 局数 乱数の種 advice。advice を付けると、おすすめどおりに打ち、あがった割合とロンされた割合を出す)
 npm run play:match   # フリー対局を画面の操作だけで最後まで打ち、画面と盤面・点数が合うかを確かめる(数十分かかる)
 npm run play:match-panels # 対局の結果の箱を、めったに出ない形(役満、流局、終局など)で出して撮る
-npm run play:advice  # 「ココアに聞く」を、仕込んだ手で撮る(ADVICE_CASE=red: 赤い5をすすめない / call: 鳴きを聞かれたときのおすすめと、ボタンの印)
+npm run play:advice  # 「ココアに聞く」を、仕込んだ手で撮る(ADVICE_CASE=red: 赤い5をすすめない / call: 鳴きを聞かれたときのおすすめと、ボタンの印 / fold: リーチされて「守ろう」と言う場面 / dama: リーチをすすめない場面。fold と dama は、席から見た卓だけを書きかえて出す)
 npm run play:draw-sig  # 卓は「見えているものが変わったコマだけ描く」。その印が同じなら絵も同じかを、通しを進めながら比べる(CHAPTER=ch3 など。描かせながら進むので遅い)
 npm run play:draw-idle # SLOW=1 を付けて動かす。止まっている画面のあいだに3Dを何回描くかを数える(会話の卓、場、対局)
 npm run play:gpu       # 場面と対局を開き直して、GPU の図形とテクスチャが増えつづけないかを見る。WebGL を止めて戻したときに絵が戻るかも見る
@@ -146,7 +146,7 @@ build.mjs          esbuild でまとめ、フォント(woff2)を同梱する
 - 進行役、卓、場、場面の準備(`scene()` の2つめ)を変えた: その章の `play:chapter` と、変えた場面の `play:resume`
 - 作者に見せる節目: `npm run play:full`
 - 対局のコードを変えたときだけ: `sim`、`seattest`、`play:match`。対局の画面(`game.ts`、`hud.ts`、`view.ts`)だけを変えたときは `play:match` と `play:match-panels`(`sim` と `seattest` は画面を通らない)
-- 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(そのままと、`npm run seattest -- 600 7 advice`)と、`play:advice` の2つ。セリフを足したら、出てくる字が `adviceGlyphs` に入っているかも `seattest` が見る。決め方を変えたら、`docs/OUYOU.md` の「ココアのヒント」と食い違わないかも見る(応用編は、ヒントと同じことを教える方針)
+- 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(そのままと、`npm run seattest -- 600 7 advice`)と、`play:advice` の4つ(`red`・`call`・`fold`・`dama`)。おすすめどおりに打った成績は、乱数ごとに大きく振れる(1000局でも、あがりが±3ポイントほど)。前と比べるときは、乱数を5つ以上回して、合わせて見る。セリフを足したら、出てくる字が `adviceGlyphs` に入っているかも `seattest` が見る。決め方を変えたら、`docs/OUYOU.md` の「ココアのヒント」と食い違わないかも見る(応用編は、ヒントと同じことを教える方針)
 - 卓の描き方(`table.ts` の `loop`・`signature`、片づけ)を変えたときだけ: `play:draw-sig`、`play:draw-idle`、`play:gpu`
 - 舞台の向きや、押した場所の直し方(`stage.ts`、`main.ts` の `fit`、`getBoundingClientRect` を使うところ)を変えたとき: `play:turn`。設定などの重ねる画面の閉じ方を変えたとき: `play:set-close`
 - 間や動きの長さ(幕、絵の先読み、見せ方)そのものを確かめるときだけ `SLOW=1`
