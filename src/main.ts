@@ -348,6 +348,10 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
       : '');
   // 役一覧は、習った役だけを並べる(まだなら、いつ出てくるかを書く)
   const learned = YAKU_IDS.filter((id) => known.has(id));
+  // 足した役は、応用編を進めてから出す(はじめから全部並んでいると、用語集の「？？？」と合わないため。2026-12-10 作者の指摘)。
+  // 「ほかの役」は、役の翻と食い下がりを整理する応用4を終えてから。「ねらって作らない役」は、一発を習う応用5を終えてから
+  const otherOpen = save.cleared.includes('adv4');
+  const luckyOpen = save.cleared.includes('adv5');
   const showHan = known.has('han');
   const renderExtraYaku = (list: typeof EXTRA_YAKU_LUCKY): string =>
     list.map((y) => `<div class="term"><span class="w">${y.word}</span><span class="han-badge">${y.han}</span><div class="d">${rubyHtml(y.desc)}</div></div>`).join('');
@@ -360,10 +364,13 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
       }).join('') +
       (learned.length < YAKU_IDS.length
         ? '<div class="term locked">ほかの役は第7章で習います</div>'
-        : advOpen
-          ? `<div class="term-head">ねらって作らない役<span class="sub">あがったときに、たまたま付く役</span></div>${renderExtraYaku(EXTRA_YAKU_LUCKY)}` +
-            `<div class="term-head">ほかの役<span class="sub">フリー対局であがると「記録」に名前が残ります</span></div>${renderExtraYaku(EXTRA_YAKU_OTHER)}`
-          : '<div class="term locked">ほかの役は、フリー対局であがると「記録」に名前が残ります</div>')
+        : (luckyOpen ? `<div class="term-head">ねらって作らない役<span class="sub">あがったときに、たまたま付く役</span></div>${renderExtraYaku(EXTRA_YAKU_LUCKY)}` : '') +
+          (otherOpen ? `<div class="term-head">ほかの役<span class="sub">フリー対局であがると「記録」に名前が残ります</span></div>${renderExtraYaku(EXTRA_YAKU_OTHER)}` : '') +
+          (luckyOpen && otherOpen
+            ? ''
+            : advOpen
+              ? '<div class="term locked">？？？　(応用編を進めると、ここに役が増えます)</div>'
+              : '<div class="term locked">ほかの役は、フリー対局であがると「記録」に名前が残ります</div>'))
     : '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
