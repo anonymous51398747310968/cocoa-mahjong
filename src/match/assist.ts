@@ -180,7 +180,7 @@ export function yakuHints(ctx: AssistCtx, sp: Shoupai = ctx.shoupai): YakuHint[]
   for (const n of hidden.values()) if (n >= 2) pairs++;
   if (!chi && pairs + melds.length >= 4) out.push({ name: 'トイトイ' });
 
-  // チートイツ: 鳴いていなくて、トイツが5組以上
+  // チートイツ: 鳴いていなくて、ペアが5組以上
   if (menzen && [...hidden.values()].filter((n) => n >= 2).length >= 5) out.push({ name: 'チートイツ' });
 
   // 三色同順・イッツー: 形の大部分ができている

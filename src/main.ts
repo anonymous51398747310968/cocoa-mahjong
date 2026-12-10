@@ -341,7 +341,7 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
   for (const ch of CHAPTERS) {
     if (!save.cleared.includes(ch.id)) continue;
     for (const tid of ch.extraTerms ?? []) known.add(tid);
-    // 終えた章で習う用語は、あとから章に足したものも出す(第2章の「トイツ」。足す前に終えたセーブには、控えが無いため)
+    // 終えた章で習う用語は、あとから章に足したものも出す(応用1の「トイツ」。足す前に応用1を終えたセーブには、控えが無いため)
     for (const tid of termIdsOf(ch.script)) known.add(tid);
   }
   const advOpen = advOpened();
