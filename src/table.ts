@@ -694,7 +694,7 @@ export class Table {
       case 'tableau': return this.actTableau();
       // 場(第3章から)
       case 'fieldPrep': return this.prepField();
-      case 'field': return this.actField(args.round ?? '東1局');
+      case 'field': return this.actField(args.round ?? '東1局', (args.honba as number | null | undefined) ?? null, (args.kyotaku as number | null | undefined) ?? null);
       case 'deal': return this.field.deal(args.hand as string[], (args.dealer as number) ?? 0);
       case 'draw': return this.field.draw(args.seat as number, args.code as string | undefined);
       case 'discard': return this.field.discard(args.seat as number, args.code as string);
@@ -702,10 +702,16 @@ export class Table {
       case 'rinshan': return this.field.drawRinshan((args.seat as number) ?? 0, args.code as string | undefined);
       case 'ron': return this.field.ron(args.from as number);
       case 'dora': return this.field.flipDora(args.code as string, (args.index as number) ?? 0);
-      case 'round':
-        await waitGlyphs('', String(args.text));
-        this.field.setRound(String(args.text));
+      case 'uradora': return this.field.flipUraDora(args.code as string, (args.index as number) ?? 0);
+      case 'round': {
+        const text = args.text !== undefined ? String(args.text) : undefined;
+        const honba = args.honba as number | null | undefined;
+        const kyotaku = args.kyotaku as number | null | undefined;
+        await waitGlyphs(honba !== undefined || kyotaku !== undefined ? '本場×0123456789' : '', text ?? '');
+        this.field.setRound(text, honba, kyotaku);
         return;
+      }
+      case 'wall': this.field.setRemaining((args.remain as number) ?? 0); return;
       case 'view': return this.field.view(args.name ?? 'table');
       case 'arrows': return this.field.setArrows(args.on !== false);
       case 'riichi': return this.field.riichi((args.seat as number) ?? 0);
@@ -1078,10 +1084,10 @@ export class Table {
     return Promise.resolve();
   }
 
-  private async actField(round: string): Promise<void> {
+  private async actField(round: string, honba: number | null = null, kyotaku: number | null = null): Promise<void> {
     await this.prepField();
-    await waitGlyphs('', round + '残り0123456789');
-    const built = this.field.build(round);
+    await waitGlyphs(honba !== null || kyotaku !== null ? '本場×0123456789' : '', round + '残り0123456789');
+    const built = this.field.build(round, honba, kyotaku);
     await Promise.all([built, this.field.view('table', 2.0)]);
   }
 

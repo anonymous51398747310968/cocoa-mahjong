@@ -49,6 +49,9 @@ function walk(cmds: Cmd[], where: string): void {
 }
 for (const ch of CHAPTERS) {
   walk(ch.script, ch.id);
+  for (const id of ch.extraTerms ?? []) {
+    if (!TERMS[id]) { bad++; console.log(`用語集に無い(extraTerms) ${ch.id}: ${id}`); }
+  }
 }
 
 // 卓を隠したまま(mode3d が off のあいだ)の演出。動きのある演出は、卓が隠れているあいだ進まないので、
