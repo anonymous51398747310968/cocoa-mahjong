@@ -42,7 +42,9 @@ const fail = (m: string): void => { if (problems.length < 20) problems.push(m); 
 const count = { hands: 0, games: 0, asked: 0, used: 0, yielded: 0, rejected: 0 };
 /** 主人公の成績(おすすめどおりに打つときの、強さの目安) */
 const score = { win: 0, dealIn: 0, winPts: 0, rank: [0, 0, 0, 0], pts: 0 };
-const ac = { ron: 0, ronYes: 0, tsumo: 0, tsumoYes: 0, furiten: 0, furitenYes: 0, advice: 0, callAdvice: 0, passedRon: 0, passedMax: 0 };
+const ac = { ron: 0, ronYes: 0, tsumo: 0, tsumoYes: 0, furiten: 0, furitenYes: 0, advice: 0, callAdvice: 0, passedRon: 0, passedMax: 0, damaWin: 0, damaMulti: 0 };
+/** おすすめどおりに打つとき、その局でいちばん新しい「捨てる牌のおすすめ」の理由(「あがれば1位で終わり」と言ったままあがったかを見る) */
+let lastDiscardReason: string | null = null;
 const did = new Map<string, number>();
 /** 「ココアに聞く」で、理由ごとに出た回数 */
 const reasons = new Map<string, number>();
@@ -144,7 +146,7 @@ function predictFuriten(seat: HumanSeat, ev: SeatEvent, r: Reply | undefined, st
 function randomUi(seatRef: { seat: HumanSeat | null }): (ev: SeatEvent) => Promise<Reply | undefined> {
   const st = { neng: true, predicted: null as boolean | null };
   return (ev) => new Promise((resolve) => setTimeout(() => {
-    if (ev.msg.qipai) { st.neng = true; st.predicted = null; }
+    if (ev.msg.qipai) { st.neng = true; st.predicted = null; lastDiscardReason = null; }
     try {
       // 対局の始まり(kaiju)と、局の終わりの知らせでは、手牌が無いか、もう数えることが無い
       if (!ev.msg.kaiju && !ev.msg.hule && !ev.msg.pingju && !ev.msg.jieju) checkAssist(seatRef.seat!, ev, st);
@@ -162,6 +164,8 @@ function randomUi(seatRef: { seat: HumanSeat | null }): (ev: SeatEvent) => Promi
         else if (a.act === 'gang') { r = { gang: t.gang[0] }; tally(/^[mpsz]\d{4}$/.test(r.gang!) ? '暗槓' : '加槓'); }
         else if (a.act === 'riichi') { r = { dapai: a.p + '*' }; tally('リーチ'); }
         else if (a.p) r = { dapai: a.p };
+        // ツモのおすすめでは変えない(その前に捨てたときの理由を残す)
+        if (a.act !== 'tsumo') lastDiscardReason = a.reason;
       } else if (ev.call || ev.chankan) {
         const a = adviseCall(ctx, ev.call ?? { ron: true, chi: [], pon: [], kan: [] }, NAMES);
         if (a.pick === 'ron') { r = { hule: '-' }; tally(ev.chankan ? '槍槓' : 'ロン'); }
@@ -232,6 +236,11 @@ async function playOne(): Promise<void> {
   await new Promise<void>((done) => {
     const game = new Game([human, ...cpus], (paipu) => {
       if (paipu.defen.reduce((a, b) => a + b, 0) !== 100000) fail(`終局: 点数の合計 ${paipu.defen}`);
+      // 「あがれば1位で終わり！」と言ったままあがって終わったなら、主人公が1位のはず
+      if (damaWon && wins === 1) {
+        ac.damaWin++;
+        if (paipu.rank[0] !== 1) fail(`「あがれば1位で終わり」と言ってあがったのに、1位でない: 順位 ${paipu.rank} 点数 ${paipu.defen}`);
+      } else if (damaWon) ac.damaMulti++;
       // 主人公は最初の席(起家)。点数と順位は、その席のもの
       score.pts += paipu.defen[0];
       score.rank[paipu.rank[0] - 1]++;
@@ -245,10 +254,18 @@ async function playOne(): Promise<void> {
     // 捨てられる前の「リーチのあとに通った牌」の控えと、その捨て牌(この知らせは、席に届くより先に来る)
     let before: Set<string>[] | null = null;
     let last = '';
+    // 「あがれば1位で終わり！」(dama)と言ったまま主人公があがったか。その局であがった人の数
+    // (同時ロンのときは、ほかの人の点数も動く。親も一緒にあがると連荘になる。セリフが数えていない所なので、検査から外す)
+    let damaWon = false;
+    let wins = 0;
     game.view = {
       kaiju() {}, say() {}, summary() {},
       redraw() {
         resolve(null);
+        if (damaWon && wins === 1) fail(`「あがれば1位で終わり」と言ってあがったのに、次の局が始まった: 点数 ${model.defen}`);
+        else if (damaWon) ac.damaMulti++;
+        damaWon = false;
+        wins = 0;
         count.hands++;
         steps = 0;
         if (model.defen.reduce((a, b) => a + b, 0) + model.lizhibang * 1000 !== 100000) fail('配牌: 点数の合計が合わない');
@@ -267,7 +284,8 @@ async function playOne(): Promise<void> {
             ac.passedRon++;
             if (before[h.l].has(last)) fail(`リーチのあとに通った牌でロンされた: 席 ${h.l} 牌 ${last}`);
           }
-          if (h.l === human.seat) { score.win++; score.winPts += h.defen; }
+          wins++;
+          if (h.l === human.seat) { score.win++; score.winPts += h.defen; if (MODE === 'advice' && lastDiscardReason === 'dama') damaWon = true; }
           else if (h.baojia === human.seat) score.dealIn++;
         }
         if (++steps > 400) { fail('1局の手数が 400 を超えた'); throw new Error('stall'); }
@@ -303,6 +321,7 @@ console.log('主人公がしたこと: ' + [...did].map(([k, v]) => `${k} ${v}`)
 console.log(`補助の照らし合わせ: ロン ${ac.ron} 回(あがれる ${ac.ronYes})、ツモ ${ac.tsumo} 回(あがれる ${ac.tsumoYes})、捨てたあとのフリテン ${ac.furiten} 回(フリテン ${ac.furitenYes})、おすすめ ${ac.advice} 回`);
 console.log(`リーチのあとに通った牌: ロン ${ac.passedRon} 回のうち、通ったと数えた牌でのロンは 0 回のはず(あれば下の「問題」に出る)。1局で数えた牌の種類は、多くて ${ac.passedMax}`);
 console.log(`ココアに聞く: 自分の番 ${ac.advice} 回、鳴きを聞かれたとき ${ac.callAdvice} 回(主人公の打ち方: ${MODE === 'advice' ? 'おすすめどおり' : '乱数'})`);
+if (MODE === 'advice') console.log(`  「あがれば1位で終わり」と言ったままあがった: ${ac.damaWin} 回(どれも1位で終局のはず。違えば下の「問題」に出る)。同時ロンで検査から外した ${ac.damaMulti} 回`);
 console.log('  出た理由: ' + [...reasons].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join('、'));
 console.log(`主人公の成績: あがり ${score.win} 回(${(100 * score.win / count.hands).toFixed(1)}%、平均 ${score.win ? Math.round(score.winPts / score.win) : 0} 点)、ロンされた ${score.dealIn} 回(${(100 * score.dealIn / count.hands).toFixed(1)}%)、順位 ${score.rank.join('/')}、終わりの持ち点の平均 ${Math.round(score.pts / count.games)}`);
 const never = (Object.keys(LINES) as AdviceReason[]).filter((k) => !reasons.has(k));
