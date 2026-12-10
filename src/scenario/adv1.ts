@@ -255,7 +255,7 @@ export const adv1: Chapter = {
     term('toitsu'),
     chiya('あら、チートイツの「トイツ」かしら？\nトイツを7つ集めるから、[七対子|チートイツ]なのね〜。', { face: 'smile', emote: 'bang' }),
     cocoa('千夜ちゃん、大正解！\nペアでも通じるけど、麻雀の言葉ではトイツだよ！', { face: 'smile', emote: 'heart' }),
-    rize('ターツもトイツも、あと1枚で\n面子になる2枚組というわけか。', { face: 'proud' }),
+    rize('ターツもトイツも、あと1枚で\n面子になる2枚組というわけか。'),
     three('label', { items: [] }),
     three('hl', { codes: [] }),
 
