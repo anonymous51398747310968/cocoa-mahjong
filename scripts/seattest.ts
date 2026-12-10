@@ -125,7 +125,10 @@ function checkAssist(seat: HumanSeat, ev: SeatEvent, st: { neng: boolean; predic
     if (a.pick === 'ron' ? !c.ron : a.pick !== 'pass' && !(a.meld && list.includes(a.meld))) fail(`鳴きのおすすめが、できることの外: ${a.pick} ${a.meld} / ${JSON.stringify(c)}`);
     if (c.ron && a.pick !== 'ron') fail(`ロンできるのにロンをすすめない: ${sp}`);
   }
-  st.neng = ctx.nengRong;
+  // カンのあとの「新しいドラ」の知らせ(kaigang)は、返事を待たずに次の捨て牌の知らせと続けて届く。
+  // そのときの席は、もう次の捨て牌まで進んでいる(その牌が待ちなら、ロンできる印はもう消えている)。
+  // ここで控えると、次の捨て牌の「ロンできるか」を、消えたあとの印で数えてしまう
+  if (!m.kaigang) st.neng = ctx.nengRong;
 }
 
 /** 捨てる牌を決めたあと、その牌のフリテンを数えておく(次の知らせで照らし合わせる) */
