@@ -14,6 +14,7 @@
 //   PRAC_4 (役が無くなる): m1239 p4578 s2267 z4 + シャロs8 → パス(1m・9m・北があり役が消える)
 //   EX_4 (残り18枚・EX_2と同手): シャロp6 → チー！ 使う2枚は p7・p8(残りp4・p5で p3,p6 待ちどちらもタンヤオ)
 //   PRAC_5 (残り16枚・チーの2枚): m2356 p456 s44678 z3 + シャロm4 → m2・m3(残りm5・m6で m4,m7 待ちどちらもタンヤオ)
+//   山の「残り」を18枚・16枚にした卓は、捨て牌を並べていない(作中で「省いてある」と言う)
 import { type Chapter, type Cmd, type Who, chino, chiya, choice, cocoa, hide, n, prop, quiz, rize, scene, se, sharo, show, term, three, wait } from '../script';
 
 const EX_1_13 = ['m2', 'm3', 'm7', 'm9', 'p4', 'p5', 'p8', 's3', 's4', 's9', 'z2', 'z5', 'z5'];
@@ -115,6 +116,7 @@ export const adv4: Chapter = {
     discard(0, 'z2'),
     rize('これぞ役牌ポン速攻の基本だな！\n役が1つ確定すれば、あとは思い切って進められるぞ！', { face: 'proud' }),
     cocoa('そして1つ大事な続きの決まり！\n*一度鳴いたら、近づく牌はどんどん鳴く*んだよ！\nもうリーチはできないから、速さを取るの！'),
+    cocoa('（ただし、リーチされて守ると決めたときは別！\n前回の「遠い手なら鳴かずに守る」が先だよ）'),
 
     // ---- 例2: 門前イーシャンテン → パス ----
     cocoa('じゃあ次は2つめの例！\n門前のまま、左のシャロちゃんが*6のピンズ*を捨てたよ！'),
@@ -222,6 +224,7 @@ export const adv4: Chapter = {
     scene('lateChi', [...cafeTable, ...callBoard(EX_2_13, 'z1', [draw(2), discard(2, 'm9'), draw(3), discard(3, 'p6')], { remain: 18, view: 'center' })]),
     ...callBoard(EX_2_13, 'z1', [draw(2), discard(2, 'm9'), draw(3), discard(3, 'p6')], { remain: 18, view: 'center' }),
     cocoa('さっきパスしたのと*まったく同じ手牌*だよ！\nでも真ん中を見て！　山の残りはもう*18枚*！'),
+    cocoa('（ここまでのみんなの捨て牌は、\n見やすいように省いてあるよ）'),
     three('view', { name: 'hand' }),
     cocoa('ここで7つめの決まり！\n*山の「残り」が20枚以下で、*\n*鳴けば役のあるテンパイになるなら鳴く*んだよ！'),
     chino('流局が近いですから、ノーテン罰符を払わないように\nテンパイにしておくんですね！', { emote: 'bang' }),

@@ -27,6 +27,8 @@ const state = () => {
     answer: JSON.stringify(g.novel.answer),
     bg: getComputedStyle(document.getElementById('bg')).backgroundImage.slice(0, 40),
     field: (() => { const f = g.table.field; return f && f.wall.length ? `${f.round}|${f.remaining}|` + f.hands.map((h) => h.length).join(',') + '|' + f.ponds.map((p) => p.map((t) => t.code).join('')).join('/') + '|' + f.drawn.map((d) => (d ? d.code : '-')).join(',') : ''; })(),
+    // 真ん中の本場とリーチ棒の数、とっておく14枚の牌(ドラ表示と裏ドラ表示をめくると、その牌に替わり、置き場所も変わる)
+    meta: (() => { const f = g.table.field; return f && f.wall.length ? `${f.honba ?? '-'}本場|棒${f.kyotaku ?? '-'}|` + f.deadStacks.flatMap((st) => [f.wall[st * 2 + 1], f.wall[st * 2]]).map((s) => (s?.tile ? s.tile.code + (s.tile.home.distanceTo(s.pos) > 0.01 ? '*' : '') : '-')).join('') : ''; })(),
     riichi: (() => { const f = g.table.field; return f ? `${f.scores.join(',')}|${f.sideways.map((x) => [...x].join('.')).join('/')}|arrows:${f.arrows ? (f.arrows.visible === false ? 'hidden' : f.arrows.material.opacity.toFixed(2)) : '-'}` : ''; })(),
     winds: [...document.querySelectorAll('#seats .seat')].map((s) => (s.querySelector('.seat-wind')?.textContent ?? '') + (s.classList.contains('turn') ? '*' : '')).join(','),
     cam: g.table.camera.position.toArray().map((v) => v.toFixed(1)).join(','),
@@ -36,7 +38,7 @@ const state = () => {
   };
 };
 
-const KEYS = ['text', 'name', 'chars', 'mode3d', 'seats', 'prop', 'fade', 'tiles', 'bg', 'choices', 'banner', 'answer', 'field', 'riichi', 'winds', 'cam', 'labels', 'lit'];
+const KEYS = ['text', 'name', 'chars', 'mode3d', 'seats', 'prop', 'fade', 'tiles', 'bg', 'choices', 'banner', 'answer', 'field', 'meta', 'riichi', 'winds', 'cam', 'labels', 'lit'];
 
 // 会話の画面が出て、操作を待っている
 const revealed = () => {

@@ -277,11 +277,12 @@ export class Field {
 
   /**
    * リーチ: 1000点の棒を、その人の前(真ん中の表示と捨て牌のあいだ)に置き、点数を1000減らす。
-   * 次に捨てる牌は横にする
+   * 次に捨てる牌は横にする。真ん中にリーチ棒の数を出しているときは、その数も1つ増やす(フリー対局の表示と同じ数え方)
    */
   riichi(seat: number): Promise<void> {
     this.riichiNext[seat] = true;
     this.scores[seat] -= 1000;
+    if (this.kyotaku !== null) this.kyotaku++;
     this.drawPanel();
     const stick = new THREE.Group();
     const body = new THREE.Mesh(new RoundedBoxGeometry(3.1, 0.14, 0.34, 2, 0.06), new THREE.MeshStandardMaterial({ color: '#fbf8f2', roughness: 0.45 }));
@@ -303,13 +304,14 @@ export class Field {
 
   /**
    * リーチで出した1000点の棒が、あがった人の手元へ行く(to を省くと出した本人に戻る)。
-   * 棒をその席の側へ引いて消し、点数を1000足す
+   * 棒をその席の側へ引いて消し、点数を1000足す。真ん中のリーチ棒の数は1つ減らす
    */
   riichiBack(seat: number, to = seat): Promise<void> {
     const stick = this.riichiSticks[seat];
     if (!stick) return Promise.resolve();
     this.riichiSticks[seat] = null;
     this.scores[to] += 1000;
+    if (this.kyotaku !== null && this.kyotaku > 0) this.kyotaku--;
     const from = stick.position.clone();
     const dest = local(to, 0, 0.6, PANEL / 2 + 3.2);
     sfx('pop');
