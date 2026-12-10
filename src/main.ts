@@ -728,7 +728,7 @@ async function startChapter(id: string, sceneId?: string, at?: number, quick = f
   const hasAdv = CHAPTERS.some((c) => c.group === 'adv');
   const p = openPanel(group === 'adv' ? `
     <h2>応用編クリアおめでとうございます！</h2>
-    <div class="body center" data-stay>「ココア先生のまーじゃん教室」応用編を<br>最後までおつかれさまでした！<br>これからは「フリー対局」の補助を<br>「ひかえめ」か「なし」にして、自分の判断で打ってみましょう！</div>
+    <div class="body center" data-stay>「ココア先生のまーじゃん教室」応用編を<br>最後までおつかれさまでした！<br>これからは「フリー対局」の補助を<br>「ひかえめ」か「なし」にして、<br>自分の判断で打ってみましょう！</div>
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>` : COMING.length ? `
     <h2>いまの版はここまでです</h2>
     <div class="body center" data-stay>${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0]}」は制作中です。</div>
