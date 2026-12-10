@@ -108,10 +108,11 @@ function checkAssist(seat: HumanSeat, ev: SeatEvent, st: { neng: boolean; predic
     if (a.act === 'tsumo' && !t.tsumo) fail(`ツモできないのにツモをすすめた: ${sp}`);
     if (a.act === 'gang' && !t.gang.length) fail(`カンできないのにカンをすすめた: ${sp}`);
     if (a.act === 'riichi' && !(a.p && t.riichi.includes(a.p))) fail(`リーチできない牌でリーチをすすめた: ${a.p} / ${t.riichi}`);
+    if (a.reason === 'dama' && (a.act || !(a.p && t.riichi.includes(a.p)))) fail(`リーチしないおすすめが、リーチできない牌か、ボタンのおすすめ: ${a.p} ${a.act} / ${t.riichi}`);
     if (a.p && a.p[1] === '0' && t.dapai.some((p) => p.slice(0, 2) === a.p![0] + '5')) fail(`ふつうの5も捨てられるのに、赤い5をすすめた: ${sp}`);
     // リーチの牌を選んでいるところ(リーチできる牌だけが候補)
     if (t.riichi.length) {
-      const r = advise(ctx, { dapai: t.riichi, riichi: t.riichi, tsumo: false, gang: [] }, NAMES);
+      const r = advise(ctx, { dapai: t.riichi, riichi: t.riichi, tsumo: false, gang: [], pick: true }, NAMES);
       checkText(r.text, r.reason + '(リーチの牌)');
       if (!r.p || !t.riichi.includes(r.p)) fail(`リーチの牌のおすすめが、リーチできない牌: ${r.p} / ${t.riichi}`);
     }

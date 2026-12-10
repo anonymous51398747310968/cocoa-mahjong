@@ -220,7 +220,7 @@ export class AssistUi {
       text = a.text;
       this.h.hud.markActs(a.meld ? [a.pick, 'm:' + a.meld] : [a.pick]);
     } else {
-      const a = advise(ctx, { dapai: this.riichiPick ? o!.riichi : o!.dapai, riichi: o!.riichi, tsumo: !this.riichiPick && o!.tsumo, gang: this.riichiPick ? [] : o!.gang }, this.h.namesByL());
+      const a = advise(ctx, { dapai: this.riichiPick ? o!.riichi : o!.dapai, riichi: o!.riichi, tsumo: !this.riichiPick && o!.tsumo, gang: this.riichiPick ? [] : o!.gang, pick: this.riichiPick }, this.h.namesByL());
       text = a.text;
       this.best = a.p;
       // リーチをすすめるときは、ボタンにも印を付ける(リーチの牌を選んでいるところなら、もう押してある)

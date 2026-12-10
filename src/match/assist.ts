@@ -224,7 +224,7 @@ export function yakuHints(ctx: AssistCtx, sp: Shoupai = ctx.shoupai): YakuHint[]
 export type AdviceReason =
   | 'tsumo' | 'none' | 'afterRiichi' | 'kan'
   | 'foldSafe' | 'foldPassed' | 'foldHonor' | 'foldSuji' | 'foldRisky' | 'foldLate' | 'pushSafe' | 'pushPassed' | 'push'
-  | 'tenpai' | 'deadWait' | 'tenpaiNoYaku'
+  | 'tenpai' | 'dama' | 'deadWait' | 'tenpaiNoYaku'
   | 'honor' | 'honorYaku' | 'loneDora' | 'fastDora' | 'fastAka' | 'isolated' | 'edge' | 'widest' | 'keepDora' | 'keepAka' | 'keepYakuhai' | 'keepYaku' | 'tanyao' | 'weakPair' | 'tie'
   | 'ron' | 'ponYakuhai' | 'callTenpai' | 'callTenpaiLate' | 'callAdvance' | 'callForYaku' | 'kanYes'
   | 'callNoYaku' | 'callNoYakuOpen' | 'callNoGain' | 'callFold' | 'callKeepRiichi' | 'callKeepMenzen' | 'kanNo';
@@ -268,6 +268,8 @@ export const LINES: Record<AdviceReason, string[]> = {
   pushPassed: ['{who}がリーチしてるね。\n{t}は、リーチのあとに\nもう捨てられてる牌だから\n安心して捨てられるよ！'],
   push: ['{who}がリーチしてるけど\nあがりが近いから攻めよう！\n{t}を捨ててね。', '{who}のリーチはこわいけど\nこっちもあと少し！\n{t}を捨てて勝負だよ！'],
   tenpai: ['{t}を捨てるとテンパイ！'],
+  // テンパイのセリフに足す1行(リーチをすすめないとき)。22字ちょうどの言い方があるので、足すときは字数を数える
+  dama: ['あがれば1位で終わり！リーチはなしでいいよ。', '1位で役もあるから、リーチはなしでいいよ。'],
   deadWait: ['テンパイにできるけど、待ちの牌が\nもう全部見えちゃってるよ。\n{t}を捨てて、待ちを変えよう！'],
   tenpaiNoYaku: ['テンパイにできるけど\n役がないとあがれないよ。\n{t}を捨てて\n{y}をねらおう！'],
   honor: ['{t}はほかの牌とつながらないから\n先に手放しちゃおう！', '{t}は1枚だけだね。\n字牌は同じ牌でしかそろわないから\n先に捨てよう！'],
@@ -453,6 +455,24 @@ function winValue(ctx: AssistCtx, sp: Shoupai, seen: Map<string, number>): numbe
   return weight ? sum / weight : 0;
 }
 
+/**
+ * いま points 点のあがりをすると、自分が1位のまま対局が終わるか。
+ * 最後の局(東風戦なら東4局、半荘戦なら南4局)か、その先の延長で、いま自分だけがいちばん多く、あがったあとに30000点以上になるとき。
+ * 進行役の決まり(ライブラリの Game.last): 最後の局より先へ進むとき、30000点以上の人がいれば終わる。
+ * 最後の局で親があがったときは、親が30000点以上の1位なら終わる(「オーラス止めあり」のとき)
+ */
+function winEndsGame(ctx: AssistCtx, points: number): boolean {
+  const b = ctx.board;
+  const lastJu = Number(ctx.rule['場数']) * 4 - 1;
+  const ju = b.zhuangfeng * 4 + b.jushu;
+  if (!(lastJu >= 0) || ju < lastJu) return false;
+  if (ctx.seat === 0 && ju === lastJu && !ctx.rule['オーラス止めあり']) return false;
+  const me = b.player_id[ctx.seat];
+  const my = b.defen[me];
+  if (b.defen.some((d, id) => id !== me && d >= my)) return false;
+  return my + points >= 30000;
+}
+
 /** ドラ表示の牌から、ドラの牌 */
 function doraOf(ind: string): string {
   const n = ind[1] === '0' ? 5 : Number(ind[1]);
@@ -512,9 +532,10 @@ interface Cand {
 
 /**
  * おすすめ。dapai は捨てられる牌、riichi はリーチして捨てられる牌、tsumo はツモであがれるか、gang はカンできる面子。
+ * pick は、「リーチ」を押したあとの、リーチの牌を選んでいるところか(そこでは「リーチはなしでいい」とは言わない)。
  * names は席(l)ごとの名前(ココアの呼び方。ココアは「私」)。おすすめの牌は、かならず dapai の中から選ぶ
  */
-export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]; tsumo: boolean; gang?: string[] }, names: string[]): Advice {
+export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]; tsumo: boolean; gang?: string[]; pick?: boolean }, names: string[]): Advice {
   const sp = ctx.shoupai;
   const b = ctx.board;
   const seed0 = b.shan.paishu;
@@ -603,14 +624,23 @@ export function advise(ctx: AssistCtx, opts: { dapai: string[]; riichi: string[]
     // ひとこと足すときは行を分ける(1行に入れると吹き出しの幅で途中から折り返す)
     const lines = [line('tenpai', { t: T(t.c) }, 0), waitsLine(t.waits.map((w) => w.tile)), fill(TENPAI_LINES.left, { n: t.left })];
     let act: Advice['act'];
+    let reason: AdviceReason = 'tenpai';
     if (t.furiten) lines.push(TENPAI_LINES.furiten);
     else if (t.canRiichi) {
-      lines.push(t.yakuRon ? TENPAI_LINES.riichiToo[seedOf(ctx, t.c.key) % 2] : TENPAI_LINES.riichiNeed);
-      act = 'riichi';
+      // リーチしない理由のあるとき: 見えていない待ちのどれでも、リーチなしでロンできて、
+      // いちばん安いあがりでも、自分が1位のまま対局が終わる(応用編の「リーチしない理由のある例」)
+      const pts = t.waits.filter((w) => w.left > 0).map((w) => ronPoints(ctx, t.c.after, w.tile, false));
+      if (!opts.pick && pts.length && pts.every((x) => x > 0) && winEndsGame(ctx, Math.min(...pts))) {
+        lines.push(line('dama', {}, seedOf(ctx, t.c.key)));
+        reason = 'dama';
+      } else {
+        lines.push(t.yakuRon ? TENPAI_LINES.riichiToo[seedOf(ctx, t.c.key) % 2] : TENPAI_LINES.riichiNeed);
+        act = 'riichi';
+      }
     } else if (!t.yakuRon) lines.push(t.yakuTsumo ? TENPAI_LINES.tsumoOnly : TENPAI_LINES.noYaku);
     // 吹き出しは4行まで(5行になると、手牌の上の札に届く)。待ちが2行のときは、枚数の行を外す(枚数は右上の「待ち」にも出ている)
     if (lines.join('\n').split('\n').length > 4) lines.splice(2, 1);
-    return { p: t.c.p, act, reason: 'tenpai', text: lines.join('\n') };
+    return { p: t.c.p, act, reason, text: lines.join('\n') };
   }
 
   // カン: あがりから遠ざからず、リーチされていなければ、すすめる
