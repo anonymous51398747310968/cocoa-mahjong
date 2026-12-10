@@ -173,7 +173,15 @@
       r.appendChild(t); r.appendChild(b); box.appendChild(r);
     });
   }
-  function lock(on) { document.body.classList.toggle('lock', on); }
+  // 重ねる画面を出しているあいだは、下の本文を動かさない。閉じたら、開く前に読んでいた所へ戻す(欄に入ると、下の本文が動く端末があるため)
+  var lockY = -1;
+  function lock(on) {
+    if (on) { if (lockY < 0) lockY = window.scrollY; document.body.classList.add('lock'); return; }
+    document.body.classList.remove('lock');
+    var y = lockY; lockY = -1;
+    if (y >= 0 && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+  }
+  function unlockAt(e) { lockY = -1; lock(false); e.scrollIntoView({ block: 'center' }); }
   function openEd(t, k, draft) {
     now = { ch: t.ch, t: t.t, n: t.n, who: t.who, src: t.src };
     $('edT').textContent = whereText(now);
@@ -247,10 +255,16 @@
     return { text: text.replace(/\n$/, ''), items: took, rest: rest };
   }
   // コメント(Claude に送る)が使えるか。使えないときは、コピーだけ
-  var cm = null, cmState = window.claude && typeof window.claude.use === 'function' ? 'wait' : 'none', canSend = '';
-  if (cmState === 'wait') {
-    window.claude.use('comments').then(function (c) { cm = c; cmState = c ? 'ok' : 'none'; if (!out.hidden) refreshSend(); }, function () { cmState = 'none'; if (!out.hidden) refreshSend(); });
+  // 入口(window.claude)が最初に無くても、読み終わったときと、送る画面を開いたときに、もう一度見る
+  var cm = null, cmState = 'none', canSend = '', hooked = false;
+  function hook() {
+    if (hooked || !window.claude || typeof window.claude.use !== 'function') return;
+    hooked = true; cmState = 'wait';
+    var end = function (c) { cm = c || null; cmState = cm ? 'ok' : 'none'; if (!out.hidden) refreshSend(); };
+    try { window.claude.use('comments').then(end, function () { end(null); }); } catch (e) { end(null); }
   }
+  hook();
+  window.addEventListener('load', hook);
   var busy = false;
   function refreshSend() {
     var b = $('outS'), h = $('outH');
@@ -276,7 +290,7 @@
       t.appendChild(el('small', '', whereText(x) + (findEl(x) ? '' : '(いまのページに、この行が見つかりません)')));
       t.appendChild(el('b', '', KNAME[x.kind])); t.appendChild(document.createTextNode(reqText(x)));
       var see = el('button', 'b3', '見る'); see.type = 'button';
-      see.addEventListener('click', function () { var e = findEl(x); if (!e) return; closeOut(); show(indexOf(x.ch), 0); sync(); e.scrollIntoView({ block: 'center' }); });
+      see.addEventListener('click', function () { var e = findEl(x); if (!e) return; out.hidden = true; show(indexOf(x.ch), 0); sync(); unlockAt(e); });
       var b = el('button', 'b3', '取り消す'); b.type = 'button';
       b.addEventListener('click', function () { edits = edits.filter(function (y) { return y !== x; }); saveEdits(); paint(); refreshOut(); });
       r.appendChild(t); r.appendChild(see); r.appendChild(b); box.appendChild(r);
@@ -288,7 +302,7 @@
     refreshSend();
   }
   function say(text, bad) { var m = $('outM'); m.textContent = text; m.classList.toggle('bad', !!bad); }
-  function openOut() { out.hidden = false; lock(true); say(''); refreshOut(); out.querySelector('.pb').scrollTop = 0; }
+  function openOut() { hook(); out.hidden = false; lock(true); say(''); refreshOut(); out.querySelector('.pb').scrollTop = 0; }
   function closeOut() { out.hidden = true; lock(false); }
   $('reqBtn').addEventListener('click', openOut);
   $('outX').addEventListener('click', closeOut);
@@ -304,7 +318,7 @@
     }, function (e) {
       busy = false; refreshSend();
       var code = e && e.code;
-      if (code === 'consent_required') say('送られていません。コメントの許可が、まだありません。もう一度押すと、許可を聞かれます。', true);
+      if (code === 'consent_required') say('送られていません。コメントとして送る許可が、まだありません。もう一度押して、聞かれたら許可してください。聞かれないときは、「コピー」を押して、チャットに貼ってください。', true);
       else if (code === 'claude_unavailable') say('送られていません。いま、Claude に届けられません。「コピー」を押して、チャットに貼ってください。', true);
       else if (code === 'forbidden' || code === 'not_granted' || code === 'capability_disabled' || code === 'capability_removed') say('送られていません。この画面からは送れません。「コピー」を押して、チャットに貼ってください。', true);
       else if (code === 'invalid' || code === 'transform_error') say('送られていません。この文は、コメントとして送れませんでした。「コピー」を押して、チャットに貼ってください。', true);
@@ -315,8 +329,10 @@
   $('outC').addEventListener('click', function () {
     var tx = $('outTx');
     var done = function () { say('コピーしました。Claude のチャットに貼って送ってください。送ったら、「一覧を空にする」で消せます。'); };
-    var byHand = function () { tx.focus(); tx.select(); say('コピーできませんでした。下の「送る文」を長押しして、コピーしてください。', true); };
-    try { navigator.clipboard.writeText(tx.value).then(done, byHand); } catch (e) { byHand(); }
+    var pickAll = function () { tx.focus(); tx.select(); try { tx.setSelectionRange(0, tx.value.length); } catch (e) { /* 選べなくても、長押しで選べる */ } };
+    var byHand = function () { pickAll(); tx.scrollIntoView({ block: 'nearest' }); say('コピーできませんでした。下の「送る文」を全部選んでコピーし、チャットに貼ってください。', true); };
+    var old = function () { pickAll(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } if (ok) done(); else byHand(); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tx.value).then(done, old); else old(); } catch (e) { old(); }
   });
   var armed = false;
   $('outD').addEventListener('click', function () {
