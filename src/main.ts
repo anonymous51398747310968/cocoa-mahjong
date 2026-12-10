@@ -6,6 +6,7 @@ import { Novel, formatText, preloadChapter } from './novel';
 import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold } from './curtain';
 import { applyDecoVars } from './deco';
 import { CHAPTERS, COMING } from './scenario';
+import type { Cmd } from './script';
 import { DEFAULT_NAME, persist, save } from './state';
 import { isTurned, setTurned } from './stage';
 import type { CpuStyle } from './match/cpu';
@@ -324,10 +325,18 @@ function rubyHtml(s: string): string {
     .replace(/\[([^|\]]+)\|([^\]]+)\]/g, (_, base: string, read: string) => `<span class="rb" style="--rb-n:${Array.from(base).length};--rt-n:${Array.from(read).length}">${base}<span class="rt v">${read}</span></span>`);
 }
 
+/** その章の本文が用語集に入れる用語(選択肢の先も数える) */
+function termIdsOf(cmds: Cmd[]): string[] {
+  return cmds.flatMap((c) => (c.t === 'term' ? [c.id] : c.t === 'choice' ? c.options.flatMap((o) => termIdsOf(o.then)) : []));
+}
+
 function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
   const known = new Set(save.terms);
   for (const ch of CHAPTERS) {
-    if (save.cleared.includes(ch.id)) for (const tid of ch.extraTerms ?? []) known.add(tid);
+    if (!save.cleared.includes(ch.id)) continue;
+    for (const tid of ch.extraTerms ?? []) known.add(tid);
+    // 終えた章で習う用語は、あとから章に足したものも出す(第2章の「トイツ」。足す前に終えたセーブには、控えが無いため)
+    for (const tid of termIdsOf(ch.script)) known.add(tid);
   }
   const advOpen = save.cleared.includes('epilogue') || CHAPTERS.some((c) => c.group === 'adv' && (save.cleared.includes(c.id) || save.progress?.chapter === c.id));
   const ids = Object.keys(TERMS);
