@@ -4,6 +4,11 @@
 //   ADVICE_CASE  red(既定): 赤い5とふつうの5を両方捨てられる手(作者の報告の手)。赤い5をすすめないこと
 //                call: 対子の多い手で、鳴きを聞かれるまで進める。聞かれたときに「ココアに聞く」が出て、
 //                      おすすめのボタンに印が付くこと(鳴くおすすめと、パスのおすすめを1枚ずつ撮る)
+//                fold: あと1枚でテンパイの手。聞く前に、主人公の席から見た卓だけを書きかえる(相手がリーチ、山の残り10枚)。
+//                      「守ろう」と言って、現物に印が付くこと
+//                dama: テンパイにできる、役のある手。聞く前に、席から見た卓だけを書きかえる(東4局、自分が1位)。
+//                      リーチのボタンに印を付けず、「リーチはなしでいいよ」と言うこと。「リーチ」を押したあとは言わないこと
+//                (fold と dama は、画面に出ている局や持ち点と、ヒントの見ている卓が合っていない。セリフと印を見るための仕込み)
 import { INSTALL_RIG } from './flow-match.mjs';
 
 const CASE = process.env.ADVICE_CASE ?? 'red';
@@ -13,6 +18,29 @@ const RIGS = {
   red: [{ hand: ['m4', 'm5', 'm0', 'p4', 'p4', 'p4', 's2', 's2', 's6', 's6', 's6', 's9', 's9'], draws: ['s5'] }],
   // 白の対子と、数牌の対子が1つ。残りの白は相手の配牌へ(早めに出てくる)
   call: [{ hand: ['z5', 'z5', 'm2', 'm3', 'p4', 'p5', 'p6', 's7', 's8', 'm7', 'm7', 's2', 'p9'], opp: ['z5', 'z5'] }],
+  // m1238 p4578 s22456 に 7萬を引く(応用編の方針の、守る側の手)
+  fold: [{ hand: ['m1', 'm2', 'm3', 'm8', 'p4', 'p5', 'p7', 'p8', 's2', 's2', 's4', 's5', 's6'], draws: ['m7'] }],
+  // m345678 p234 s56 s77 に 北を引く(リーチしない理由のある例の手)
+  dama: [{ hand: ['m3', 'm4', 'm5', 'm6', 'm7', 'm8', 'p2', 'p3', 'p4', 's5', 's6', 's7', 's7'], draws: ['z4'] }],
+};
+
+/** 主人公の席から見た卓だけを書きかえる(進行役の卓は、そのまま)。ページの中で動かす */
+const STAGE = (kind) => {
+  const h = window.__game.match.human;
+  const b = h._model;
+  if (kind === 'fold') {
+    // 下家がリーチ。捨て牌は、南、9萬、1筒、4索、白、6萬。山の残りは10枚
+    const l = (h.seat + 1) % 4;
+    for (const p of ['z2', 'm9', 'p1', 's4', 'z5', 'm6']) b.he[l].dapai(p);
+    b.shoupai[l]._lizhi = true;
+    b.shan.paishu = 10;
+  } else {
+    // 東4局。自分が34000点の1位、ほかは30000・20000・16000
+    b.jushu = 3;
+    const me = b.player_id[h.seat];
+    const rest = [30000, 20000, 16000];
+    b.defen = b.defen.map((_, id) => (id === me ? 34000 : rest.shift()));
+  }
 };
 
 export default async function (page, shot) {
@@ -83,6 +111,7 @@ export default async function (page, shot) {
     if (s.over) break;
     if (s.turn) {
       if (!s.ask) fail('自分の番に「ココアに聞く」が出ていない');
+      if (CASE === 'fold' || CASE === 'dama') await page.evaluate(STAGE, CASE);
       const stale = await page.evaluate(() => [...document.querySelectorAll('#mtActs button.best')].map((x) => x.dataset.id));
       if (stale.length) fail('聞く前から、ボタンに「おすすめ」の印がある: ' + stale.join(','));
       const a = await ask();
@@ -96,6 +125,30 @@ export default async function (page, shot) {
         await shot('advice-red');
         return;
       }
+      if (CASE === 'fold') {
+        const s4 = slots.find((x) => x[0] === 's4');
+        if (!/あと少しだけど/.test(a.text) || !/4のソーズを捨てて守ろう/.test(a.text)) fail('「守ろう」と言わない: ' + a.text);
+        if (!s4 || !a.bestTag.some((x) => Math.abs(x - s4[1]) < 30)) fail('現物(4のソーズ)に印が無い: ' + JSON.stringify(a.bestTag));
+        if (a.bestActs.length) fail('ボタンに印がある: ' + a.bestActs.join(','));
+        await shot('advice-fold');
+        return;
+      }
+      if (CASE === 'dama') {
+        const z4 = slots.find((x) => x[0] === 'z4');
+        if (!s.acts.includes('riichi')) fail('リーチのボタンが出ていない(仕込みが合っていない): ' + s.acts.join(','));
+        if (!/リーチはなしでいいよ/.test(a.text)) fail('「リーチはなしでいいよ」と言わない: ' + a.text);
+        if (a.bestActs.includes('riichi')) fail('リーチのボタンに印がある');
+        if (!z4 || !a.bestTag.some((x) => Math.abs(x - z4[1]) < 30)) fail('北に印が無い: ' + JSON.stringify(a.bestTag));
+        await shot('advice-dama');
+        // 「リーチ」を押して、リーチの牌を選んでいるところでは、言わない
+        await page.click('#mtActs button[data-id="riichi"]');
+        await page.waitForTimeout(500);
+        const r = await ask();
+        console.log('リーチの牌:', JSON.stringify({ text: r.text, bestTag: r.bestTag }));
+        if (!r.text || /リーチはなしでいいよ/.test(r.text)) fail('リーチの牌を選んでいるところで、「リーチはなしでいいよ」と言った: ' + r.text);
+        await shot('advice-dama-pick');
+        return;
+      }
       if (a.bestActs.includes('tsumo')) { await page.click('#mtActs button[data-id="tsumo"]'); break; }
       // おすすめの牌を捨てる(ボタンのおすすめのときは、引いた牌を捨てる)
       const x = a.bestTag[0] ?? slots[slots.length - 1][1];
@@ -104,6 +157,8 @@ export default async function (page, shot) {
       continue;
     }
     if (s.acts.includes('pass')) {
+      // 手を仕込んだ場面(自分の番)まで、鳴きはパスで進める
+      if (CASE !== 'call') { await page.click('#mtActs button[data-id="pass"]'); await page.waitForTimeout(400); continue; }
       if (!s.ask) fail('鳴きを聞かれたときに「ココアに聞く」が出ていない');
       // 聞く前は、どのボタンにも印が無い(前に聞いたときの印が残っていない)
       const stale = await page.evaluate(() => [...document.querySelectorAll('#mtActs button.best')].map((x) => x.dataset.id));
@@ -125,7 +180,7 @@ export default async function (page, shot) {
     }
     await page.waitForTimeout(200);
   }
-  if (CASE === 'red') fail('自分の番が来なかった');
+  if (CASE !== 'call') fail('自分の番が来なかった');
   if (!gotYes || !gotPass) fail(`鳴きのおすすめを撮りきれなかった(鳴く ${gotYes} / パス ${gotPass})`);
   const end = await state();
   if (end.errors.length) fail('エラー: ' + end.errors[0]);
