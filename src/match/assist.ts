@@ -653,22 +653,23 @@ export function adviseCall(ctx: AssistCtx, call: { ron: boolean; chi: string[]; 
   const seen = visibleTiles(b);
   const pass = (reason: AdviceReason): CallAdvice => ({ pick: 'pass', reason, text: line(reason, { who }, seed) });
 
-  type Opt = { kind: 'pon' | 'chi' | 'kan'; m: string; x: number; route: boolean; after: Shoupai; yakuhai: boolean };
+  /** wait は、鳴いてテンパイにしたときの、役のある待ちの、見えていない枚数(いちばん多い捨て方で) */
+  type Opt = { kind: 'pon' | 'chi' | 'kan'; m: string; x: number; route: boolean; after: Shoupai; yakuhai: boolean; wait: number };
   const evalOpt = (kind: Opt['kind'], m: string): Opt => {
     const after = sp.clone().fulou(m);
     const yakuhai = kind !== 'chi' && isYakuhai(ctx, norm(m.slice(0, 2)));
     // 大明槓は、捨てずに1枚引く
-    if (kind === 'kan') return { kind, m, after, yakuhai, x: Util.xiangting(after), route: routes(ctx, after).length > 0 };
+    if (kind === 'kan') return { kind, m, after, yakuhai, wait: 0, x: Util.xiangting(after), route: routes(ctx, after).length > 0 };
     let x = 99;
-    let tenpaiYaku = false;
+    let wait = 0;
     for (const d of after.get_dapai() ?? []) {
       const a2 = after.clone().dapai(d);
       const x2 = Util.xiangting(a2);
       x = Math.min(x, x2);
-      // テンパイになるなら、役があるかを、あがりの判定そのもので確かめる
-      if (x2 === 0 && (waitsOf(ctx, a2, seen) ?? []).some((w) => w.left > 0 && (w.yakuRon || w.yakuTsumo))) tenpaiYaku = true;
+      // テンパイになるなら、役があるかを、あがりの判定そのもので確かめる。役のある待ちの枚数も数える
+      if (x2 === 0) wait = Math.max(wait, (waitsOf(ctx, a2, seen) ?? []).reduce((a, w) => a + (w.yakuRon || w.yakuTsumo ? w.left : 0), 0));
     }
-    return { kind, m, after, yakuhai, x, route: x === 0 ? tenpaiYaku : routes(ctx, after).length > 0 };
+    return { kind, m, after, yakuhai, wait, x, route: x === 0 ? wait > 0 : routes(ctx, after).length > 0 };
   };
   const yesFor = (o: Opt, reason: AdviceReason, extra: Record<string, string> = {}): CallAdvice => {
     const c = CALL_NAMES[o.kind];
@@ -696,9 +697,11 @@ export function adviseCall(ctx: AssistCtx, call: { ron: boolean; chi: string[]; 
     ...call.chi.map((m) => evalOpt('chi', m)),
   ];
   if (!opts.length) return pass('callNoGain');
-  // 赤い5を使う組み合わせを先に(手に残すと、あとで捨ててしまうことがあるため。画面の選び方と同じ)
+  // チーの組み合わせがいくつかあって、どれもテンパイになるなら、役のある待ちが多く見えていない組み合わせを先に
+  // (4・5・7・8 で 6 をチーするとき、4・5 を使うと 9 では役が無い。7・8 を使えば、3 と 6 のどちらでもタンヤオ)。
+  // 同じなら、赤い5を使う組み合わせを先に(手に残すと、あとで捨ててしまうことがあるため。画面の選び方と同じ)
   opts.sort((a, c) => Number(c.route) - Number(a.route) || a.x - c.x || Number(c.yakuhai) - Number(a.yakuhai) || Number(a.kind === 'chi') - Number(c.kind === 'chi')
-    || Number(c.m.includes('0')) - Number(a.m.includes('0')));
+    || c.wait - a.wait || Number(c.m.includes('0')) - Number(a.m.includes('0')));
   const o = opts[0];
   const yes = (reason: AdviceReason, extra: Record<string, string> = {}): CallAdvice => yesFor(o, reason, extra);
   if (!o.route) return pass(menzen ? 'callNoYaku' : 'callNoYakuOpen');
