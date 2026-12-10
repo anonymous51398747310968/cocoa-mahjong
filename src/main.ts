@@ -1,7 +1,7 @@
 import './style.css';
 import { sfx, stopAudio } from './audio';
 import { CHARS, LITE, bgImage, iconHtml } from './chars';
-import { TERMS, YAKU_IDS } from './glossary';
+import { EXTRA_YAKU_LUCKY, EXTRA_YAKU_OTHER, TERMS, YAKU_HAN, YAKU_IDS } from './glossary';
 import { Novel, formatText, preloadChapter } from './novel';
 import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold } from './curtain';
 import { applyDecoVars } from './deco';
@@ -325,26 +325,45 @@ function rubyHtml(s: string): string {
 }
 
 function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
+  const known = new Set(save.terms);
+  for (const ch of CHAPTERS) {
+    if (save.cleared.includes(ch.id)) for (const tid of ch.extraTerms ?? []) known.add(tid);
+  }
+  const advOpen = save.cleared.includes('epilogue') || CHAPTERS.some((c) => c.group === 'adv' && (save.cleared.includes(c.id) || save.progress?.chapter === c.id));
   const ids = Object.keys(TERMS);
-  const terms = ids
-    .map((id) => {
-      const t = TERMS[id];
-      return save.terms.includes(id)
-        ? `<div class="term"><span class="w">${t.word}</span><span class="r">${t.read}</span><div class="d">${rubyHtml(t.desc)}</div></div>`
-        : '<div class="term locked">？？？　(まだ習っていません)</div>';
-    })
-    .join('');
+  const mainIds = ids.filter((id) => !TERMS[id].adv);
+  const advIds = ids.filter((id) => TERMS[id].adv);
+  const renderTerm = (id: string): string => {
+    const t = TERMS[id];
+    return known.has(id)
+      ? `<div class="term"><span class="w">${t.word}</span><span class="r">${t.read}</span><div class="d">${rubyHtml(t.desc)}</div></div>`
+      : '<div class="term locked">？？？　(まだ習っていません)</div>';
+  };
+  const terms = mainIds.map(renderTerm).join('') +
+    (advIds.length
+      ? `<div class="term-head">応用編の用語${advOpen ? '' : '<span class="sub">エピローグのあとに開く応用編で習います</span>'}</div>` +
+        (advOpen || advIds.some((id) => known.has(id))
+          ? advIds.map(renderTerm).join('')
+          : '<div class="term locked">？？？　(応用編で習います)</div>')
+      : '');
   // 役一覧は、習った役だけを並べる(まだなら、いつ出てくるかを書く)
-  const learned = YAKU_IDS.filter((id) => save.terms.includes(id));
+  const learned = YAKU_IDS.filter((id) => known.has(id));
+  const showHan = known.has('han');
+  const renderExtraYaku = (list: typeof EXTRA_YAKU_LUCKY): string =>
+    list.map((y) => `<div class="term"><span class="w">${y.word}</span><span class="han-badge">${y.han}</span><div class="d">${rubyHtml(y.desc)}</div></div>`).join('');
   const yaku = learned.length
     ? learned.map((id) => {
         const t = TERMS[id];
         const read = t.read !== t.word ? `<span class="r">${t.read}</span>` : '';
-        return `<div class="term"><span class="w">${t.word}</span>${read}<div class="d">${rubyHtml(t.desc)}</div></div>`;
+        const han = showHan && YAKU_HAN[id] ? `<span class="han-badge">${YAKU_HAN[id]}</span>` : '';
+        return `<div class="term"><span class="w">${t.word}</span>${read}${han}<div class="d">${rubyHtml(t.desc)}</div></div>`;
       }).join('') +
       (learned.length < YAKU_IDS.length
         ? '<div class="term locked">ほかの役は第7章で習います</div>'
-        : '<div class="term locked">ほかの役は、フリー対局であがると「記録」に名前が残ります</div>')
+        : advOpen
+          ? `<div class="term-head">ねらって作らない役<span class="sub">あがったときに、たまたま付く役</span></div>${renderExtraYaku(EXTRA_YAKU_LUCKY)}` +
+            `<div class="term-head">ほかの役<span class="sub">フリー対局であがると「記録」に名前が残ります</span></div>${renderExtraYaku(EXTRA_YAKU_OTHER)}`
+          : '<div class="term locked">ほかの役は、フリー対局であがると「記録」に名前が残ります</div>')
     : '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
@@ -414,13 +433,19 @@ function askName(): Promise<boolean> {
 }
 
 function openChapters(): void {
-  const rows = CHAPTERS.map((c, i) => {
+  const rowOf = (c: (typeof CHAPTERS)[number], i: number): string => {
     const open = i === 0 || save.cleared.includes(CHAPTERS[i - 1].id) || save.cleared.includes(c.id) || save.progress?.chapter === c.id;
     const st = save.cleared.includes(c.id) ? 'クリア' : open ? 'あそべます' : 'まだ進めません';
     return `<button class="chap" data-ch="${c.id}" ${open ? '' : 'disabled'}>${c.title}<span class="st">${st}</span></button>`;
-  }).join('');
+  };
+  const mainRows = CHAPTERS.map((c, i) => (c.group === 'adv' ? '' : rowOf(c, i))).join('');
+  const advRows = CHAPTERS.map((c, i) => (c.group === 'adv' ? rowOf(c, i) : '')).join('');
+  const advOpen = save.cleared.includes('epilogue') || CHAPTERS.some((c) => c.group === 'adv' && (save.cleared.includes(c.id) || save.progress?.chapter === c.id));
+  const advBlock = advRows
+    ? `<div class="chap-head">応用編${advOpen ? '' : '<span class="sub">エピローグをクリアすると開きます</span>'}</div>${advRows}`
+    : '';
   const coming = COMING.map((t) => `<button class="chap" disabled>${t}<span class="st">準備中</span></button>`).join('');
-  const p = openPanel(`<h2>章セレクト</h2><div class="body">${rows}${coming}</div><div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  const p = openPanel(`<h2>章セレクト</h2><div class="body">${mainRows}${advBlock}${coming}</div><div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
   p.querySelectorAll<HTMLElement>('[data-ch]').forEach((b) => b.addEventListener('click', async () => {
     closePanel();
     if (!save.name && !(await askName())) return;
@@ -464,7 +489,7 @@ function showTitle(): void {
       <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
       <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
     </div>
-    <div class="foot">${document.documentElement.dataset.build === 'web' ? '確認版　' : ''}オープニング〜エピローグ、フリー対局(東風戦・半荘戦)を遊べます</div>
+    <div class="foot">${document.documentElement.dataset.build === 'web' ? '確認版　' : ''}オープニング〜エピローグ・応用編、フリー対局(東風戦・半荘戦)を遊べます</div>
     ${titleNotes()}`;
   // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
   const probe = document.createElement('div');
@@ -657,6 +682,7 @@ match.onExit = () => { endMatch(); showTitle(); };
 async function startChapter(id: string, sceneId?: string, at?: number, quick = false): Promise<void> {
   let idx = CHAPTERS.findIndex((c) => c.id === id);
   if (idx < 0) idx = 0;
+  const group = CHAPTERS[idx].group ?? 'main';
   // 切り替えの幕(うさぎの形)を閉じてから始める。タイトルは、舞台ができて絵を読み終えてから下げ、幕を開ける
   titleRun++;
   const run = ++startRun;
@@ -681,10 +707,15 @@ async function startChapter(id: string, sceneId?: string, at?: number, quick = f
     novel.onChapterEnd = null;
     if (!finished) return;
     if (!save.cleared.includes(ch.id)) save.cleared.push(ch.id);
+    // 章を終えたときに用語集へ添える用語(まとめには入れない用語)を足す
+    for (const tid of ch.extraTerms ?? []) {
+      if (!save.terms.includes(tid)) save.terms.push(tid);
+    }
     from = undefined;
     fromAt = undefined;
     idx++;
-    if (idx >= CHAPTERS.length) break;
+    // エピローグを終えても応用編へは続けず、いったん本編の卒業として区切る
+    if (idx >= CHAPTERS.length || (CHAPTERS[idx].group ?? 'main') !== group) break;
     save.progress = { chapter: CHAPTERS[idx].id, scene: 'start' };
     persist();
   }
@@ -694,12 +725,16 @@ async function startChapter(id: string, sceneId?: string, at?: number, quick = f
   // 幕が開ききってから、おしまいの札を出す(暗い下じきが幕に重なって見えないように)
   await openCurtain();
   if (run !== startRun) return;
-  const p = openPanel(COMING.length ? `
+  const hasAdv = CHAPTERS.some((c) => c.group === 'adv');
+  const p = openPanel(group === 'adv' ? `
+    <h2>応用編クリアおめでとうございます！</h2>
+    <div class="body center" data-stay>「ココア先生のまーじゃん教室」応用編を<br>最後までおつかれさまでした！<br>これからは「フリー対局」の補助を<br>「ひかえめ」か「なし」にして、自分の判断で打ってみましょう！</div>
+    <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>` : COMING.length ? `
     <h2>いまの版はここまでです</h2>
     <div class="body center" data-stay>${CHAPTERS[CHAPTERS.length - 1].title.split('　')[0]}までおつかれさまでした。<br>つづきの「${COMING[0]}」は制作中です。</div>
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>` : `
     <h2>ご卒業おめでとうございます！</h2>
-    <div class="body center" data-stay>「ココア先生のまーじゃん教室」本編を<br>最後までおつかれさまでした！<br>これからは「フリー対局」でみんなと何度でも遊べます。</div>
+    <div class="body center" data-stay>「ココア先生のまーじゃん教室」本編を<br>最後までおつかれさまでした！${hasAdv ? '<br>章セレクトに「応用編」が開きました。' : ''}<br>「フリー対局」でもみんなと何度でも遊べます。</div>
     <div class="foot"><button class="btn primary" id="pClose">タイトルへ</button></div>`, true);
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
@@ -734,8 +769,8 @@ void preloadTileFont().then(() => {
   else showTitle();
   // 画面の見出しやボタン、対局の宣言の字を、裏で先に読ませておく
   warmGlyphs(
-    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！よくがんばったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)東風戦は4局ほど、半荘戦は8局ほど' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
-    'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどるサウンド開発用ひらく全般対局・見た目' +
+    'メニューログ設定章セレクト役一覧・用語集あなたの名前を教えてください山の牌がなくなりました。テンパイしていない人がテンパイの人に点数を払いますいっしょに打つ人を3人えらんでねあと人位！おつかれさま！トップ！おめでとう！よくがんばったね！次は巻き返そう！いい練習になったね！からこの対局は保存されませんの持ち点が0点を下回ったため、ここで終わりです流し満貫です！(捨てた牌がすべて1・9・字牌で、一度も鳴かれませんでした)東風戦は4局ほど、半荘戦は8局ほど応用編エピローグをクリアすると開きます' + ASSIST_GLYPHS + RECORD_GLYPHS + LINE_GLYPHS,
+    'あなたの名前を教えてくださいここまでが縦切り版ですメニューログ役一覧・用語集章セレクト設定けっていとじるタイトルへもどるサウンド開発用ひらく全般対局・見た目応用編クリアおめでとうございます！' +
       'ドラ表示裏リーチロンツモポンチーカンパスやめるもどるあがり流局終局次へもう一度タイトルへフリー対局東風戦半荘戦やさしいふつうはじめる東南西北局本場位' + Object.values(CHARS).map((c) => c.name).join(''),
   );
   // 確認版はフォントをネットから読むので、待ち時間を過ぎてから届くことがある。届いたら一度だけ牌の図柄を描き直す

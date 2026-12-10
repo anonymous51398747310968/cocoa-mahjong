@@ -21,7 +21,7 @@ export interface SayOpt {
 export const THREE_ACTS = [
   'box', 'boxOpen', 'boxLook', 'boxPick', 'mat', 'lay', 'arrange', 'label', 'focus', 'hl', 'clear', 'tableau',
   // 場(第3章から)
-  'fieldPrep', 'field', 'deal', 'draw', 'discard', 'meld', 'rinshan', 'ron', 'dora', 'round', 'view', 'arrows', 'riichi', 'riichiBack', 'pondHl', 'scores',
+  'fieldPrep', 'field', 'deal', 'draw', 'discard', 'meld', 'rinshan', 'ron', 'dora', 'uradora', 'round', 'wall', 'view', 'arrows', 'riichi', 'riichiBack', 'pondHl', 'scores',
 ] as const;
 export type ThreeAct = (typeof THREE_ACTS)[number];
 /**
@@ -62,6 +62,10 @@ export type Cmd =
 export interface Chapter {
   id: string;
   title: string;
+  /** 本編か応用編か(省くと本編) */
+  group?: 'main' | 'adv';
+  /** 章を終えたときに用語集へ添える用語(まとめには入れない用語) */
+  extraTerms?: string[];
   script: Cmd[];
 }
 

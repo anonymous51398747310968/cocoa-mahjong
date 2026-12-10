@@ -219,6 +219,69 @@ PROP_HTML.trophy = `<svg viewBox="0 0 280 300" width="300"><ellipse cx="140" cy=
     <path d="M132 142q8 8 16 0" fill="none" stroke="#7a5136" stroke-width="4" stroke-linecap="round"/>
   </g>
   <path d="M56 54l6 14 14 6-14 6-6 14-6-14-14-6 14-6zM228 84l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" fill="#fff3b0" stroke="#e0a84a" stroke-width="3" stroke-linejoin="round"/></svg>`;
+// 応用編の新小物(仮の絵。static/props/<名前>.png を置いたらそちらに切り替わる)
+PROP_HTML.tippybread = `<svg viewBox="0 0 360 250" width="400"><ellipse cx="180" cy="224" rx="150" ry="16" fill="rgba(90,60,40,.2)"/>
+  <ellipse cx="180" cy="186" rx="150" ry="34" fill="#fffaf0" stroke="#7a5136" stroke-width="8"/>
+  <ellipse cx="180" cy="182" rx="112" ry="18" fill="none" stroke="#e8d9c4" stroke-width="4"/>
+  <g stroke="#7a5136" stroke-width="7" stroke-linejoin="round">
+    <ellipse cx="96" cy="156" rx="34" ry="20" transform="rotate(-16 96 156)" fill="#f8ecd4"/>
+    <ellipse cx="264" cy="156" rx="34" ry="20" transform="rotate(16 264 156)" fill="#f8ecd4"/>
+    <ellipse cx="180" cy="126" rx="88" ry="66" fill="#fff6e3"/>
+    <ellipse cx="180" cy="96" rx="64" ry="28" fill="#f3d6a4" stroke="none" opacity=".65"/>
+  </g>
+  <circle cx="152" cy="126" r="7" fill="#5c3d28"/><circle cx="208" cy="126" r="7" fill="#5c3d28"/>
+  <path d="M174 134q6 6 12 0" fill="none" stroke="#5c3d28" stroke-width="4.5" stroke-linecap="round"/>
+  <ellipse cx="136" cy="140" rx="10" ry="6" fill="#f6a5b8" opacity=".6"/><ellipse cx="224" cy="140" rx="10" ry="6" fill="#f6a5b8" opacity=".6"/></svg>`;
+PROP_HTML.herbtea = `<svg viewBox="0 0 380 260" width="400"><ellipse cx="190" cy="234" rx="160" ry="16" fill="rgba(90,60,40,.2)"/>
+  <path d="M110 42q-10-16 0-30M262 76q-10-14 0-26" fill="none" stroke="#c9b29c" stroke-width="6" stroke-linecap="round"/>
+  <g stroke="#7a5136" stroke-width="7" stroke-linejoin="round">
+    <path d="M168 112h22a28 28 0 010 56h-20" fill="none" stroke-width="9"/>
+    <path d="M62 138l-28-14 14 34z" fill="#fffaf0"/>
+    <ellipse cx="118" cy="154" rx="60" ry="52" fill="#fffaf0"/>
+    <ellipse cx="118" cy="108" rx="40" ry="14" fill="#f3d878"/>
+    <circle cx="118" cy="90" r="10" fill="#f3d878"/>
+    <path d="M298 144h16a20 20 0 010 40h-16" fill="none" stroke-width="8"/>
+    <path d="M214 130h86v34a43 40 0 01-86 0z" fill="#fffaf0"/>
+    <ellipse cx="257" cy="132" rx="41" ry="11" fill="#e9c866"/>
+    <ellipse cx="257" cy="208" rx="62" ry="12" fill="#fffaf0"/>
+  </g>
+  <circle cx="118" cy="156" r="14" fill="#f7df94" stroke="#c79a1e" stroke-width="4"/>
+  <circle cx="118" cy="156" r="5" fill="#fff"/></svg>`;
+PROP_HTML.chess = `<svg viewBox="0 0 380 250" width="400"><ellipse cx="190" cy="226" rx="164" ry="15" fill="rgba(90,60,40,.2)"/>
+  <polygon points="56,144 324,144 358,214 22,214" fill="#b98258" stroke="#7a5136" stroke-width="7" stroke-linejoin="round"/>
+  <polygon points="74,152 306,152 332,202 48,202" fill="#fff6e3" stroke="#7a5136" stroke-width="4"/>
+  <g fill="#8a6a55" opacity=".75">
+    <polygon points="74,152 132,152 126,176 62,176"/><polygon points="190,152 248,152 254,176 190,176"/>
+    <polygon points="126,176 190,176 190,202 120,202"/><polygon points="254,176 318,176 332,202 260,202"/>
+  </g>
+  <g stroke="#5c3d28" stroke-width="6" stroke-linejoin="round">
+    <path d="M132 174h44l-8-22h-28z" fill="#fffaf0"/><path d="M144 152l4-46h12l4 46z" fill="#fffaf0"/>
+    <circle cx="154" cy="96" r="14" fill="#fffaf0"/><path d="M154 70v16M146 78h16" stroke-linecap="round"/>
+    <path d="M214 178h42l-7-20h-28z" fill="#6b5142"/><path d="M225 158l5-40h10l5 40z" fill="#6b5142"/>
+    <circle cx="235" cy="108" r="13" fill="#6b5142"/>
+  </g></svg>`;
+PROP_HTML.anmitsu = `<svg viewBox="0 0 360 260" width="380"><ellipse cx="180" cy="232" rx="136" ry="15" fill="rgba(90,60,40,.2)"/>
+  <g stroke="#5c3d28" stroke-width="7" stroke-linejoin="round">
+    <path d="M56 126h248l-28 84a104 34 0 01-192 0z" fill="#5d4234"/>
+    <ellipse cx="180" cy="126" rx="124" ry="30" fill="#7a5640"/>
+    <rect x="92" y="106" width="34" height="28" rx="6" fill="#9fdcb4"/>
+    <rect x="226" y="104" width="34" height="28" rx="6" fill="#9fdcb4"/>
+    <ellipse cx="176" cy="112" rx="44" ry="28" fill="#6b3e30"/>
+    <circle cx="136" cy="126" r="20" fill="#fffaf0"/><circle cx="218" cy="126" r="20" fill="#fffaf0"/>
+    <path d="M196 92a22 22 0 0134 18z" fill="#f7b25c"/>
+    <circle cx="176" cy="80" r="16" fill="#e2576b"/>
+    <path d="M178 64q12-22 28-24" fill="none" stroke="#5b8a4a" stroke-width="5" stroke-linecap="round"/>
+  </g></svg>`;
+PROP_HTML.cake = `<svg viewBox="0 0 360 250" width="380"><ellipse cx="180" cy="224" rx="148" ry="15" fill="rgba(90,60,40,.2)"/>
+  <ellipse cx="180" cy="190" rx="146" ry="32" fill="#fffaf0" stroke="#7a5136" stroke-width="7"/>
+  <ellipse cx="180" cy="186" rx="108" ry="18" fill="none" stroke="#e8b75c" stroke-width="4"/>
+  <g stroke="#7a5136" stroke-width="7" stroke-linejoin="round">
+    <polygon points="86,120 264,120 264,182 86,182" fill="#fffdf8"/>
+    <rect x="86" y="146" width="178" height="16" fill="#f6a5b8" stroke="none"/>
+    <polygon points="86,120 264,120 212,86 112,86" fill="#fff8ec"/>
+    <path d="M148 94c0-26 36-26 36 0 0 14-18 22-18 22s-18-8-18-22z" fill="#e2576b"/>
+    <path d="M158 72l8 8 8-8" fill="none" stroke="#5b8a4a" stroke-width="5" stroke-linecap="round"/>
+  </g></svg>`;
 
 export function formatText(raw: string, who: Who): { html: string; plain: string } {
   const src = raw.replace(/\{n\}/g, callName(who)).replace(/\{name\}/g, playerName());

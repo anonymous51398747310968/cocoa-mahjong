@@ -94,6 +94,9 @@ export class Field {
   private riichiSticks: (THREE.Group | null)[] = [null, null, null, null];
   private sideways: Set<number>[] = [new Set(), new Set(), new Set(), new Set()];
   private round = '東1局';
+  /** 真ん中の表示に出す本場と場に残ったリーチ棒の数(どちらも null なら本編どおり出さない) */
+  private honba: number | null = null;
+  private kyotaku: number | null = null;
   built = false;
 
   constructor(private host: FieldHost) {}
@@ -117,6 +120,8 @@ export class Field {
     this.riichiNext = [false, false, false, false];
     this.riichiSticks = [null, null, null, null];
     this.sideways = [new Set(), new Set(), new Set(), new Set()];
+    this.honba = null;
+    this.kyotaku = null;
     this.built = false;
   }
 
@@ -133,8 +138,10 @@ export class Field {
   // ---- 組み立て ----
 
   /** 山を積み、真ん中の表示を置く。手牌はまだ配らない。山は上から落ちてくる */
-  build(round = '東1局'): Promise<void> {
+  build(round = '東1局', honba: number | null = null, kyotaku: number | null = null): Promise<void> {
     this.round = round;
+    this.honba = honba;
+    this.kyotaku = kyotaku;
     this.buildPanel();
     const waits: Promise<void>[] = [];
     let i = 0;
@@ -436,9 +443,54 @@ export class Field {
     }, easeInOut);
   }
 
-  /** 真ん中の表示の局を書き替える */
-  setRound(text: string): void {
-    this.round = text;
+  /**
+   * 裏ドラ表示をめくる(index=0 は切った場所から3列目の下の段)。
+   * 上のドラ表示をそっと持ち上げながら、下の牌を卓の内側へ引き出して表向きに並べる
+   */
+  flipUraDora(code: string, index = 0): Promise<void> {
+    const stack = this.deadStacks[this.deadStacks.length - 3 - index];
+    const topSlot = this.wall[stack * 2 + 1];
+    const botSlot = this.wall[stack * 2];
+    if (!botSlot?.tile) return Promise.resolve();
+    const old = botSlot.tile;
+    const t = makeTile(code, this.host.assist());
+    t.group.position.copy(botSlot.pos);
+    t.group.quaternion.copy(old.group.quaternion);
+    this.host.group.add(t.group);
+    old.group.removeFromParent();
+    botSlot.tile = t;
+    const p0 = botSlot.pos.clone();
+    const slide = V(0, 0, -(TH + 0.85)).applyAxisAngle(UP, botSlot.yaw);
+    const p1 = p0.clone().add(slide);
+    p1.y = TD / 2;
+    t.home.copy(p1);
+    const q0 = t.group.quaternion.clone();
+    const q1 = quat(-Math.PI / 2, botSlot.yaw);
+    const topTile = topSlot?.tile ?? null;
+    const topY = topSlot?.pos.y ?? 0;
+    sfx('pop');
+    return this.host.tween(0.65, (e) => {
+      t.group.position.lerpVectors(p0, p1, e);
+      t.group.position.y += Math.sin(e * Math.PI) * 0.9;
+      t.group.quaternion.slerpQuaternions(q0, q1, e);
+      if (topTile) topTile.group.position.y = topY + Math.sin(e * Math.PI) * 0.9;
+    }, easeInOut);
+  }
+
+  /** 真ん中の表示の局・本場・供託を書き替える */
+  setRound(text?: string, honba?: number | null, kyotaku?: number | null): void {
+    if (text !== undefined) this.round = text;
+    if (honba !== undefined) this.honba = honba;
+    if (kyotaku !== undefined) this.kyotaku = kyotaku;
+    this.drawPanel();
+  }
+
+  /** 山の残りを指定の枚数まで減らす(中盤・終盤の場面づくり用) */
+  setRemaining(remain: number): void {
+    const target = Math.max(0, Math.floor(remain));
+    while (this.remaining > target) {
+      if (!this.takeLive()) break;
+    }
     this.drawPanel();
   }
 
@@ -709,12 +761,30 @@ export class Field {
     c.fillRect(0, 0, 512, 512);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
+    const hasMeta = this.honba !== null || this.kyotaku !== null;
     c.fillStyle = '#fff3dc';
-    c.font = `${canvasFont.decoW} 100px ${canvasFont.deco}`;
-    c.fillText(this.round, 256, 212);
+    c.font = `${canvasFont.decoW} ${hasMeta ? 88 : 100}px ${canvasFont.deco}`;
+    c.fillText(this.round, 256, hasMeta ? 186 : 212);
     c.fillStyle = '#ffd99a';
-    c.font = `${canvasFont.decoW} 66px ${canvasFont.deco}`;
-    c.fillText(`残り ${this.remaining}`, 256, 318);
+    c.font = `${canvasFont.decoW} ${hasMeta ? 58 : 66}px ${canvasFont.deco}`;
+    c.fillText(`残り ${this.remaining}`, 256, hasMeta ? 270 : 318);
+    if (hasMeta) {
+      const hy = 342;
+      c.font = '800 38px "M PLUS 1", sans-serif';
+      c.fillStyle = 'rgba(255,243,220,.92)';
+      c.fillText(`${this.honba ?? 0}本場`, 182, hy);
+      // 場に残った1000点リーチ棒の絵と本数
+      c.fillStyle = '#fffdf6';
+      c.fillRect(256, hy - 8, 66, 15);
+      c.fillStyle = '#e2453d';
+      c.beginPath();
+      c.arc(289, hy - 0.5, 5, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(255,243,220,.92)';
+      c.textAlign = 'left';
+      c.fillText(`×${this.kyotaku ?? 0}`, 330, hy);
+      c.textAlign = 'center';
+    }
     c.font = '800 46px "M PLUS 1", sans-serif';
     for (let i = 0; i < 4; i++) {
       c.save();
