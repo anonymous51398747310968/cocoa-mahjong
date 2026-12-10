@@ -219,6 +219,8 @@ PROP_HTML.trophy = `<svg viewBox="0 0 280 300" width="300"><ellipse cx="140" cy=
     <path d="M132 142q8 8 16 0" fill="none" stroke="#7a5136" stroke-width="4" stroke-linecap="round"/>
   </g>
   <path d="M56 54l6 14 14 6-14 6-6 14-6-14-14-6 14-6zM228 84l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" fill="#fff3b0" stroke="#e0a84a" stroke-width="3" stroke-linejoin="round"/></svg>`;
+// まっさらなノート(応用1。絵が無ければ、ノートの簡単な絵)
+PROP_HTML.notebook2 = PROP_HTML.notebook;
 // 応用編の新小物(仮の絵。static/props/<名前>.png を置いたらそちらに切り替わる)
 PROP_HTML.tippybread = `<svg viewBox="0 0 360 250" width="400"><ellipse cx="180" cy="224" rx="150" ry="16" fill="rgba(90,60,40,.2)"/>
   <ellipse cx="180" cy="186" rx="150" ry="34" fill="#fffaf0" stroke="#7a5136" stroke-width="8"/>
