@@ -1,7 +1,7 @@
 // シナリオの本文を、スマホで読むための1枚の HTML にする(npm run text)。
 // 作者が本文を読んで確かめるためのもの。ゲームには入らない。できた HTML は .tmp/scenario-text/index.html。
 // 出すもの: セリフと地の文、選択肢とその先、問題の選択肢(正解に印)とヒント、牌えらびの文と答えとヒント、
-// 章のカード、牌の上の札、卓の真ん中の局の字、用語集に入る言葉、卓に並べた牌(lay だけ)。
+// 章のカード、牌の上の札、捨て牌の札、卓の真ん中の局の字、用語集に入る言葉、卓に並べた牌(lay だけ)。
 // 出さないもの: 場面の準備(scene() の2つめ。続きから戻るときだけ動く)、立ち絵・小物・背景・音、場(field/deal)の牌。
 import { TERMS } from '../src/glossary';
 import { CHAPTERS } from '../src/scenario';
@@ -116,15 +116,19 @@ function render(cmds: Cmd[], n: Count): string {
         break;
       }
       case 'three': {
-        const a = (c.args ?? {}) as { rows?: unknown; items?: unknown; text?: unknown; honba?: unknown; kyotaku?: unknown };
+        const a = (c.args ?? {}) as { rows?: unknown; items?: unknown; text?: unknown; round?: unknown; label?: unknown; honba?: unknown; kyotaku?: unknown };
         if (c.act === 'lay' && Array.isArray(a.rows) && a.rows.length && a.rows.every((r) => Array.isArray(r) && r.every(isCode))) {
           html += `<div class="note tiles"><span class="nl">卓</span>${(a.rows as string[][]).map((r) => `<span class="row">${tilesHtml(r)}</span>`).join('')}</div>\n`;
         } else if (c.act === 'label' && Array.isArray(a.items)) {
           const texts = (a.items as { text?: unknown }[]).map((i) => (typeof i.text === 'string' ? i.text : '')).filter(Boolean);
           if (texts.length) html += `<div class="note"><span class="nl">札</span>${texts.map((t) => fmt(t, 'narr')).join(' / ')}</div>\n`;
-        } else if (c.act === 'round' && typeof a.text === 'string') {
+        } else if ((c.act === 'round' && typeof a.text === 'string') || (c.act === 'field' && typeof a.round === 'string')) {
+          // 真ん中の局の字。場を作るとき(field)は round、途中で変えるとき(round)は text に書いてある
+          const text = String(c.act === 'round' ? a.text : a.round);
           const more = [typeof a.honba === 'number' ? `${a.honba}本場` : '', typeof a.kyotaku === 'number' ? `リーチ棒${a.kyotaku}本` : ''].filter(Boolean).join('、');
-          html += `<div class="note"><span class="nl">卓の真ん中</span>${esc(a.text)}${more ? `(${more})` : ''}</div>\n`;
+          html += `<div class="note"><span class="nl">卓の真ん中</span>${esc(text)}${more ? `(${more})` : ''}</div>\n`;
+        } else if (c.act === 'pondHl' && typeof a.label === 'string' && a.label) {
+          html += `<div class="note"><span class="nl">捨て牌の札</span>${fmt(a.label, 'narr')}</div>\n`;
         }
         break;
       }
@@ -331,7 +335,7 @@ const html = `<!DOCTYPE html>
 <div class="ver">本編と応用編の ${CHAPTERS.length} 章、メッセージ ${total} 件${stamp ? `。${esc(stamp)} の版` : ''}</div>
 <ul>
 <li>右の小さい数字は、章の中の通し番号。直したい所は「章の名前と番号」で伝えられる。</li>
-<li>灰色の小さい字は、画面に出る物のメモ(卓の牌、牌の上の札、用語集に入る言葉)。</li>
+<li>灰色の小さい字は、画面に出る物のメモ(卓の牌、牌や捨て牌の上の札、用語集に入る言葉)。</li>
 <li>点線の下線は主人公の名前(ここでは「${PLAYER}」)。行は画面の幅で折り返す。ゲームで改行している所は、少しすき間を空けてある。</li>
 </ul>
 </div>
