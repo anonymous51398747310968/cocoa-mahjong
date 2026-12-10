@@ -7,6 +7,7 @@
     "zip:site": "node scripts/site-zip.mjs",
     "typecheck": "tsc --noEmit",
     "check:text": "esbuild scripts/check.ts --bundle --platform=node --format=cjs --outfile=.tmp/check.cjs --log-level=warning && node .tmp/check.cjs",
+    "text": "esbuild scripts/text-export.ts --bundle --platform=node --format=cjs --outfile=.tmp/text-export.cjs --log-level=warning && node .tmp/text-export.cjs",
     "verify": "npm run typecheck && npm run check:text && npm run build",
     "play:full": "node scripts/shot.mjs dist/index.html x ./flow-full.mjs",
     "play:chapter": "node scripts/shot.mjs dist/index.html x ./flow-full.mjs",
