@@ -2,7 +2,7 @@
 // 作者が本文を読んで確かめるためのもの。ゲームには入らない。できた HTML は .tmp/scenario-text/index.html。
 // 出すもの: セリフと地の文、選択肢とその先、問題の選択肢(正解に印)とヒント、牌えらびの文と答えとヒント、
 // 章のカード、牌の上の札、捨て牌の札、卓の真ん中の局の字、用語集に入る言葉、卓に並べた牌(lay だけ)。
-// 行を押すと、直しの指示を書ける(scripts/text-page.js。指示は、コメントの「Claude に送る」か、コピーで出す)。
+// 行を押すと、その下に書く欄が開いて、直しの指示を書ける(scripts/text-page.js。指示は、コメントの「Claude に送る」か、コピーで出す)。
 // 出さないもの: 場面の準備(scene() の2つめ。続きから戻るときだけ動く)、立ち絵・小物・背景・音、場(field/deal)の牌。
 import { TERMS } from '../src/glossary';
 import { CHAPTERS } from '../src/scenario';
@@ -26,7 +26,7 @@ function callName(who: Who): string {
 }
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** もとの文(書式つき)を、属性に入れる形にする。直しの指示を書く画面が、これを欄に入れる */
+/** もとの文(書式つき)を、属性に入れる形にする。直しの指示を書く欄が、これを入れる */
 const src = (s: string): string => ` data-src="${esc(s).replace(/\n/g, '&#10;')}"`;
 
 /** 本文の書き方を HTML にする(novel.ts の formatText と同じ決まり: [字|よみ]、*強調*、改行、{n}、{name}) */
@@ -215,7 +215,7 @@ const html = `<!DOCTYPE html>
 <h1>シナリオテキスト</h1>
 <div class="ver">本編と応用編の ${CHAPTERS.length} 章、メッセージ ${total} 件${stamp ? `。${esc(stamp)} の版` : ''}</div>
 <ul>
-<li class="jsonly">行を押すと、直しの指示を書ける(書きかえる・消す・後に足す・メモ)。たまった指示は、右上の「指示」から Claude に送る。</li>
+<li class="jsonly">行を押すと、その下に書く欄が開いて、直しの指示を書ける(書きかえる・消す・後に足す・メモ)。もう一度押すと、とじる。たまった指示は、右上の「指示」から Claude に送る。</li>
 <li>右の小さい数字は、章の中の通し番号。</li>
 <li>灰色の小さい字は、画面に出る物のメモ(卓の牌、牌や捨て牌の上の札、用語集に入る言葉)。</li>
 <li>点線の下線は主人公の名前(ここでは「${PLAYER}」)。行は画面の幅で折り返す。ゲームで改行している所は、少しすき間を空けてある。</li>
