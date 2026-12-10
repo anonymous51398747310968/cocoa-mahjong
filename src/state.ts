@@ -54,6 +54,8 @@ export interface SaveData {
   /** 続きから始める場所。at は章の命令の番号(その場面の、操作を待っているメッセージや問題)。無ければ場面の頭から */
   progress: { chapter: string; scene: string; at?: number } | null;
   cleared: string[];
+  /** 章セレクトで、前の章を終えずに自分で開いた章(終えた章の cleared とは別。用語集と役一覧は cleared だけを見る) */
+  unlocked: string[];
   read: Record<string, 1>;
   terms: string[];
   free: FreeSetup;
@@ -76,6 +78,7 @@ function defaults(): SaveData {
     },
     progress: null,
     cleared: [],
+    unlocked: [],
     read: {},
     terms: [],
     free: { opponents: ['cocoa', 'chino', 'rize'], length: 'tonpu', level: 'easy' },
@@ -97,6 +100,7 @@ function load(): SaveData {
       settings: { ...d.settings, ...(p.settings ?? {}) },
       read: p.read ?? {},
       cleared: p.cleared ?? [],
+      unlocked: p.unlocked ?? [],
       terms: p.terms ?? [],
       free: { ...d.free, ...(p.free ?? {}) },
       records: { ...d.records, ...(p.records ?? {}), yaku: { ...(p.records?.yaku ?? {}) } },

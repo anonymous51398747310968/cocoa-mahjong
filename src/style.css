@@ -500,6 +500,11 @@ button { font-family: inherit; cursor: pointer; }
   .chap:hover:not(:disabled)::before { rotate: 72deg; }
 }
 .chap:disabled { filter: grayscale(.5) opacity(.55); cursor: default; }
+/* まだ開いていない章: 薄いまま、押せる(押すと、開くかどうかを聞く) */
+.chap.locked { filter: grayscale(.5) opacity(.55); }
+.panel .chap-hint { margin: 20px 0 -12px; }
+.unlock-name { margin: 28px 0 20px; font-size: 42px; font-weight: 800; color: var(--ui-ink); }
+.unlock-note { font-size: 31px; line-height: 1.7; color: var(--ink); }
 .chap .st { font-size: 26px; color: var(--brown2); }
 .chap.mid { justify-content: center; padding: 0 92px; }
 .panel .hint { margin: -6px 0 10px; font-size: 26px; color: var(--brown2); text-align: center; }

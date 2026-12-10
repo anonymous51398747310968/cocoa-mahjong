@@ -57,7 +57,7 @@ export default async function (page, shot, { fast = true, settle = (ms) => page.
         await page.click('#pClose');
         await page.click('#tChap');
         const row = page.locator('#overlay [data-ch="adv1"]');
-        if (await row.isDisabled()) throw new Error('エピローグを終えても、章セレクトの応用編が開いていない');
+        if (await row.evaluate((el) => el.classList.contains('locked'))) throw new Error('エピローグを終えても、章セレクトの応用編が開いていない');
         await shot('z-chapters-adv');
         await row.click();
         await page.waitForFunction(() => !document.getElementById('title').classList.contains('on'), null, { timeout: 120000 });

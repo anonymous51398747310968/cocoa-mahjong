@@ -325,6 +325,12 @@ function rubyHtml(s: string): string {
     .replace(/\[([^|\]]+)\|([^\]]+)\]/g, (_, base: string, read: string) => `<span class="rb" style="--rb-n:${Array.from(base).length};--rt-n:${Array.from(read).length}">${base}<span class="rt v">${read}</span></span>`);
 }
 
+/** 応用編が開いているか(エピローグを終えた。応用編の章を終えた・読んでいる途中・章セレクトで自分で開いた) */
+function advOpened(): boolean {
+  return save.cleared.includes('epilogue')
+    || CHAPTERS.some((c) => c.group === 'adv' && (save.cleared.includes(c.id) || save.progress?.chapter === c.id || save.unlocked.includes(c.id)));
+}
+
 /** その章の本文が用語集に入れる用語(選択肢の先も数える) */
 function termIdsOf(cmds: Cmd[]): string[] {
   return cmds.flatMap((c) => (c.t === 'term' ? [c.id] : c.t === 'choice' ? c.options.flatMap((o) => termIdsOf(o.then)) : []));
@@ -338,7 +344,7 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
     // 終えた章で習う用語は、あとから章に足したものも出す(第2章の「トイツ」。足す前に終えたセーブには、控えが無いため)
     for (const tid of termIdsOf(ch.script)) known.add(tid);
   }
-  const advOpen = save.cleared.includes('epilogue') || CHAPTERS.some((c) => c.group === 'adv' && (save.cleared.includes(c.id) || save.progress?.chapter === c.id));
+  const advOpen = advOpened();
   const ids = Object.keys(TERMS);
   const mainIds = ids.filter((id) => !TERMS[id].adv);
   const advIds = ids.filter((id) => TERMS[id].adv);
@@ -449,25 +455,59 @@ function askName(): Promise<boolean> {
 }
 
 function openChapters(): void {
+  // 開いている章: 1つめ、前の章を終えた、その章を終えた・読んでいる途中、章セレクトで自分で開いた
+  const isOpen = (c: (typeof CHAPTERS)[number], i: number): boolean =>
+    i === 0 || save.cleared.includes(CHAPTERS[i - 1].id) || save.cleared.includes(c.id) || save.progress?.chapter === c.id || save.unlocked.includes(c.id);
+  // 開いていない章も押せる(押すと、開くかどうかを聞く。2026-12-10 作者の依頼)。見た目は薄いまま
   const rowOf = (c: (typeof CHAPTERS)[number], i: number): string => {
-    const open = i === 0 || save.cleared.includes(CHAPTERS[i - 1].id) || save.cleared.includes(c.id) || save.progress?.chapter === c.id;
-    const st = save.cleared.includes(c.id) ? 'クリア' : open ? 'あそべます' : 'まだ進めません';
-    return `<button class="chap" data-ch="${c.id}" ${open ? '' : 'disabled'}>${c.title}<span class="st">${st}</span></button>`;
+    const open = isOpen(c, i);
+    const st = save.cleared.includes(c.id) ? 'クリア' : open ? 'あそべます' : 'まだ開いていません';
+    return `<button class="chap${open ? '' : ' locked'}" data-ch="${c.id}">${c.title}<span class="st">${st}</span></button>`;
   };
   const mainRows = CHAPTERS.map((c, i) => (c.group === 'adv' ? '' : rowOf(c, i))).join('');
   const advRows = CHAPTERS.map((c, i) => (c.group === 'adv' ? rowOf(c, i) : '')).join('');
-  const advOpen = save.cleared.includes('epilogue') || CHAPTERS.some((c) => c.group === 'adv' && (save.cleared.includes(c.id) || save.progress?.chapter === c.id));
+  const advOpen = advOpened();
   const advBlock = advRows
     ? `<div class="chap-head">応用編${advOpen ? '' : '<span class="sub">エピローグをクリアすると開きます</span>'}</div>${advRows}`
     : '';
   const coming = COMING.map((t) => `<button class="chap" disabled>${t}<span class="st">準備中</span></button>`).join('');
-  const p = openPanel(`<h2>章セレクト</h2><div class="body">${mainRows}${advBlock}${coming}</div><div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
+  const locked = CHAPTERS.some((c, i) => !isOpen(c, i));
+  const hint = locked ? '<div class="hint chap-hint">まだ開いていない章も、押すと開けます</div>' : '';
+  const p = openPanel(`<h2>章セレクト</h2><div class="body">${mainRows}${advBlock}${coming}</div>${hint}<div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
   p.querySelectorAll<HTMLElement>('[data-ch]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.ch!;
+    if (b.classList.contains('locked')) { sfx('select'); askUnlock(id); return; }
     closePanel();
     if (!save.name && !(await askName())) return;
-    void startChapter(b.dataset.ch!);
+    void startChapter(id);
   }));
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
+}
+
+/**
+ * まだ開いていない章を押したとき: 開いて遊ぶかを聞く(2026-12-10 作者の依頼)。
+ * 開いた章は save.unlocked に控える(ほかの章を始めても、開いたまま)。終えた章(cleared)には入れないので、
+ * 用語集と役一覧は、とばした章のぶんが「まだ習っていません」のまま。「やめる」と外を押したときは、章セレクトへ戻る
+ */
+function askUnlock(id: string): void {
+  const ch = CHAPTERS.find((c) => c.id === id);
+  if (!ch) return;
+  const p = openPanel(`
+    <h2>章をひらく</h2>
+    <div class="body center">
+      <div class="unlock-name">${ch.title}</div>
+      <div class="unlock-note">この章は、まだ開いていません。<br>前の章をとばして、ここから遊びますか？</div>
+    </div>
+    <div class="foot"><button class="btn" id="pClose">やめる</button><button class="btn primary" id="uOk">ひらいて遊ぶ</button></div>`, true);
+  p.querySelector('#pClose')!.addEventListener('click', openChapters);
+  p.querySelector('#uOk')!.addEventListener('click', async () => {
+    if (!save.unlocked.includes(id)) save.unlocked.push(id);
+    persist();
+    sfx('select');
+    closePanel();
+    if (!save.name && !(await askName())) return;
+    void startChapter(id);
+  });
 }
 
 // ---- タイトル ----
