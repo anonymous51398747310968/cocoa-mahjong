@@ -9,6 +9,7 @@
 - `docs/SPEC.md` … 仕様書。作者と一問一答で決めた内容で、これが正。
 - `docs/HANDOFF.md` … ここまでの進行、確認できていること、次にやること、はまりどころ。
 - `docs/CHARACTERS.md` … 5人の設定、呼び方、口調、会話例(作者が用意した資料。TV第1期の字幕などで裏付け)。セリフを書くときに見る。
+- `docs/OUYOU.md` … 応用編の方針(何を、どう教えるか。例の手と点数、「ココアに聞く」と合わせた所)。応用編の章を書くとき、「ココアに聞く」の決め方を変えるときに見る。
 
 ## コマンド
 
@@ -115,7 +116,7 @@ src/audio.ts       効果音(WebAudioで合成)と、任意のBGM
 src/curtain.ts     章の切り替えの幕(うさぎの形の穴)
 src/deco.ts        飾りの絵(花の抜き型、走るうさぎのコマ絵)を CSS の変数にする。メッセージ枠の話す人ごとの色(winVars)
 src/glossary.ts    用語集の中身
-src/match/         対局画面。game.ts(フリー対局の進行。進行役と画面をつなぐ)、seat.ts(主人公の席。できることを数えて画面に渡す)、view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン・結果の箱)、yaku.ts(役と点数の呼び方)、assist.ts(補助の数え方と「ココアに聞く」。おすすめの決め方と、理由ごとのセリフの表 LINES)、assist-ui.ts(補助を画面に出す)、cpu.ts(相手キャラの打ち方)、rules.ts(対局のルール。自動対局と共通)
+src/match/         対局画面。game.ts(フリー対局の進行。進行役と画面をつなぐ)、seat.ts(主人公の席。できることを数えて画面に渡す。リーチのあとに通った牌も控える)、view.ts(3Dの卓の並べ方と、画面下に重ねる自分の手牌)、hud.ts(ドラ表示・顔枠・ボタン・結果の箱)、yaku.ts(役と点数の呼び方)、assist.ts(補助の数え方と「ココアに聞く」。おすすめの決め方と、理由ごとのセリフの表 LINES)、assist-ui.ts(補助を画面に出す)、cpu.ts(相手キャラの打ち方)、rules.ts(対局のルール。自動対局と共通)
 src/majiang.d.ts   計算用ライブラリ @kobalab/majiang-core の、使う部分だけの型
 src/stage.ts       舞台の向き(スマホを縦に持つと 90 度回す)と、ブラウザの座標と舞台の中の場所の直し方
 src/state.ts       セーブデータと設定(localStorage)
@@ -145,7 +146,7 @@ build.mjs          esbuild でまとめ、フォント(woff2)を同梱する
 - 進行役、卓、場、場面の準備(`scene()` の2つめ)を変えた: その章の `play:chapter` と、変えた場面の `play:resume`
 - 作者に見せる節目: `npm run play:full`
 - 対局のコードを変えたときだけ: `sim`、`seattest`、`play:match`。対局の画面(`game.ts`、`hud.ts`、`view.ts`)だけを変えたときは `play:match` と `play:match-panels`(`sim` と `seattest` は画面を通らない)
-- 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(そのままと、`npm run seattest -- 600 7 advice`)と、`play:advice` の2つ。セリフを足したら、出てくる字が `adviceGlyphs` に入っているかも `seattest` が見る
+- 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(そのままと、`npm run seattest -- 600 7 advice`)と、`play:advice` の2つ。セリフを足したら、出てくる字が `adviceGlyphs` に入っているかも `seattest` が見る。決め方を変えたら、`docs/OUYOU.md` の「ココアのヒント」と食い違わないかも見る(応用編は、ヒントと同じことを教える方針)
 - 卓の描き方(`table.ts` の `loop`・`signature`、片づけ)を変えたときだけ: `play:draw-sig`、`play:draw-idle`、`play:gpu`
 - 舞台の向きや、押した場所の直し方(`stage.ts`、`main.ts` の `fit`、`getBoundingClientRect` を使うところ)を変えたとき: `play:turn`。設定などの重ねる画面の閉じ方を変えたとき: `play:set-close`
 - 間や動きの長さ(幕、絵の先読み、見せ方)そのものを確かめるときだけ `SLOW=1`
