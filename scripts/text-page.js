@@ -307,6 +307,8 @@
       if (code === 'consent_required') say('送られていません。コメントの許可が、まだありません。もう一度押すと、許可を聞かれます。', true);
       else if (code === 'claude_unavailable') say('送られていません。いま、Claude に届けられません。「コピー」を押して、チャットに貼ってください。', true);
       else if (code === 'forbidden' || code === 'not_granted' || code === 'capability_disabled' || code === 'capability_removed') say('送られていません。この画面からは送れません。「コピー」を押して、チャットに貼ってください。', true);
+      else if (code === 'invalid' || code === 'transform_error') say('送られていません。この文は、コメントとして送れませんでした。「コピー」を押して、チャットに貼ってください。', true);
+      else if (code === 'rate_limited') say('送られていません。続けて送りすぎました。少し待ってから、もう一度押してください。', true);
       else say('送れたか確かめられませんでした。指示は消していません。コメントの一覧に無ければ、「コピー」を押して、チャットに貼ってください。', true);
     });
   });
