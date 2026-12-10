@@ -137,5 +137,13 @@ declare module '@kobalab/majiang-core' {
     xiangting(shoupai: Shoupai): number;
     /** テンパイのときの待ち牌 */
     tingpai(shoupai: Shoupai): string[];
+    /**
+     * あがりの点数。rongpai はロンする牌に向きを付けたもの('m5=' など。ツモなら null で、手は引いたあとの14枚)。
+     * あがりの形でなければ undefined、役が無ければ hupai が無く defen は 0
+     */
+    hule(shoupai: Shoupai, rongpai: string | null, param: HuleParam): { hupai?: { name: string; fanshu: number | string }[]; fu?: number; fanshu?: number; defen: number } | undefined;
+    /** hule に渡す場の様子。lizhi は 1 でリーチ。baopai はドラ表示の牌 */
+    hule_param(param?: { rule?: Rule; zhuangfeng?: number; menfeng?: number; lizhi?: number; baopai?: string[]; fubaopai?: string[] | null }): HuleParam;
   };
+  export type HuleParam = Record<string, unknown>;
 }
