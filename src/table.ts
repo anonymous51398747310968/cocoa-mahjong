@@ -99,6 +99,8 @@ export class Table {
   private bufW = 1920;
   private bufH = 1080;
   private sized = false;
+  private bufferPending = false;
+  private environmentTarget: THREE.WebGLRenderTarget | null = null;
   private raycaster = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
   private hovered: TileObj | null = null;
@@ -145,12 +147,12 @@ export class Table {
     },
   });
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private readonly lowMemory = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.VSMShadowMap;
     this.renderer.setClearColor(0x000000, 0);
-    this.makeEnvironment();
+    if (!this.lowMemory) this.makeEnvironment();
     this.scene.environmentIntensity = 0.3;
     // スマホでは、メモリが足りなくなると WebGL が止まることがある(コンテキストの消失)。
     // 止まっているあいだは描かず、戻ったら、消えた環境の光を作り直して描き直す
@@ -161,7 +163,11 @@ export class Table {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.lost = false;
-      this.makeEnvironment();
+      this.environmentTarget?.dispose();
+      this.environmentTarget = null;
+      this.scene.environment = null;
+      if (this.overlay) this.overlay.scene.environment = null;
+      if (!this.lowMemory) this.makeEnvironment();
       this.redraw = true;
       this.ensureLoop();
     });
@@ -228,10 +234,10 @@ export class Table {
 
   /** 牌や卓に映り込む、まわりの明かり */
   private makeEnvironment(): void {
-    // 前のものは、WebGL が止まったときにいっしょに消えているので、捨てる手続きは要らない
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envScene = new RoomEnvironment();
-    this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    this.environmentTarget = pmrem.fromScene(envScene, 0.04);
+    this.scene.environment = this.environmentTarget.texture;
     envScene.dispose();
     pmrem.dispose();
     if (this.overlay) this.overlay.scene.environment = this.scene.environment;
@@ -246,7 +252,9 @@ export class Table {
     this.bufH = bh;
     // 大きさを変えると描いた絵が消えるので、次のコマで描き直す
     this.redraw = true;
-    this.renderer.setSize(this.bufW, this.bufH, false);
+    // スマホでは、卓を描くコマまで WebGL の大きなバッファを確保しない。
+    if (this.lowMemory) this.bufferPending = true;
+    else this.renderer.setSize(this.bufW, this.bufH, false);
     this.camera.aspect = this.bufW / this.bufH;
     this.applyShift();
   }
@@ -450,6 +458,11 @@ export class Table {
       }
     }
     if (this.lost) return;
+    if (!this.environmentTarget) this.makeEnvironment();
+    if (this.bufferPending) {
+      this.bufferPending = false;
+      this.renderer.setSize(this.bufW, this.bufH, false);
+    }
     this.drawAsked = false;
     this.redraw = false;
     this.drawnSig = sig ?? this.signature();

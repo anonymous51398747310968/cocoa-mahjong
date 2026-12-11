@@ -4,7 +4,7 @@ import { CAFE_BACK, CAFE_FRONT, FESTIVAL_BACK, FESTIVAL_FRONT, svgUrl } from './
 import { winVars } from './deco';
 import { fastTest } from './testmode';
 import { localOf } from './stage';
-import { CHARS, LITE, bgImage, callName, charIcon, charImage, heldImage, iconHtml, placeholderSvg, propImage } from './chars';
+import { CHARS, LITE, bgImage, callName, charIcon, charImage, iconHtml, placeholderSvg, propImage } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
@@ -95,6 +95,8 @@ async function propHtml(kind: string): Promise<string> {
  * 同じ絵は一度しか読まない(chars.ts の probe が覚えている)ので、タイトルの裏で先に呼んでおいてもよい
  */
 export function preloadChapter(ch: Chapter): Promise<void> {
+  // スマホは背景・立ち絵・顔枠・小物を、実際に使う命令で読む。名前入力中に章全体を読み込まない。
+  if (LITE) return Promise.resolve();
   const cast = chapterGlyphs(ch.script).speakers;
   const jobs: Promise<unknown>[] = [bgImage('rabbithouse'), bgImage('rabbithouse_front'), bgImage('table')];
   for (const name of chapterBgs(ch.script)) jobs.push(bgImage(name), bgImage(`${name}_front`));
@@ -1106,15 +1108,14 @@ export class Novel {
     s.face = face;
     const url = await charImage(who, face);
     if (url && LITE) {
-      // 軽い読み方では、先読みで絵をほどいていない。出す直前にほどく(ほどく前に貼ると、差し替えで一瞬空になる)
-      let im = heldImage(url);
-      if (!im) {
-        im = new Image();
-        im.src = url;
-      }
+      // 表示に使う img 自体をほどき、差し替えが済んだら前の img を手放す。
+      const im = new Image();
+      im.alt = '';
+      im.src = url;
       await im.decode().catch(() => undefined);
-      // ほどいているあいだに別の顔へ替わっていたら、貼らない
-      if (s.face !== face) return;
+      if (this.slots.get(who) !== s || s.face !== face) return;
+      s.body.replaceChildren(im);
+      return;
     }
     if (this.slots.get(who) !== s) return;
     s.body.innerHTML = url ? `<img src="${url}" alt="">` : placeholderSvg(who, face);
