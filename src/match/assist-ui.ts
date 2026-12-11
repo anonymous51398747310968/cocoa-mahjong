@@ -41,8 +41,6 @@ export class AssistUi {
   private best: string | null = null;
   /** ほかの人の捨て牌に、ロン・ポン・チー・カンができるか聞いているところ(そのあいだも「ココアに聞く」を出す) */
   private callOpts: CallOptions | null = null;
-  /** ほかの人の捨て牌でロンできるか聞いているところ(そのあいだはフリテンと出さない) */
-  ronOffered = false;
 
   constructor(private h: AssistHost) {}
 
@@ -72,7 +70,9 @@ export class AssistUi {
     this.callOpts = c;
     this.h.hud.markActs([]);
     this.h.hud.showAdvice(null);
-    this.h.hud.setAskVisible(this.level !== 'none');
+    // 河底・槍槓など、この牌で初めて役が付く場合は直前の警告を消す。
+    if (c.ron) this.refresh();
+    else this.h.hud.setAskVisible(this.level !== 'none');
   }
 
   /** 聞きおわった(押された) */
@@ -151,20 +151,21 @@ export class AssistUi {
         if (yk.length) parts.push(this.yakuHtml(yk));
         if (t) parts.push(`<div class="sec line"><div class="hd">待ち</div><div>${this.tiles(t.waits)}</div></div>`);
       }
-      if (t) {
+      // ロンの選択中は、見送った前提のフリテン判定や平時の役判定より実際の選択肢を優先する。
+      if (t && !this.callOpts?.ron) {
         // ツモであがれるか(リーチしていれば、どの待ちでも役がある)
         const tsumoOk = t.riichi || t.waits.some((w) => w.yakuTsumo);
         // 次の自分の番でリーチできそうか。リーチは持ち点1000点以上、引いたあとの山が4枚以上のときだけ。
         // 自分の番までにほかの3人も引くので、山は少し多めに見る
         const b = ctx.board;
         const canRiichi = sp.menqian && b.shan.paishu >= 8 && b.defen[b.player_id[ctx.seat]] >= 1000;
-        if (t.furiten && !this.ronOffered) warns.push(['フリテン', tsumoOk ? 'ロンはできません。\nツモならあがれます' : 'ロンはできません。\n役もないので\nこのままではあがれません']);
+        if (t.furiten) warns.push(['フリテン', tsumoOk ? 'ロンはできません。\nツモならあがれます' : 'ロンはできません。\n役もないので\nこのままではあがれません']);
         else if (!t.riichi && !t.waits.some((w) => w.yakuRon)) {
           if (sp.menqian) warns.push(['役なし', canRiichi ? 'ロンはできません。\nリーチかツモならあがれます' : 'ロンはできません。\nツモならあがれます']);
           else if (t.waits.some((w) => w.yakuTsumo)) warns.push(['役なし', 'ロンはできません。\nツモならあがれます']);
           else warns.push(['役なし', 'このままではあがれません']);
         }
-      } else if (!sp.menqian && !yk.length) warns.push(NO_YAKU_FOUND);
+      } else if (!this.callOpts?.ron && !sp.menqian && !yk.length) warns.push(NO_YAKU_FOUND);
     }
     for (const [hd, body] of warns) parts.push(`<div class="warn"><b>${esc(hd)}</b>${esc(body).replace(/\n/g, '<br>')}</div>`);
     this.h.hud.setInfo(parts.join(''));

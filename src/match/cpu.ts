@@ -35,6 +35,11 @@ export const STYLES: Record<CpuStyle, StyleDef> = {
 /** 強さごとの、最善でない牌を選ぶ割合 */
 const SLIP: Record<CpuLevel, number> = { easy: 0.3, normal: 0.05 };
 
+/** 同じ色の通常の5も切れるときだけ赤5を候補から外す。ツモ切りの '_' は区別しない。 */
+function keepRedFive(options: string[]): string[] {
+  return options.filter((p) => p[1] !== '0' || !options.some((q) => q[0] === p[0] && q[1] === '5'));
+}
+
 export class CpuPlayer extends Player {
   readonly style: StyleDef;
 
@@ -72,7 +77,7 @@ export class CpuPlayer extends Player {
     // リーチ
     const can = this.allow_lizhi(sp);
     if (Array.isArray(can) && can.length && this.rand() < this.style.riichi) {
-      const pick = can
+      const pick = keepRedFive(can)
         .map((p) => ({ p, n: this.waits(sp.clone().dapai(p)) }))
         .sort((a, b) => b.n - a.n)[0];
       return this.reply({ dapai: pick.p + '*' });
@@ -149,7 +154,7 @@ export class CpuPlayer extends Player {
   /** 捨てる牌を選ぶ。x は捨てたあとの向聴数 */
   private bestDiscard(sp: Shoupai): { p: string; x: number } {
     const seen = this.visible();
-    const list = this.get_dapai(sp).map((p) => {
+    const list = keepRedFive(this.get_dapai(sp)).map((p) => {
       const after = sp.clone().dapai(p);
       const x = Util.xiangting(after);
       return { p, x, n: this.waits(after, seen), honor: isYaochu(p) ? 1 : 0 };
@@ -203,8 +208,11 @@ export class CpuPlayer extends Player {
 
   /** 鳴いたあとの手が、2〜8の牌だけでそろえられそうか(端や字牌が1枚までなら捨てて間に合う) */
   private tanyaoOk(after: Shoupai): boolean {
+    // 鳴いて固定した1・9・字牌は、次の打牌で手放すことができない。
+    const [hand, ...melds] = after.toString().split(',');
+    if (melds.some((m) => m.startsWith('z') || /[19]/.test(m))) return false;
     const m = new Map<string, number>();
-    countTiles(after.toString(), m);
+    countTiles(hand, m);
     let yaochu = 0;
     for (const [k, n] of m) if (isYaochu(k)) yaochu += n;
     return yaochu <= 1;

@@ -62,6 +62,7 @@ export const INSTALL_RIG = (set) => {
       // P は取る順(配牌 13枚×4人、そのあとツモ)。D は王牌(4 がドラ表示、9 が裏ドラ表示)
       const P = new Array(122).fill(null);
       const D = new Array(14).fill(null);
+      if (spec.indicator) D[4] = take(spec.indicator);
       spec.hand.forEach((p, i) => { P[13 * hl + i] = take(p); });
       (spec.draws ?? []).forEach((p, j) => { P[52 + hl + 4 * j] = take(p); });
       const oppSlots = [];

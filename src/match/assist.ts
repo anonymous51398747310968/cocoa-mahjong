@@ -139,7 +139,8 @@ const WIND_NAMES = ['東', '南', '西', '北'];
 /** 今の手で狙えそうな役(多くて4つ)。鳴いていて候補が無ければ空 */
 export function yakuHints(ctx: AssistCtx, sp: Shoupai = ctx.shoupai): YakuHint[] {
   const str = sp.toString();
-  const [conc, ...melds] = str.split(',');
+  // 鳴いた直後の末尾のカンマは打牌待ちの印。空の面子をチーと判定しない。
+  const [conc, ...melds] = str.replace(/,$/, '').split(',');
   const all = new Map<string, number>();
   countTiles(str, all);
   const hidden = new Map<string, number>();

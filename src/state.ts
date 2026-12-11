@@ -86,12 +86,15 @@ function defaults(): SaveData {
   };
 }
 
+// 最後にこのタブで読めた、または保存できた内容。ほかのタブの更新を巻き戻さない。
+let lastStored: string | null = null;
 export const save: SaveData = load();
 
 function load(): SaveData {
   const d = defaults();
   try {
     const raw = localStorage.getItem(KEY);
+    lastStored = raw;
     if (!raw) return d;
     const p = JSON.parse(raw) as Partial<SaveData>;
     return {
@@ -110,11 +113,22 @@ function load(): SaveData {
   }
 }
 
+/** 起動時の容量チェック後も、既読データの増加などで保存できなくなることがある。 */
+export let saveError: 'write' | 'conflict' | null = null;
+
 export function persist(): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(save));
+    const next = JSON.stringify(save);
+    const current = localStorage.getItem(KEY);
+    if (current !== lastStored && current !== next) {
+      saveError = 'conflict';
+      return;
+    }
+    if (current !== next) localStorage.setItem(KEY, next);
+    lastStored = next;
+    saveError = null;
   } catch {
-    /* 保存できない環境でも遊べるようにする */
+    saveError = 'write';
   }
 }
 

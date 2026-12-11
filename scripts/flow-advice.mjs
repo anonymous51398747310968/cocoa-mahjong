@@ -18,8 +18,8 @@ const RIGS = {
   red: [{ hand: ['m4', 'm5', 'm0', 'p4', 'p4', 'p4', 's2', 's2', 's6', 's6', 's6', 's9', 's9'], draws: ['s5'] }],
   // 白の対子と、数牌の対子が1つ。残りの白は相手の配牌へ(早めに出てくる)
   call: [{ hand: ['z5', 'z5', 'm2', 'm3', 'p4', 'p5', 'p6', 's7', 's8', 'm7', 'm7', 's2', 'p9'], opp: ['z5', 'z5'] }],
-  // m1238 p4578 s22456 に 7萬を引く(応用編の方針の、守る側の手)
-  fold: [{ hand: ['m1', 'm2', 'm3', 'm8', 'p4', 'p5', 'p7', 'p8', 's2', 's2', 's4', 's5', 's6'], draws: ['m7'] }],
+  // m1238 p4578 s22456 に 7萬を引く。ドラ南は手にない(応用編の方針の、守る側の手)
+  fold: [{ hand: ['m1', 'm2', 'm3', 'm8', 'p4', 'p5', 'p7', 'p8', 's2', 's2', 's4', 's5', 's6'], draws: ['m7'], indicator: 'z1' }],
   // m345678 p234 s56 s77 に 北を引く(リーチしない理由のある例の手)
   dama: [{ hand: ['m3', 'm4', 'm5', 'm6', 'm7', 'm8', 'p2', 'p3', 'p4', 's5', 's6', 's7', 's7'], draws: ['z4'] }],
 };
@@ -31,6 +31,9 @@ const STAGE = (kind) => {
   if (kind === 'fold') {
     // 下家がリーチ。捨て牌は、南、9萬、1筒、4索、白、6萬。山の残りは10枚
     const l = (h.seat + 1) % 4;
+    if (h.shoupai._zimo !== 'm7' || b.he[l]._pai.length || b.shan.baopai[0] !== 'z1') {
+      throw new Error('守る例題の初ツモ・捨て牌・ドラ表示が想定と違う');
+    }
     for (const p of ['z2', 'm9', 'p1', 's4', 'z5', 'm6']) b.he[l].dapai(p);
     b.shoupai[l]._lizhi = true;
     b.shan.paishu = 10;
@@ -61,6 +64,12 @@ export default async function (page, shot) {
   await page.click('#fsStart');
   await page.waitForFunction(() => !!window.__game.match.game?._model?.shan, null, { timeout: 120000 });
   await page.evaluate(INSTALL_RIG, RIGS[CASE]);
+  if (CASE === 'fold') await page.evaluate(() => {
+    // 主人公が最初にツモる。先にCPUが鳴くと山がずれ、リーチ役の河にも別の現物が混ざる。
+    const proto = Object.getPrototypeOf(window.__game.match.game);
+    const start = proto.kaiju;
+    proto.kaiju = function () { return start.call(this, 0); };
+  });
   await page.waitForTimeout(2000);
   await page.click('#mtMenu');
   await page.waitForSelector('.overlay.on #mTitle');
@@ -127,7 +136,8 @@ export default async function (page, shot) {
       }
       if (CASE === 'fold') {
         const s4 = slots.find((x) => x[0] === 's4');
-        if (!/あと少しだけど/.test(a.text) || !/4のソーズを捨てて守ろう/.test(a.text)) fail('「守ろう」と言わない: ' + a.text);
+        // リーチした人がココア自身のときは言い回しが変わる。
+        if (!/あと少しだけど/.test(a.text) || !/4のソーズを捨てて守(ろう|るのがおすすめ)/.test(a.text)) fail('現物の4索で守る助言がない: ' + a.text);
         if (!s4 || !a.bestTag.some((x) => Math.abs(x - s4[1]) < 30)) fail('現物(4のソーズ)に印が無い: ' + JSON.stringify(a.bestTag));
         if (a.bestActs.length) fail('ボタンに印がある: ' + a.bestActs.join(','));
         await shot('advice-fold');

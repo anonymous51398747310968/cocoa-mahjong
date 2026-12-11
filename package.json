@@ -1,14 +1,16 @@
 {
   "name": "cocoa-mahjong",
   "version": "0.3.0",
-  "description": "ココア先生のまーじゃん教室 (自分専用・非配布)",
+  "description": "ココア先生のまーじゃん教室 (麻雀入門ノベルゲーム)",
   "scripts": {
     "build": "node build.mjs",
     "zip:site": "node scripts/site-zip.mjs",
     "typecheck": "tsc --noEmit",
     "check:text": "esbuild scripts/check.ts --bundle --platform=node --format=cjs --outfile=.tmp/check.cjs --log-level=warning && node .tmp/check.cjs",
     "text": "esbuild scripts/text-export.ts --bundle --platform=node --format=cjs --outfile=.tmp/text-export.cjs --log-level=warning && node .tmp/text-export.cjs",
-    "verify": "npm run typecheck && npm run check:text && npm run build",
+    "check:match": "esbuild scripts/check-match.mjs --bundle --platform=node --format=cjs --outfile=.tmp/check-match.cjs --log-level=warning && node --test .tmp/check-match.cjs",
+    "verify": "npm run typecheck && npm run check:text && npm run check:match && npm run build",
+    "test:text-page": "npm run text && node --test scripts/test-text-page.mjs",
     "play:full": "node scripts/shot.mjs dist/index.html x ./flow-full.mjs",
     "play:chapter": "node scripts/shot.mjs dist/index.html x ./flow-full.mjs",
     "play:scene": "node scripts/shot.mjs dist/index.html x ./flow-scene.mjs",
@@ -23,6 +25,7 @@
     "play:turn": "VIEWPORT=390x844 PHONE=1 node scripts/shot.mjs dist/index.html x ./flow-turn.mjs && VIEWPORT=390x844 PHONE=1 node scripts/shot.mjs dist/index.html x ./flow-turn-setting.mjs",
     "play:set-close": "node scripts/shot.mjs dist/index.html x ./flow-set-close.mjs",
     "play:unlock": "node scripts/shot.mjs dist/index.html x ./flow-unlock.mjs",
+    "play:progress": "node scripts/shot.mjs dist/index.html x ./flow-progress.mjs",
     "sim": "esbuild scripts/sim.ts --bundle --platform=node --format=cjs --outfile=.tmp/sim.cjs --log-level=warning && node .tmp/sim.cjs",
     "seattest": "esbuild scripts/seattest.ts --bundle --platform=node --format=esm --outfile=.tmp/seattest.mjs --log-level=warning && node .tmp/seattest.mjs"
   },

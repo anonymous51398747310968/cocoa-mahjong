@@ -235,7 +235,13 @@
   }
   /** 書きかけを控える(スマホでは、ページがいつ読み直されるか分からない) */
   function keepDraft() { if (now) store.set(DRAFT, { at: now, kind: kind, text: $('edTx').value, who: $('edWho').value }); }
-  $('edK').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { setKind(b.getAttribute('data-k')); keepDraft(); } });
+  $('edK').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b || b.getAttribute('data-k') === kind) return;
+    if (dirty()) { showTip(); return; }
+    setKind(b.getAttribute('data-k'));
+    keepDraft();
+  });
   $('edTx').addEventListener('input', function () { count(); fitTx(); keepDraft(); });
   $('edWho').addEventListener('change', keepDraft);
   $('edX').addEventListener('click', closeEd);
@@ -251,7 +257,7 @@
   });
   // 書きかけがあるあいだは、ほかの行を押しても欄を移さない(読んでいるうちに指が当たって、書いた文が消えないように)。下に知らせを出す
   var tip = el('div', 'tip'); tip.hidden = true; tip.setAttribute('role', 'status');
-  tip.appendChild(el('span', '', '書きかけの指示があります。入れるか、とじてから、ほかの行を押してください。'));
+  tip.appendChild(el('span', '', '書きかけの指示があります。行や種類を変える前に、指示に入れるか、とじてください。'));
   var tipB = el('button', '', '書きかけへ'); tipB.type = 'button'; tip.appendChild(tipB);
   document.body.appendChild(tip);
   var tipT = 0;
@@ -307,12 +313,12 @@
     else if (x.kind === 'memo') s += 'メモ: ' + x.text + '\n';
     return s;
   }
-  /** 送る文を作る。1つのコメントに入るぶんだけ入れ、残りは次に送る */
-  function compose() {
+  /** コピー・手動選択には全件を出す。コメント送信時だけ容量に合わせて分ける */
+  function compose(forComment) {
     var list = ordered(), took = [], body = '', commits = {};
     for (var i = 0; i < list.length; i++) {
       var s = itemText(list[i], took.length + 1);
-      if (took.length && bytes(body + s) > CAP - 160) break;
+      if (forComment && took.length && bytes(body + s) > CAP - 160) break;
       body += s; took.push(list[i]); commits[list[i].commit || '?'] = 1;
     }
     var rest = list.length - took.length;
@@ -360,7 +366,7 @@
       b.addEventListener('click', function () { edits = edits.filter(function (y) { return y !== x; }); saveEdits(); paint(); refreshOut(); });
       r.appendChild(t); r.appendChild(see); r.appendChild(b); box.appendChild(r);
     });
-    var c = compose();
+    var c = compose(false);
     $('outTx').value = list.length ? c.text : '';
     $('outC').disabled = !list.length;
     $('outD').hidden = !list.length; armed = false; $('outD').textContent = '一覧を空にする';
@@ -373,7 +379,7 @@
   $('outX').addEventListener('click', closeOut);
   $('outS').addEventListener('click', function () {
     if (busy || !cm || canSend !== 'available' || !edits.length) return;
-    var c = compose(), anchorEl = document.querySelector('.chapter.on .chead h2') || document.body;
+    var c = compose(true), anchorEl = document.querySelector('.chapter.on .chead h2') || document.body;
     busy = true; $('outS').disabled = true; say('送っています…');
     cm.anchorFor(anchorEl).then(function (anchor) { return cm.sendToClaude({ anchor: anchor, text: c.text }); }).then(function () {
       // 送れたと分かったときだけ、一覧から外す

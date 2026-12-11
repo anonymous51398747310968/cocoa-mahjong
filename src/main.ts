@@ -7,7 +7,7 @@ import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold 
 import { applyDecoVars } from './deco';
 import { CHAPTERS, COMING } from './scenario';
 import type { Cmd } from './script';
-import { DEFAULT_NAME, persist, save } from './state';
+import { DEFAULT_NAME, persist, save, saveError } from './state';
 import { isTurned, setTurned } from './stage';
 import type { CpuStyle } from './match/cpu';
 import { MatchGame, type MatchSetup } from './match/game';
@@ -370,23 +370,25 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
   const showHan = known.has('han');
   const renderExtraYaku = (list: typeof EXTRA_YAKU_LUCKY): string =>
     list.map((y) => `<div class="term"><span class="w">${y.word}</span><span class="han-badge">${y.han}</span><div class="d">${rubyHtml(y.desc)}</div></div>`).join('');
-  const yaku = learned.length
-    ? learned.map((id) => {
-        const t = TERMS[id];
-        const read = t.read !== t.word ? `<span class="r">${t.read}</span>` : '';
-        const han = showHan && YAKU_HAN[id] ? `<span class="han-badge">${YAKU_HAN[id]}</span>` : '';
-        return `<div class="term"><span class="w">${t.word}</span>${read}${han}<div class="d">${rubyHtml(t.desc)}</div></div>`;
-      }).join('') +
-      (learned.length < YAKU_IDS.length
-        ? '<div class="term locked">ほかの役は第7章で習います</div>'
-        : (luckyOpen ? `<div class="term-head">ねらって作らない役<span class="sub">あがったときに、たまたま付く役</span></div>${renderExtraYaku(EXTRA_YAKU_LUCKY)}` : '') +
-          (otherOpen ? `<div class="term-head">ほかの役<span class="sub">フリー対局であがると「記録」に名前が残ります</span></div>${renderExtraYaku(EXTRA_YAKU_OTHER)}` : '') +
-          (luckyOpen && otherOpen
-            ? ''
-            : advOpen
-              ? '<div class="term locked">？？？　(応用編を進めると、ここに役が増えます)</div>'
-              : '<div class="term locked">ほかの役は、フリー対局であがると「記録」に名前が残ります</div>'))
-    : '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
+  // 章セレクトで本編を飛ばしても、応用編で習った役は各章のクリア時に表示する。
+  let yaku = learned.map((id) => {
+    const t = TERMS[id];
+    const read = t.read !== t.word ? `<span class="r">${t.read}</span>` : '';
+    const han = showHan && YAKU_HAN[id] ? `<span class="han-badge">${YAKU_HAN[id]}</span>` : '';
+    return `<div class="term"><span class="w">${t.word}</span>${read}${han}<div class="d">${rubyHtml(t.desc)}</div></div>`;
+  }).join('');
+  if (!learned.length && !otherOpen && !luckyOpen) {
+    yaku = '<div class="center" style="padding:60px 0">役は第4章から登場します。<br>習った役がここに並びます。</div>';
+  } else if (learned.length < YAKU_IDS.length) {
+    yaku += '<div class="term locked">本編の役は第4章と第7章で習います</div>';
+  }
+  if (luckyOpen) yaku += `<div class="term-head">ねらって作らない役<span class="sub">あがったときに、たまたま付く役</span></div>${renderExtraYaku(EXTRA_YAKU_LUCKY)}`;
+  if (otherOpen) yaku += `<div class="term-head">ほかの役<span class="sub">フリー対局であがると「記録」に名前が残ります</span></div>${renderExtraYaku(EXTRA_YAKU_OTHER)}`;
+  if (learned.length === YAKU_IDS.length && !(luckyOpen && otherOpen)) {
+    yaku += advOpen
+      ? '<div class="term locked">？？？　(応用編を進めると、ここに役が増えます)</div>'
+      : '<div class="term locked">ほかの役は、フリー対局であがると「記録」に名前が残ります</div>';
+  }
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
     <div class="tabs seg"><button data-tab="terms" class="${tab === 'terms' ? 'sel' : ''}">用語集</button><button data-tab="yaku" class="${tab === 'yaku' ? 'sel' : ''}">役一覧</button></div>
@@ -407,6 +409,12 @@ function openLog(): void {
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
 
+function saveWarning(): string {
+  if (saveError === 'conflict') return 'ほかのタブで保存内容が変わりました。このタブの変更は保存されません。';
+  if (saveError === 'write') return '進行を保存できませんでした。ブラウザの空き容量や設定を確認してください。';
+  return '';
+}
+
 function openMenu(): void {
   const p = openPanel(`
     <h2>メニュー</h2>
@@ -414,7 +422,7 @@ function openMenu(): void {
       <button class="chap mid" id="mSettings">設定</button>
       <button class="chap mid" id="mGloss">役一覧・用語集</button>
       <button class="chap mid" id="mTitle">タイトルへもどる</button>
-      <div class="hint">${match.active ? 'この対局は保存されません' : 'ここまでの進行は自動で保存されています'}</div>
+      <div class="hint">${saveWarning() || (match.active ? 'この対局は保存されません' : 'ここまでの進行は自動で保存されています')}</div>
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
   p.querySelector('#mSettings')!.addEventListener('click', openSettings);
@@ -561,6 +569,7 @@ function titleNotes(): string {
   const note = takeTitleNote();
   if (note) list.push(note);
   if (!storage.local) list.push('このアプリ(ブラウザ)では保存ができません。ページを閉じると、進み具合が消えます。');
+  else if (saveError) list.push(saveWarning());
   return list.length ? `<div class="notes">${list.map((x) => `<div>${x}</div>`).join('')}</div>` : '';
 }
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 // 2つ作る。
 //   dist/      … 作者に渡す本番用。index.html をダブルクリックで遊べる(フォント同梱、オフライン)
-//   dist-web/  … ブラウザで開く確認版(claude.ai の非公開ページに載せる)。フォントは CDN から読む
+//   dist-web/  … ブラウザで開く確認版(掲載先の共有範囲は docs/HANDOFF.md を参照)。フォントは CDN から読む
 const root = path.dirname(fileURLToPath(import.meta.url)); // Windows でも正しいパスになるようにする
 const dist = path.join(root, 'dist');
 const web = path.join(root, 'dist-web');

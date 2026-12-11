@@ -28,6 +28,7 @@ export default async function (page, shot) {
   await page.click('#mtAssist');
   await page.waitForTimeout(200);
 
+  const overflow = [];
   const check = async (name) => {
     await page.waitForSelector('#mtEnd.on');
     await page.waitForTimeout(600);
@@ -39,7 +40,8 @@ export default async function (page, shot) {
       const t = document.querySelector('#mtEnd h3').getBoundingClientRect();
       return { w: b.width / sc, h: b.height / sc, top: (t.top - st.top) / sc, bottom: (b.bottom - st.top) / sc };
     });
-    console.log(`${name}: 箱 ${Math.round(w)}×${Math.round(h)}(名札の上 ${Math.round(top)}、箱の下 ${Math.round(bottom)})${top < 0 || bottom > 1080 ? '  NG はみ出す' : ''}`);
+    if (top < 0 || bottom > 1080) overflow.push(name);
+    console.log(`${name}: 箱 ${Math.round(w)}×${Math.round(h)}(名札の上 ${Math.round(top)}、箱の下 ${Math.round(bottom)})`);
     await shot('mp-' + name);
     await page.evaluate(() => document.querySelector('#mtEnd .btns button').click());
     await page.waitForTimeout(300);
@@ -120,4 +122,6 @@ export default async function (page, shot) {
   await page.waitForSelector('#mtEnd.on');
   await page.waitForTimeout(600);
   await shot('mp-jieju');
+  // 全パターンを撮り終えてから、shot.mjs に失敗を伝える。
+  if (overflow.length) throw new Error('結果の箱が画面からはみ出す: ' + overflow.join(', '));
 }

@@ -13,33 +13,7 @@
 
 ## コマンド
 
-```
-npm install          # 初回のみ
-npm run verify       # 型チェック → シナリオ検証(check:text) → ビルド。変更のたびに通す
-npm run build        # dist/ と dist-web/ を生成する。dist/index.html をダブルクリックすると遊べる
-npm run zip:site     # 公開用 zip(cocoa-mahjong-netlify.zip)を dist/ から作る。先に build する
-npm run text         # シナリオ本文を1枚の HTML にする(.tmp/scenario-text/index.html)
-npm run sim          # ライブラリの Game(対局の進行役)と CPU の打ち方を、画面なしの1000局で検証する(引数: 局数 乱数シード)
-npm run seattest     # 主人公の席をランダムに操作して300局打たせ、応答が正しく使われるかを検証する。「ココアに聞く」も、主人公が判断するすべての局面で呼び出して検証する(引数: 局数 乱数シード advice。advice を付けると、おすすめどおりに打ち、あがった割合とロンされた割合を出力する)
-
-# 以下はブラウザの自動操作。playwright と Chrome が必要(「動作確認」)
-npm run play:full    # 通しテスト(本編のあと、章セレクトから応用編に入り、応用5の最後まで)
-npm run play:chapter # CHAPTER=ch4 を付けて、その章だけ実行する
-npm run play:scene   # SCENES='ch4:tanyao,ch4:test' を付けて、その場面だけ実行する。クイズと牌選択は、わざと2回誤答してから正解する
-npm run play:resume  # CASES='ch4:riichi:3,...' の位置で中断して「つづきから」を押し、中断時と同じ画面に戻るかを比較する。再読み込みだけのときに、タイトルを挟まず同じ画面に戻ることも確認する(数字のあとに + を付けると、クイズに正解して先へ進む。テストの途中を確認するとき)
-npm run play:panels  # 設定やメニューなどのモーダルを一通り撮影する
-npm run play:match   # フリー対局を画面操作だけで最後まで打ち、画面と盤面・点数の一致を検証する(数十分かかる)
-npm run play:match-panels # 対局結果の表示を、まれな形(役満、流局、終局など)で出して撮影する
-npm run play:advice  # 「ココアに聞く」を、仕込んだ手牌で撮影する(ADVICE_CASE=red: 赤5をすすめない / call: 鳴きを聞かれたときのおすすめとボタンの印 / fold: リーチされて「守ろう」と言う / dama: リーチをすすめない)
-npm run play:draw-sig  # 3Dの描画スキップの検証。シグネチャが同じなら絵も同じかを比較する(CHAPTER=ch3 など。遅い)
-npm run play:draw-idle # SLOW=1 を付けて実行する。静止している画面で3Dを何回描画するかを数える
-npm run play:gpu       # GPU 上のジオメトリとテクスチャが増え続けないか、WebGL の復帰後に絵が戻るかを確認する
-npm run play:turn      # スマホの縦持ち(390×844、タッチ操作)で、ステージが回転するか、タップした牌が合うか、ログを指でスクロールできるか、設定の「縦に持ったとき」が効くかを確認する
-npm run play:set-close # モーダルが、外側を押したときだけ閉じるか。名前入力の画面は閉じないか
-npm run play:unlock    # 章セレクトで、未解放の章を押して解放できるか
-```
-
-`play:*` は、最後の行に `result: OK` か `result: NG` を出力する。フローが途中で失敗したとき、章の目印を撮影できなかったとき、ページでエラーや警告が出たときは NG(終了コード 1)。
+初回は `npm ci`、変更ごとに `npm run verify` を実行する。シナリオの確認、ブラウザ自動操作、対局テスト、公開用ZIPのコマンドは [ビルドと動作確認](docs/TESTING.md) を参照。変更ごとの確認基準は下の「動作確認」にある。
 
 ## 作者に見せる(確認版)
 
@@ -64,6 +38,8 @@ npm run play:unlock    # 章セレクトで、未解放の章を押して解放�
 - ページの見た目と動作は `scripts/text-page.css` と `scripts/text-page.js`(`text-export.ts` が1枚の HTML に埋め込む)。
 
 ### 作者がこのページから出す、直しの指示
+
+「コピー」と手動選択欄には一覧の全件が入る。コメントは容量に合わせて分かれるため、送れた分が一覧から消えたあと、残りがあればもう一度送る。
 
 作者は、このページ上で行(セリフ・地の文)、選択肢、クイズの選択肢、牌選択の文に修正指示を書き(行には「書きかえる・消す・後に足す・メモ」、それ以外には「書きかえる・メモ」)、「Claude に送る」(コメントとして届き、このチャットが起動する)か「コピー」(作者がチャットに貼る)で送る。送られるまで、指示と書きかけの内容は作者の端末(`localStorage`)にだけあり、こちらからは見えない。
 
@@ -216,6 +192,8 @@ static/            そのまま dist/ にコピーされるもの(index.html、R
 scripts/
   shot.mjs, flow-*.mjs  ブラウザ自動操作による動作確認。ノベルを進める共通部品は play-lib.mjs
   check.ts         シナリオの検証(check:text)
+  check-match.mjs  固定した手牌による対局の回帰テスト(check:match)
+  test-text-page.mjs  本文確認ページの入力と出力のテスト(test:text-page)
   text-export.ts   シナリオ本文を読むページの生成
   sim.ts, seattest.ts   画面なしの自動対局と、主人公の席の検証
   site-zip.mjs     公開用 zip の作成
@@ -230,7 +208,9 @@ build.mjs          esbuild でバンドルし、フォント(woff2)を同梱す�
 
 変更内容に合わせて、必要なものだけ実行する。
 
-- 毎回: `npm run verify`(数秒)。型チェック(`three()` の演出名の誤りもここで検出される)と、`check:text`(行長、選択肢の長さと記法、クイズの正解が1つか、用語集とまとめ、卓を隠したままの演出、通しテストの目印の文)
+- 毎回: `npm run verify`(数秒)。型チェック(`three()` の演出名の誤りもここで検出される)と、`check:text`(行長、選択肢の長さと記法、クイズの正解が1つか、用語集とまとめ、卓を隠したままの演出、通しテストの目印の文)、`check:match`、ビルド
+- シナリオの修正指示ツールを変えたとき: `npm run test:text-page`
+- 役一覧の解放と保存表示を変えたとき: `npm run play:progress`
 - セリフや地の文だけを変えた(クイズ・牌・演出・場面の区切りはそのまま): `verify` だけ。ブラウザは動かさない
 - クイズ・牌選択・卓に並べる牌・`three()` の演出を変えた、場面を追加した: その場面だけ `SCENES='ch4:tanyao' npm run play:scene`。撮影された画面を目で確認する
 - 見た目(CSS)だけを変えた: その場面を `startChapter(章ID, シーンID)` で開いて、1〜3枚撮影する。通しテストは実行しない
@@ -262,6 +242,6 @@ build.mjs          esbuild でバンドルし、フォント(woff2)を同梱す�
 
 - 見た目に関わる変更は、`dist/index.html` を実際に開いて確認する
 - ブラウザを2つ同時に動かさない(4コアなので、互いに遅くなる)。ブラウザで確認しているあいだは、`dist/` を作り直さない(作業用のフォルダにコピーしてから開く)
-- 自動操作には `npm i -D playwright` が必要。Chrome の場所は環境変数 `CHROME_PATH`、スクリーンショットの保存先は `SHOT_DIR` で変えられる
+- 自動操作には [Playwright の準備](docs/TESTING.md#画面テストの準備) が必要。Chrome の場所は環境変数 `CHROME_PATH`、スクリーンショットの保存先は `SHOT_DIR` で変えられる
 - 動作確認用に `window.__game`(`novel`、`table`、`save`、`startChapter(章ID, シーンID)`)を用意してある。好きな場面へ直接飛べる
 - フローのファイル(`scripts/flow-*.mjs`)は `(page, shot, { fast, settle })` を受け取る。「少し待つ」には `settle(ms)` を使う(高速モードでは2フレームだけ待つ)

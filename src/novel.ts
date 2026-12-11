@@ -8,7 +8,7 @@ import { CHARS, LITE, bgImage, callName, charIcon, charImage, heldImage, iconHtm
 import { warmGlyphs, waitGlyphs } from './fonts';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
-import { persist, playerName, save } from './state';
+import { persist, playerName, save, saveError } from './state';
 import { mark } from './runlog';
 import type { Table, TileSel } from './table';
 import type { TileObj } from './tiles';
@@ -346,6 +346,7 @@ export class Novel {
   blocked: () => boolean = () => false;
   /** いまの場面(自動セーブに書く) */
   private sceneId = 'start';
+  private warnedSaveError: typeof saveError = null;
   /** いまの背景の名前(貼っている途中のものも含む。同じ背景を二度貼り直さないため) */
   private curBg = '';
   /** 背景を貼り終える約束 */
@@ -674,6 +675,10 @@ export class Novel {
       if (top && !this.restoring && WAITS.has(c.t)) {
         save.progress = { chapter: this.chapterId, scene: this.sceneId, at: i };
         persist();
+        if (saveError && saveError !== this.warnedSaveError) {
+          this.toast(saveError === 'conflict' ? '別のタブで更新されたため、保存を止めました' : '進行を保存できません。メニューを確認してください');
+        }
+        this.warnedSaveError = saveError;
         mark('novel');
       }
       await this.exec(c, `${path}${i}`, id);
