@@ -1,6 +1,6 @@
 // シナリオテキストのページの動き(scripts/text-export.ts が、1枚の HTML に入れる)。
 // 1) 章の切り替え(上の選び口、前後のボタン、#章ID)と、読んでいた所を覚えること。
-// 2) 直しの指示。行を押すと書く画面が開き、指示はこのブラウザにためる(localStorage)。
+// 2) 直しの指示。行を押すと、その行のすぐ下に書く欄が開き(画面は切り替えない)、指示はこのブラウザにためる(localStorage)。
 //    たまった指示は、コメントの「Claude に送る」(claude.use('comments') の sendToClaude)で送るか、コピーしてチャットに貼る。
 // スクリプトが動かないときは、全部の章が縦に並ぶだけになる。
 (function () {
@@ -27,6 +27,8 @@
   function show(i, n) {
     if (i < 0 || i >= secs.length) i = 0;
     if (i !== cur) {
+      // 書きかけの無い書く欄は、章を替えるときにとじる(書きかけがあれば、その章に残す)
+      if (now && !dirty()) closeEd();
       secs.forEach(function (s, k) { s.classList.toggle('on', k === i); });
       cur = i; sel.value = secs[i].id; prev.disabled = i === 0; next.disabled = i === secs.length - 1; intro.hidden = i !== 0;
       document.title = secs[i].getAttribute('data-title') + ' | シナリオテキスト';
@@ -100,7 +102,13 @@
     edits.forEach(function (x) {
       var e = findEl(x);
       if (!e) return;
-      var r = el('div', 'req');
+      var r = el('div', 'req'); r.setAttribute('data-k', x.kind);
+      // 書く欄を開いている行の指示には、「取り消す」を付ける
+      if (now && sameTarget(x, now)) {
+        var b = el('button', 'b3', '取り消す'); b.type = 'button';
+        b.addEventListener('click', function (ev) { ev.stopPropagation(); cancel(x); });
+        r.appendChild(b);
+      }
       r.appendChild(el('b', '', KNAME[x.kind]));
       r.appendChild(document.createTextNode(reqText(x)));
       e.appendChild(r);
@@ -114,28 +122,47 @@
   function plain(s) { return s.replace(/\{n\}/g, 'ＮＮＮＮＮＮちゃん').replace(/\{name\}/g, 'ＮＮＮＮＮＮ').replace(/\[([^|\]]+)\|[^\]]+\]/g, '$1').replace(/\*/g, ''); }
   function lengths(text) { return plain(text).split('\n').map(function (l) { return Array.from(l).length; }); }
 
-  // ---- 書く画面 ----
-  var ed = el('div', 'panel'); ed.id = 'ed'; ed.hidden = true; ed.setAttribute('role', 'dialog'); ed.setAttribute('aria-modal', 'true'); ed.setAttribute('aria-labelledby', 'edT');
-  ed.innerHTML = '<div class="ph"><div class="pt" id="edT"></div><button type="button" class="px" id="edX" aria-label="とじる">×</button></div>'
-    + '<div class="pb"><div class="tabs" id="edK">'
+  // ---- 書く欄 ----
+  // 押した行のすぐ下に開く。画面は切り替えない(前後の行を見ながら書けるように。2026-12-10 作者の依頼)
+  var ed = el('div', 'ined'); ed.id = 'ed'; ed.hidden = true; ed.setAttribute('role', 'group'); ed.setAttribute('aria-label', '直しの指示を書く');
+  ed.innerHTML = '<div class="tabs" id="edK">'
     + '<button type="button" data-k="edit">書きかえる</button><button type="button" data-k="del">消す</button><button type="button" data-k="add">後に足す</button><button type="button" data-k="memo">メモ</button></div>'
     + '<div class="row" id="edWhoRow"><label for="edWho">話す人</label><select id="edWho"></select></div>'
-    + '<label class="sr" for="edTx" id="edTxL">文</label><textarea id="edTx" rows="5" maxlength="600" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>'
+    + '<label class="sr" for="edTx" id="edTxL">文</label><textarea id="edTx" rows="3" maxlength="600" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>'
     + '<div class="cnt" id="edC"></div><div class="help" id="edH"></div>'
-    + '<div class="acts"><button type="button" class="b1" id="edS">指示に入れる</button></div>'
-    + '<div class="sub">もとの文</div><div class="orig" id="edO"></div>'
-    + '<div class="sub" id="edML">この行に入れた指示</div><div id="edM"></div></div>';
+    + '<div class="acts"><button type="button" class="b1" id="edS">指示に入れる</button><button type="button" class="b2" id="edX">とじる</button></div>';
   document.body.appendChild(ed);
   Object.keys(WHO).forEach(function (w) { var o = el('option', '', WHO[w]); o.value = w; $('edWho').appendChild(o); });
-  var now = null, kind = 'edit';
+  // now: 書いている行。nowEl: その行の要素。init: 欄を開いたときの文(ここから変わっていれば、書きかけ)
+  var now = null, nowEl = null, kind = 'edit', init = '';
   var HELP = {
     edit: '[字|よみ] はふりがな、*字* は強調、{n} は主人公の呼び方。改行は、ゲームの改行になる。',
     del: 'この行を消す指示を入れる。理由があれば、メモにも書ける。',
     add: 'この行の後ろに、新しい行を足す。話す人をえらんで、文を書く。',
     memo: '「もっとやわらかく」「この説明は前に出したい」のように、してほしいことを書く。',
   };
+  // 選択肢・問題の選択肢・牌えらびの文は、ゲームが書いた文字をそのまま出す(記法も改行も変換しない)
+  var HELP_RAW = 'ここは、書いた文字がそのまま画面に出る。ふりがな・強調・{n}・改行は使えない。';
+  var MARKUP = /\{n\}|\{name\}|\[[^|\]]+\|[^\]]+\]|\*|\n/;
+  function rawText() { return kind === 'edit' && now.t !== 'msg'; }
   var LIMIT = { msg: [26, 26, 24], choice: [18], quiz: [13] };
   function mine() { return edits.filter(function (x) { return now && sameTarget(x, now); }); }
+  function dirty() { return !!now && kind !== 'del' && $('edTx').value !== init; }
+  /** 入れるボタンの字。消す指示がもう入っている行では、押せなくする */
+  function label() {
+    var old = mine().filter(function (x) { return x.kind === kind; })[0];
+    $('edS').textContent = kind === 'del' ? (old ? '消す指示は、入っています' : '消す指示を入れる') : kind === 'add' ? 'この行を足す指示を入れる' : old ? '指示を書きかえる' : '指示に入れる';
+    $('edS').disabled = kind === 'del' && !!old;
+  }
+  /** 欄の高さを、中の文に合わせる(スマホの幅では、ゲームの1行が2行に折り返すため) */
+  function fitTx() {
+    var tx = $('edTx');
+    if (ed.hidden || tx.hidden) return;
+    // 選択肢と問題の選択肢は1行なので、低くする
+    tx.rows = kind === 'edit' && (now.t === 'choice' || now.t === 'quiz') ? 2 : 3;
+    tx.style.height = 'auto';
+    tx.style.height = Math.min(tx.scrollHeight + 2, 360) + 'px';
+  }
   function setKind(k) {
     kind = k;
     [].forEach.call($('edK').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === k)); });
@@ -143,16 +170,17 @@
     $('edWhoRow').hidden = k !== 'add';
     $('edTx').hidden = k === 'del';
     $('edC').hidden = k === 'del' || k === 'memo';
-    $('edH').textContent = HELP[k];
+    $('edH').textContent = rawText() ? HELP_RAW : HELP[k];
     $('edTx').placeholder = k === 'memo' ? 'してほしいこと' : k === 'add' ? '足す行の文' : '';
-    $('edTx').value = k === 'edit' ? (old ? old.text : now.src) : k === 'memo' ? (old ? old.text : '') : '';
+    init = k === 'edit' ? (old ? old.text : now.src) : k === 'memo' ? (old ? old.text : '') : '';
+    $('edTx').value = init;
     if (k === 'add') $('edWho').value = now.who || 'cocoa';
-    $('edS').textContent = k === 'del' ? '消す指示を入れる' : k === 'add' ? 'この行を足す指示を入れる' : old ? '指示を書きかえる' : '指示に入れる';
-    count();
+    label(); count(); fitTx();
   }
   function count() {
     var box = $('edC'), lim = kind === 'add' ? LIMIT.msg : LIMIT[now.t];
     box.textContent = '';
+    if (rawText() && MARKUP.test($('edTx').value)) box.appendChild(el('span', 'over', '記法と改行は、ここでは使えない'));
     if (kind === 'del' || kind === 'memo' || !lim) return;
     var ls = lengths($('edTx').value);
     ls.forEach(function (len, i) {
@@ -161,19 +189,14 @@
     });
     if (ls.length > lim.length) box.appendChild(el('span', 'over', lim.length + '行まで(いま' + ls.length + '行)'));
   }
-  function listMine() {
-    var box = $('edM'), list = mine();
-    box.textContent = '';
-    $('edML').hidden = !list.length;
-    list.forEach(function (x) {
-      var r = el('div', 'item');
-      var t = el('div', 'it'); t.appendChild(el('b', '', KNAME[x.kind])); t.appendChild(document.createTextNode(reqText(x)));
-      var b = el('button', 'b3', '取り消す'); b.type = 'button';
-      b.addEventListener('click', function () { edits = edits.filter(function (y) { return y !== x; }); saveEdits(); paint(); listMine(); setKind(kind); });
-      r.appendChild(t); r.appendChild(b); box.appendChild(r);
-    });
+  /** この行に入れてある指示を取り消す(行の下の指示に、書く欄を開いているあいだだけ「取り消す」が出る) */
+  function cancel(x) {
+    edits = edits.filter(function (y) { return y !== x; });
+    saveEdits(); paint();
+    // 書きかけがあれば、文はそのままにして、ボタンの字だけ直す
+    if (dirty()) label(); else setKind(kind);
   }
-  // 重ねる画面を出しているあいだは、下の本文を動かさない。閉じたら、開く前に読んでいた所へ戻す(欄に入ると、下の本文が動く端末があるため)
+  // 送る画面を出しているあいだは、下の本文を動かさない。閉じたら、開く前に読んでいた所へ戻す(欄に入ると、下の本文が動く端末があるため)
   var lockY = -1;
   function lock(on) {
     if (on) { if (lockY < 0) lockY = window.scrollY; document.body.classList.add('lock'); return; }
@@ -183,25 +206,40 @@
   }
   function unlockAt(e) { lockY = -1; lock(false); e.scrollIntoView({ block: 'center' }); }
   function openEd(t, k, draft) {
-    now = { ch: t.ch, t: t.t, n: t.n, who: t.who, src: t.src };
-    $('edT').textContent = whereText(now);
-    $('edO').textContent = t.src;
+    var top0 = t.el.getBoundingClientRect().top;
+    if (nowEl) nowEl.classList.remove('editing');
+    now = { ch: t.ch, t: t.t, n: t.n, who: t.who, src: t.src }; nowEl = t.el;
+    nowEl.classList.add('editing');
     // 行でないもの(選択肢など)は、書きかえるとメモだけ
     [].forEach.call($('edK').children, function (b) { var kk = b.getAttribute('data-k'); b.hidden = t.t !== 'msg' && (kk === 'del' || kk === 'add'); });
     $('edK').classList.toggle('two', t.t !== 'msg');
-    ed.hidden = false; lock(true);
+    if (t.t !== 'msg' && (k === 'del' || k === 'add')) k = 'edit';
+    // 問題の選択肢は横に並んでいるので、並びの下に出す
+    var host = t.el.tagName === 'LI' ? t.el.parentNode : t.el;
+    host.parentNode.insertBefore(ed, host.nextSibling);
+    ed.hidden = false;
     setKind(k || 'edit');
-    if (draft) { $('edTx').value = draft.text; if (draft.who) $('edWho').value = draft.who; count(); }
-    listMine();
-    ed.querySelector('.pb').scrollTop = 0;
+    if (draft) { $('edTx').value = draft.text; if (draft.who) $('edWho').value = draft.who; count(); fitTx(); }
+    paint();
+    // 押した行を、画面の同じ所に残す(上で開いていた欄が移ると、そのぶん行が上へずれるため)
+    var d = t.el.getBoundingClientRect().top - top0;
+    if (Math.abs(d) > 1) window.scrollBy(0, d);
+    // 欄が画面の下にはみ出すときは、入るところまで送る(押した行は、上の帯の下に隠さない)
+    var over = ed.getBoundingClientRect().bottom + 12 - window.innerHeight;
+    if (over > 0) window.scrollBy(0, Math.max(0, Math.min(over, t.el.getBoundingClientRect().top - 76)));
   }
-  function closeEd() { ed.hidden = true; lock(false); now = null; store.del(DRAFT); }
+  function closeEd() {
+    ed.hidden = true;
+    if (nowEl) nowEl.classList.remove('editing');
+    now = null; nowEl = null; store.del(DRAFT); hideTip(); paint();
+  }
   /** 書きかけを控える(スマホでは、ページがいつ読み直されるか分からない) */
   function keepDraft() { if (now) store.set(DRAFT, { at: now, kind: kind, text: $('edTx').value, who: $('edWho').value }); }
   $('edK').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { setKind(b.getAttribute('data-k')); keepDraft(); } });
-  $('edTx').addEventListener('input', function () { count(); keepDraft(); });
+  $('edTx').addEventListener('input', function () { count(); fitTx(); keepDraft(); });
   $('edWho').addEventListener('change', keepDraft);
   $('edX').addEventListener('click', closeEd);
+  window.addEventListener('resize', fitTx);
   $('edS').addEventListener('click', function () {
     var text = $('edTx').value.replace(/\s+$/, '');
     if (kind !== 'del' && !text) { $('edH').textContent = '文が空です。消すときは「消す」をえらんでください。'; return; }
@@ -209,15 +247,42 @@
     // 書きかえる・消す・メモは、1つの行に1つずつ(入れ直すと置きかわる)。足すは、いくつでも
     if (kind !== 'add') edits = edits.filter(function (x) { return !(sameTarget(x, now) && x.kind === kind); });
     edits.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ch: now.ch, t: now.t, n: now.n, who: now.who, src: now.src, kind: kind, text: kind === 'del' ? '' : text, addWho: kind === 'add' ? $('edWho').value : '', commit: COMMIT });
-    saveEdits(); paint(); closeEd();
+    saveEdits(); closeEd();
+  });
+  // 書きかけがあるあいだは、ほかの行を押しても欄を移さない(読んでいるうちに指が当たって、書いた文が消えないように)。下に知らせを出す
+  var tip = el('div', 'tip'); tip.hidden = true; tip.setAttribute('role', 'status');
+  tip.appendChild(el('span', '', '書きかけの指示があります。入れるか、とじてから、ほかの行を押してください。'));
+  var tipB = el('button', '', '書きかけへ'); tipB.type = 'button'; tip.appendChild(tipB);
+  document.body.appendChild(tip);
+  var tipT = 0;
+  function showTip() { tip.hidden = false; clearTimeout(tipT); tipT = setTimeout(hideTip, 5000); }
+  function hideTip() { clearTimeout(tipT); tip.hidden = true; }
+  tipB.addEventListener('click', function () {
+    hideTip();
+    if (!now) return;
+    var i = indexOf(now.ch);
+    if (i !== cur) { show(i, 0); sync(); }
+    ed.scrollIntoView({ block: 'center' });
   });
   document.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('a.pg') : null;
     if (a) { e.preventDefault(); go(indexOf(a.getAttribute('href').slice(1))); return; }
-    if (e.target.closest('.panel') || e.target.closest('.bar')) return;
-    if (String(window.getSelection ? window.getSelection() : '')) return;
+    if (e.target.closest('.panel') || e.target.closest('.bar') || e.target.closest('.ined') || e.target.closest('.tip')) return;
+    // 本文の字を選んでいるときは、開かない(欄の中の字を選んでいるのは、数えない)
+    var s = window.getSelection ? window.getSelection() : null;
+    if (s && !s.isCollapsed && String(s) && !(s.anchorNode && ed.contains(s.anchorNode))) return;
     var t = targetOf(e.target);
-    if (t) openEd(t);
+    if (!t) return;
+    // 行の下に出ている指示を押したら、その種類の欄を開く(足す指示は、書き直せないので数えない)
+    var r = e.target.closest('.req'), rk = r ? r.getAttribute('data-k') : '';
+    if (rk === 'add') rk = '';
+    if (now) {
+      var same = sameTarget(now, t);
+      if (dirty()) { if (!same) showTip(); return; }
+      // 同じ行をもう一度押したら、とじる
+      if (same) { if (rk && rk !== kind) setKind(rk); else closeEd(); return; }
+    }
+    openEd(t, rk);
   });
 
   // ---- 一覧と、送る画面 ----
@@ -339,7 +404,7 @@
     if (!armed) { armed = true; $('outD').textContent = 'もう一度押すと、' + edits.length + '件を消します'; return; }
     edits = []; saveEdits(); paint(); refreshOut(); say('一覧を空にしました。');
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!ed.hidden) closeEd(); else if (!out.hidden) closeOut(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!out.hidden) closeOut(); else if (now) closeEd(); } });
 
   // ---- はじめ ----
   var saved = store.get(POS), h = indexOf(location.hash.slice(1));
