@@ -26,6 +26,8 @@ export interface TurnOptions {
 /** ほかの人が捨てた牌に対して、できること */
 export interface CallOptions {
   ron: boolean;
+  /** 捨て牌に捨てた人の向きを付けたもの。槍槓では使わない。 */
+  ronTile?: string;
   chi: string[];
   pon: string[];
   /** 大明槓 */
@@ -72,6 +74,7 @@ export class HumanSeat extends Player {
   /** いま組み立てている知らせ(action_* が、できることを書き足す) */
   private building: SeatEvent | null = null;
   private stopped = false;
+  private doubleRiichi = false;
   /** 数えたできることの外の返事を、ui が返した回数(試験で 0 を確かめる) */
   mismatches = 0;
   /**
@@ -110,6 +113,7 @@ export class HumanSeat extends Player {
       he: this.he,
       nengRong: this._neng_rong,
       passed: this.passed,
+      doubleRiichi: this.doubleRiichi,
     };
   }
 
@@ -117,10 +121,15 @@ export class HumanSeat extends Player {
     if (this.stopped) return;
     const ev: SeatEvent = { msg };
     this.building = ev;
-    if (msg.qipai) this.passed = [new Set(), new Set(), new Set(), new Set()];
+    if (msg.qipai) {
+      this.passed = [new Set(), new Set(), new Set(), new Set()];
+      this.doubleRiichi = false;
+    }
     // 捨てた人のほかに、もうリーチしている人がいれば、その人にはこの牌が通ったことになる
     // (その人がこの牌でロンすれば、局はここで終わる。リーチを宣言した牌そのものは、宣言した人の捨て牌)
     const d = msg.dapai;
+    // 自分の最初の捨て牌で、誰も鳴いていない。Player は捨てた直後にこの印を消す。
+    if (d && d.l === this._menfeng && d.p.endsWith('*')) this.doubleRiichi = this._diyizimo;
     if (d) for (let l = 0; l < 4; l++) if (l !== d.l && this._model.shoupai[l].lizhi) this.passed[l].add(norm(d.p));
     // 盤面を進める。返事の要る知らせなら action_* が呼ばれ、できることを ev に書き足す
     super.action(msg, callback ? () => undefined : undefined);
@@ -173,6 +182,7 @@ export class HumanSeat extends Player {
     const p = dapai.p.slice(0, 2) + DIR[(4 + dapai.l - this._menfeng) % 4];
     const c: CallOptions = {
       ron: this.allow_hule(sp, p),
+      ronTile: p,
       chi: sp.lizhi ? [] : this.get_chi_mianzi(sp, p) ?? [],
       pon: sp.lizhi ? [] : this.get_peng_mianzi(sp, p) ?? [],
       kan: sp.lizhi ? [] : this.get_gang_mianzi(sp, p) ?? [],

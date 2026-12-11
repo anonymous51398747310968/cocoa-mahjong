@@ -2,6 +2,8 @@
 // 使い方: node scripts/shot.mjs dist/index.html x ./flow-match-panels.mjs
 // 名札(見出し)の上から箱の下までが画面(1080)に収まらなければ NG を出す。
 // 結果を出す関数には、いまの対局の番号(m.run)も渡す(やめた対局の続きは何もしない作りのため)。
+import assert from 'node:assert/strict';
+
 export default async function (page, shot) {
   await page.evaluate(() => {
     const g = window.__game;
@@ -43,6 +45,20 @@ export default async function (page, shot) {
     if (top < 0 || bottom > 1080) overflow.push(name);
     console.log(`${name}: 箱 ${Math.round(w)}×${Math.round(h)}(名札の上 ${Math.round(top)}、箱の下 ${Math.round(bottom)})`);
     await shot('mp-' + name);
+    if (name === 'hule-many') {
+      const snapshot = () => page.evaluate(() => {
+        const { records, terms, cleared } = window.__game.save;
+        return { records, terms, cleared, result: document.querySelector('.mt-res').textContent };
+      });
+      const before = await snapshot();
+      await page.locator('.yaku-help', { hasText: '一発' }).click();
+      await page.waitForSelector('.yaku-detail');
+      assert.match(await page.textContent('.yaku-detail'), /1巡/);
+      await shot('mp-detail');
+      await page.click('#mtEnd [data-id="back"]');
+      await page.waitForSelector('.mt-res');
+      assert.deepEqual(await snapshot(), before, '役の説明を読んでも記録、用語、点数を変えない');
+    }
     await page.evaluate(() => document.querySelector('#mtEnd .btns button').click());
     await page.waitForTimeout(300);
   };

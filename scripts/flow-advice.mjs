@@ -8,8 +8,9 @@
 //                      「守ろう」と言って、現物に印が付くこと
 //                dama: テンパイにできる、役のある手。聞く前に、席から見た卓だけを書きかえる(東4局、自分が1位)。
 //                      リーチのボタンに印を付けず、「リーチはなしでいいよ」と言うこと。「リーチ」を押したあとは言わないこと
-//                (fold と dama は、画面に出ている局や持ち点と、ヒントの見ている卓が合っていない。セリフと印を見るための仕込み)
-import { INSTALL_RIG } from './flow-match.mjs';
+//                ron: オーラスで自分だけがロンした場合の点差と、ロンボタンの印を確認する。
+//                (fold・dama・ron は、画面に出ている局や持ち点と、ヒントの見ている卓が合っていない。セリフと印を見るための仕込み)
+import { clickHand, INSTALL_RIG } from './flow-match.mjs';
 
 const CASE = process.env.ADVICE_CASE ?? 'red';
 
@@ -20,6 +21,7 @@ const RIGS = {
   call: [{ hand: ['z5', 'z5', 'm2', 'm3', 'p4', 'p5', 'p6', 's7', 's8', 'm7', 'm7', 's2', 'p9'], opp: ['z5', 'z5'] }],
   // m1238 p4578 s22456 に 7萬を引く。ドラ南は手にない(応用編の方針の、守る側の手)
   fold: [{ hand: ['m1', 'm2', 'm3', 'm8', 'p4', 'p5', 'p7', 'p8', 's2', 's2', 's4', 's5', 's6'], draws: ['m7'], indicator: 'z1' }],
+  ron: [{ hand: ['m2', 'm3', 'm4', 'm5', 'm6', 'm7', 'p3', 'p4', 'p5', 's3', 's4', 's6', 's6'], draws: ['z4'], indicator: 'z1' }],
   // m345678 p234 s56 s77 に 北を引く(リーチしない理由のある例の手)
   dama: [{ hand: ['m3', 'm4', 'm5', 'm6', 'm7', 'm8', 'p2', 'p3', 'p4', 's5', 's6', 's7', 's7'], draws: ['z4'] }],
 };
@@ -120,6 +122,26 @@ export default async function (page, shot) {
     if (s.over) break;
     if (s.turn) {
       if (!s.ask) fail('自分の番に「ココアに聞く」が出ていない');
+      if (CASE === 'ron') {
+        await page.evaluate(() => {
+          const m = window.__game.match;
+          const h = m.human;
+          m.assist.endTurn();
+          const b = h._model;
+          b.jushu = 3;
+          b.lizhibang = 1;
+          h._menfeng = 2;
+          b.player_id = [3, 0, 1, 2];
+          b.defen = [33000, 26000, 22000, 18000];
+          h.shoupai.fromString('m234567p345s3466*');
+          void m.offerCall({ ron: true, ronTile: 's2+', pon: [], chi: [], kan: [] });
+        });
+        const a = await ask();
+        if (!a.bestActs.includes('ron') || !/2100点差/.test(a.text) || overlap(a)) fail('ロンの助言: ' + JSON.stringify(a));
+        console.log('ロンの助言:', a.text);
+        await shot('advice-ron');
+        return;
+      }
       if (CASE === 'fold' || CASE === 'dama') await page.evaluate(STAGE, CASE);
       const stale = await page.evaluate(() => [...document.querySelectorAll('#mtActs button.best')].map((x) => x.dataset.id));
       if (stale.length) fail('聞く前から、ボタンに「おすすめ」の印がある: ' + stale.join(','));
@@ -162,7 +184,7 @@ export default async function (page, shot) {
       if (a.bestActs.includes('tsumo')) { await page.click('#mtActs button[data-id="tsumo"]'); break; }
       // おすすめの牌を捨てる(ボタンのおすすめのときは、引いた牌を捨てる)
       const x = a.bestTag[0] ?? slots[slots.length - 1][1];
-      await page.mouse.click(x, 985);
+      await clickHand(page, x);
       await page.waitForTimeout(400);
       continue;
     }

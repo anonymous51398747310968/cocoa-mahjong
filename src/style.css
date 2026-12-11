@@ -929,3 +929,26 @@ button { font-family: inherit; cursor: pointer; }
 .wt-foot textarea { flex: 1; height: 58px; resize: none; border-radius: 14px; border: 3px solid var(--lav-line); background: #fff; padding: 6px 12px; font: 14px/1.35 ui-monospace, Consolas, monospace; color: var(--ink); -webkit-user-select: text; user-select: text; }
 .wt-foot .btn { height: 60px; padding: 0 28px; font-size: 23px; }
 .wt-how { margin: 10px 0 0; font-size: 19px; line-height: 1.5; color: var(--brown2); }
+
+/* 応用4で使った役は、本編を飛ばした場合もこの表から見返せる。 */
+.call-chart p { margin: 0 0 18px; text-align: center; font-size: 30px; font-weight: 700; }
+.call-groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 20px; }
+.call-groups section { --tone: #945b81; border-radius: 28px; overflow: hidden; background: #fff; box-shadow: 0 4px 12px rgba(80,50,70,.1); }
+.call-groups .same { --tone: #24786b; }
+.call-groups .lower { --tone: #a45336; }
+.call-groups h3 { margin: 0; padding: 8px 0; font-size: 32px; text-align: center; color: #fff; background: var(--tone); }
+.call-groups ul { margin: 0; padding: 6px 18px; list-style: none; }
+.call-groups li { display: flex; justify-content: space-between; align-items: center; font-size: 30px; font-weight: 700; padding: 6px 0; }
+.call-groups li + li { border-top: 2px solid var(--ui-sep); }
+.call-groups b { color: var(--tone); }
+.call-chart .call-example { color: var(--ui-ink); background: var(--ui-soft); padding: 10px; border-radius: 24px; }
+
+/* あがりの結果は、役名と翻数の行全体を押せる。 */
+.mt-res .yaku-help { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: none; background: transparent; font: inherit; color: var(--ui-ink); text-align: left; }
+.mt-res .yaku-help span::after { content: '?'; display: inline-grid; place-items: center; vertical-align: 3px; margin-left: 10px; width: 26px; height: 26px; border-radius: 50%; background: var(--ui-soft); color: var(--ui-ink); font-size: 20px; line-height: 1; }
+.mt-res .yaku-help:focus-visible, .mt-res .yaku-help:active { background: var(--ui-soft); border-radius: 8px; }
+@media (hover: hover) { .mt-res .yaku-help:hover span { text-decoration: underline; } }
+.yaku-detail { color: var(--ink); }
+.yaku-detail strong { display: block; font-size: 46px; }
+.yaku-detail b { display: inline-block; margin: 12px auto 24px; padding: 4px 24px; border-radius: 999px; background: var(--ui-soft); color: var(--ui-ink); font-size: 28px; }
+.mt-end .yaku-detail p { margin: 0; padding: 28px 36px; background: white; border-radius: 24px; color: var(--ink); text-align: left; font-size: 34px; line-height: 1.8; }

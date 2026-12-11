@@ -6,6 +6,7 @@ import { fastTest } from './testmode';
 import { localOf } from './stage';
 import { CHARS, LITE, bgImage, callName, charIcon, charImage, heldImage, iconHtml, placeholderSvg, propImage } from './chars';
 import { warmGlyphs, waitGlyphs } from './fonts';
+import { storyIndex } from './progress';
 import { TERMS } from './glossary';
 import type { Chapter, Cmd, Emote, Face, Pos, Who } from './script';
 import { persist, playerName, save, saveError } from './state';
@@ -346,6 +347,7 @@ export class Novel {
   blocked: () => boolean = () => false;
   /** いまの場面(自動セーブに書く) */
   private sceneId = 'start';
+  private anchors = new Map<string, string>();
   private warnedSaveError: typeof saveError = null;
   /** いまの背景の名前(貼っている途中のものも含む。同じ背景を二度貼り直さないため) */
   private curBg = '';
@@ -570,6 +572,7 @@ export class Novel {
     this.abort();
     const id = ++this.runId;
     this.chapterId = ch.id;
+    this.anchors = storyIndex(ch);
     this.sceneId = fromScene ?? 'start';
     this.plainNext = false;
     this.revealOnAsk = false;
@@ -673,7 +676,8 @@ export class Novel {
       this.check(id);
       const c = cmds[i];
       if (top && !this.restoring && WAITS.has(c.t)) {
-        save.progress = { chapter: this.chapterId, scene: this.sceneId, at: i };
+        const anchor = this.anchors.get(path + i);
+        save.progress = { chapter: this.chapterId, scene: this.sceneId, ...(anchor ? { at: i, anchor } : {}) };
         persist();
         if (saveError && saveError !== this.warnedSaveError) {
           this.toast(saveError === 'conflict' ? '別のタブで更新されたため、保存を止めました' : '進行を保存できません。メニューを確認してください');
@@ -1137,7 +1141,8 @@ export class Novel {
   // ---- メッセージ ----
 
   private async say(c: Extract<Cmd, { t: 'say' }>, key: string, id: number): Promise<void> {
-    const read = !!save.read[key];
+    const anchor = this.anchors.get(key);
+    const read = !!anchor && !!save.read[anchor];
     const plainShow = this.plainNext;
     if (!plainShow) {
       // 章の頭では、切り替えの幕が開ききってから出す(オープニングのように、札なしで始まる章のため)
@@ -1164,14 +1169,15 @@ export class Novel {
     });
     this.check(id);
     $('msgNext').classList.remove('on');
-    if (!read) save.read[key] = 1;
+    if (anchor && !read) save.read[anchor] = 1;
   }
 
   /**
    * メッセージを出す(文字送りが終わるまで)。送りの待ちとログは say が受け持つ
    */
   private async showSay(c: Extract<Cmd, { t: 'say' }>, key: string, id: number): Promise<{ plain: string }> {
-    const read = !!save.read[key];
+    const anchor = this.anchors.get(key);
+    const read = !!anchor && !!save.read[anchor];
     if (this.skip && !read) this.setSkip(false);
     const who = c.who;
     // 続きからの最初のメッセージは、演出(音、揺れ、跳ねる、漫符、文字送り)なしで一度に出す

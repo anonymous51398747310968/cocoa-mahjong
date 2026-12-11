@@ -5,6 +5,7 @@
 // ・「ココアに聞く」のおすすめ(捨てる牌、リーチ・ツモ・カン、ロン・ポン・チー・カンをするか)と、その理由
 // あがれるか(役があるか)は、計算用ライブラリの判定(Game.allow_hule)をそのまま使う。ここで役を判定しない。
 import { Game, Util, type Board, type He, type Rule, type Shoupai } from '@kobalab/majiang-core';
+import type { CallOptions } from './seat';
 
 export const norm = (p: string): string => p[0] + (p[1] === '0' ? '5' : p[1]);
 export const isYaochu = (p: string): boolean => p[0] === 'z' || p[1] === '1' || p[1] === '9';
@@ -54,6 +55,7 @@ export interface AssistCtx {
   he: He;
   /** ロンできる状態か(フリテンでない)。ライブラリの Player が持っている値 */
   nengRong: boolean;
+  doubleRiichi?: boolean;
   /**
    * 席(l)ごとの、その人のリーチのあとに、だれかが捨てた牌(赤は区別しない)。
    * リーチした人は、見逃すとその局はずっとロンできないので、その人にはもうロンされない。無ければ、数えない
@@ -227,7 +229,7 @@ export type AdviceReason =
   | 'foldSafe' | 'foldPassed' | 'foldHonor' | 'foldSuji' | 'foldRisky' | 'foldLate' | 'pushSafe' | 'pushPassed' | 'push'
   | 'tenpai' | 'dama' | 'deadWait' | 'tenpaiNoYaku'
   | 'honor' | 'honorYaku' | 'loneDora' | 'fastDora' | 'fastAka' | 'isolated' | 'edge' | 'widest' | 'keepDora' | 'keepAka' | 'keepYakuhai' | 'keepYaku' | 'tanyao' | 'weakPair' | 'tie'
-  | 'ron' | 'ponYakuhai' | 'callTenpai' | 'callTenpaiLate' | 'callAdvance' | 'callForYaku' | 'kanYes'
+  | 'ron' | 'ronLead' | 'ronShort' | 'ronTie' | 'ponYakuhai' | 'callTenpai' | 'callTenpaiLate' | 'callAdvance' | 'callForYaku' | 'kanYes'
   | 'callNoYaku' | 'callNoYakuOpen' | 'callNoGain' | 'callFold' | 'callKeepRiichi' | 'callKeepMenzen' | 'kanNo';
 
 export interface Advice {
@@ -289,6 +291,9 @@ export const LINES: Record<AdviceReason, string[]> = {
   weakPair: ['{t}か{d}を捨てると、\nほしい牌がいちばん多くなるよ。\n{t}を捨ててみよう！', '{t}と{d}は、\nどっちを捨てても、ほしい牌が\nいちばん多くなるよ。\n{t}にしよう！'],
   tie: ['{t}がおすすめかな。\nほしい牌の数は、ほかの牌と\n同じくらいだよ。', 'うーん、迷うね！\nどれも同じくらいだけど\n{t}を捨ててみよう。'],
   ron: ['ロンであがれるよ！\n「ロン」を押してね！', 'それ、あがりの牌だよ！\n「ロン」を押そう！'],
+  ronLead: ['ロンできるよ！\n自分だけがロンすると、\n2位に{n}点差で1位だよ！\n（一発・裏ドラを除く目安だよ）'],
+  ronShort: ['ロンできるよ！\n自分だけがロンすると、\n1位とはまだ{n}点差だよ。\n（一発・裏ドラを除く目安だよ）'],
+  ronTie: ['ロンできるよ！\n自分だけがロンすると、\n1位の人と同点だよ。\n（一発・裏ドラを除く目安だよ）'],
   ponYakuhai: ['ポンしよう！\n{t}が3枚そろって、役になるよ。', '{t}は役牌だよ！\nポンすれば、それだけで役がつくんだ。'],
   callTenpai: ['{c}するとテンパイだよ！\n役もあるから、あがれるね。', '{c}しよう！\nテンパイになって、役もつくよ。'],
   callTenpaiLate: ['山が少なくなってきたね。\n{c}して、テンパイにしておこう！'],
@@ -734,15 +739,38 @@ function handTiles(m: string): string[] {
   return (m.slice(1).match(/\d[+=-]?/g) ?? []).filter((i) => i.length === 1).map((i) => m[0] + i);
 }
 
+// オーラス以降の逆転の目安。表に見えている情報で、自分だけがロンしたときの点差を出す。
+// 点数は人の番号順、あがりの精算は席順なので、席順にそろえてから比べる。
+function ronGap(ctx: AssistCtx, tile: string): number | undefined {
+  const { board: b, seat, shoupai, rule } = ctx;
+  if (b.zhuangfeng * 4 + b.jushu < Number(rule['場数']) * 4 - 1) return;
+  if (b.defen[b.player_id[seat]] >= Math.max(...b.defen)) return;
+  const change = Util.hule(shoupai, tile, Util.hule_param({
+    rule, zhuangfeng: b.zhuangfeng, menfeng: seat, lizhi: ctx.doubleRiichi ? 2 : shoupai.lizhi ? 1 : 0,
+    baopai: b.shan.baopai, haidi: b.shan.paishu === 0 ? 2 : 0,
+    changbang: b.changbang, lizhibang: b.lizhibang,
+  }))?.fenpei;
+  if (!change) return;
+  const totals = b.player_id.map((id, l) => b.defen[id] + change[l]);
+  return totals[seat] - Math.max(...totals.filter((_, l) => l !== seat));
+}
+
 /**
  * ほかの人が捨てた牌に、何をするか。call は、できること(ロン、チー、ポン、カン)。
  * 鳴くのをすすめるのは、役の道があって、あがりに近づくときだけ
  */
-export function adviseCall(ctx: AssistCtx, call: { ron: boolean; chi: string[]; pon: string[]; kan: string[] }, names: string[]): CallAdvice {
+export function adviseCall(ctx: AssistCtx, call: CallOptions, names: string[]): CallAdvice {
   const sp = ctx.shoupai;
   const b = ctx.board;
   const seed = b.shan.paishu;
-  if (call.ron) return { pick: 'ron', reason: 'ron', text: line('ron', {}, seed) };
+  if (call.ron) {
+    const gap = call.ronTile ? ronGap(ctx, call.ronTile) : undefined;
+    if (gap !== undefined && Number.isFinite(gap)) {
+      const reason = gap > 0 ? 'ronLead' : gap < 0 ? 'ronShort' : 'ronTie';
+      return { pick: 'ron', reason, text: line(reason, { n: Math.abs(gap) }, seed) };
+    }
+    return { pick: 'ron', reason: 'ron', text: line('ron', {}, seed) };
+  }
   const threats = riichiSeats(ctx);
   const who = threats.length === 1 ? names[threats[0]] : 'リーチした人';
   const before = Util.xiangting(sp);

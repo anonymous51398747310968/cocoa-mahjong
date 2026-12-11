@@ -51,8 +51,8 @@ export interface FreeSetup {
 export interface SaveData {
   name: string;
   settings: Settings;
-  /** 続きから始める場所。at は章の命令の番号(その場面の、操作を待っているメッセージや問題)。無ければ場面の頭から */
-  progress: { chapter: string; scene: string; at?: number } | null;
+  /** 続きから始める場所。anchor は場面内の内容を照合する目印、at は実行時の命令番号。無ければ場面の頭から */
+  progress: { chapter: string; scene: string; at?: number; anchor?: string } | null;
   cleared: string[];
   /** 章セレクトで、前の章を終えずに自分で開いた章(終えた章の cleared とは別。用語集と役一覧は cleared だけを見る) */
   unlocked: string[];

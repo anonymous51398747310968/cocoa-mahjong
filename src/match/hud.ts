@@ -379,7 +379,7 @@ export class MatchHud {
       .join('')}</div></div>`;
     el.classList.add('on');
     return new Promise((resolve) => {
-      el.querySelectorAll<HTMLElement>('.btns button').forEach((b) => b.addEventListener('click', (e) => {
+      el.querySelectorAll<HTMLElement>('button[data-id]').forEach((b) => b.addEventListener('click', (e) => {
         e.stopPropagation();
         el.classList.remove('on');
         resolve(b.dataset.id!);

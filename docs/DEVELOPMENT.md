@@ -39,7 +39,7 @@
 
 ## 守ること
 
-理由つきで書く。迷ったら理由に立ち返って判断し、それでも決められないことは作者に聞く。
+麻雀の教え方、ルールの細部、システム設計、修正の優先順位は開発側が判断する。作者が明示した希望を尊重し、過去の実装判断は目的と検証結果に照らして見直す。遊び方に影響する変更は、その理由と試せる場所を作者に伝える。
 
 - **`dist/index.html` のダブルクリック(file://)で動くこと。** 作者は Node.js なしで遊ぶ。そのため、ES モジュールの `<script type="module">`、`fetch`、ファイルから読み込む Three.js のテクスチャは使えない。スクリプトは esbuild で IIFE 1本にまとめ、画像は `<img>` か、canvas に描いたものをテクスチャにする。
 - **有料の外部サービスや API を使わない。使う必要が出たら、使う前に必ず作者へ確認する。** ゲームはネット接続なしで動かす。セリフはすべて、事前に書いた固定の文章。
@@ -49,7 +49,7 @@
   - エピローグの大会の背景(`static/props/bg/festival.png`)だけは、作者の依頼により画像生成で作った。作者の絵を `static/assets/bg/festival.png` に置けば、そちらが使われる。ほかの背景やキャラクターは、頼まれないかぎり作らない。
   - 画像生成は有料なので、新しく作るときは、その都度作者に確認する。
 - **立ち絵は全身の絵(880×2010)で、絵の中での位置が決まっている。** 頭と上半身が x=40〜840・y=0〜1200 に収まり、会話では、その範囲が従来と同じ位置に表示される(`style.css` の `.chr-body img`)。顔枠の切り抜き(`icon-crops.ts`)とカットインも、この絵の幅を前提にした値。作者のシートから差し替えるときは、`scripts/sheet-to-sprites.py` で、現在の絵に頭の位置を合わせて切り出す(手作業で貼ると、表情を切り替えたときにずれる)。通常の顔のアイコン(`{who}_icon.png`)も、同じスクリプトが現在と同じ枠で出力する。差し替えたあとは `scripts/make-lite.py` も実行する(「スマホ」)。
-- **仕様を変えるときは作者の了承を取り、`docs/SPEC.md` も直す。** 仕様書に無い判断をしたら、作者への報告に必ず書く。
+- 仕様が変わったら [仕様書](SPEC.md) と該当するテストを更新する。麻雀のルールと、初心者向けに示した打ち方の目安を区別する。
 - **節目ごとに作者へ見せる。** 見た目と文体は作者の感覚で決まる。大きく作り込む前に小さく見せて、方向を合わせる。
 
 ## スマホ
@@ -122,6 +122,7 @@
 ```
 src/main.ts        画面の土台、タイトル、設定・用語集・ログなどのモーダル
 src/novel.ts       ノベルエンジン(メッセージ、選択肢、クイズ、牌選択、既読、オート、スキップ)
+src/progress.ts    自動保存位置・既読の照合と旧データの移行
 src/script.ts      シナリオのコマンドの型と、記述用の関数。3D演出の名前の一覧(THREE_ACTS)
 src/scenario/      各章の本文(オープニング、第1〜9章、エピローグ、応用1〜5 = adv1〜adv5.ts)。index.ts に章の並び
 src/table.ts       3Dの卓(牌を並べる、カメラ、強調、牌選択、卓のお披露目)
@@ -162,7 +163,7 @@ static/            そのまま dist/ にコピーされるもの(index.html、R
 scripts/
   shot.mjs, flow-*.mjs  ブラウザ自動操作による動作確認。ノベルを進める共通部品は play-lib.mjs
   check.ts         シナリオの検証(check:text)
-  check-match.mjs  固定した手牌による対局の回帰テスト(check:match)
+  check-match.mjs  対局の固定ケースと、例題(check-lessons.mjs)・再開位置(check-progress.mjs)の検証(check:match)
   test-text-page.mjs  本文確認ページの入力と出力のテスト(test:text-page)
   text-export.ts   シナリオ本文を読むページの生成
   sim.ts, seattest.ts   画面なしの自動対局と、主人公の席の検証
@@ -187,7 +188,7 @@ build.mjs          esbuild でバンドルし、フォント(woff2)を同梱す�
 - ノベルエンジン、卓、場、場面の初期化コマンド(`scene()` の第2引数)を変えた: その章の `play:chapter` と、変えた場面の `play:resume`
 - 作者に見せる節目: `npm run play:full`
 - 対局のコードを変えたときだけ: `sim`、`seattest`、`play:match`。対局の画面(`game.ts`、`hud.ts`、`view.ts`)だけを変えたときは、`play:match` と `play:match-panels`(`sim` と `seattest` は画面を通らない)
-- 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(引数なしと、`npm run seattest -- 600 7 advice`)と、`play:advice` の4つ(`red`・`call`・`fold`・`dama`)
+- 「ココアに聞く」(`assist.ts` の `advise`・`adviseCall`・`LINES`)を変えたとき: `seattest` を2回(引数なしと、`npm run seattest -- 600 7 advice`)と、`play:advice` の5つ(`red`・`call`・`fold`・`dama`・`ron`)
   - おすすめどおりに打った成績は、乱数シードごとに大きく振れる(1000局でも、あがりの割合が±3ポイントほど)。前と比較するときは、シードを5つ以上実行して、合わせて見る
   - セリフを追加したら、使われる文字が `adviceGlyphs` に入っているかも `seattest` が検証する
   - 判断ロジックを変えたら、`docs/OUYOU.md` の「例題に対するヒント」の表と食い違わないかも確認する(応用編は、ヒントと同じことを教える方針)

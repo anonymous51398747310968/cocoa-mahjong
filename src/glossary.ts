@@ -20,23 +20,22 @@ export const YAKU_IDS = [
   'pinfu', 'iipeikou', 'sanshoku', 'ittsu', 'toitoi', 'chiitoitsu', 'honitsu', 'chinitsu',
 ];
 
-/** 12個の役の翻(応用4の表・計算用ライブラリで確認済み)。第8章で翻を習ってから役一覧に出す */
-export const YAKU_HAN: Record<string, string> = {
-  riichi: '1翻・門前のみ',
-  menzentsumo: '1翻・門前のみ',
-  tanyao: '1翻(鳴いても1翻)',
-  yakuhai: '1翻(鳴いても1翻)',
-  pinfu: '1翻・門前のみ',
-  iipeikou: '1翻・門前のみ',
-  sanshoku: '2翻(鳴くと1翻)',
-  ittsu: '2翻(鳴くと1翻)',
-  toitoi: '2翻(鳴いても2翻)',
-  chiitoitsu: '2翻・門前のみ',
-  honitsu: '3翻(鳴くと2翻)',
-  chinitsu: '6翻(鳴くと5翻)',
-};
+// 役一覧と応用4の比較表で、同じ翻数を使う。各役の数値は門前のとき。
+export const CALL_GROUPS: { label: string; kind: 'closed' | 'same' | 'lower'; roles: Record<string, number> }[] = [
+  { label: '鳴くと消える', kind: 'closed', roles: { riichi: 1, menzentsumo: 1, pinfu: 1, iipeikou: 1, chiitoitsu: 2 } },
+  { label: '変わらない', kind: 'same', roles: { tanyao: 1, yakuhai: 1, toitoi: 2 } },
+  { label: '1翻下がる', kind: 'lower', roles: { sanshoku: 2, ittsu: 2, honitsu: 3, chinitsu: 6 } },
+];
 
-/** 役一覧に足す「ねらって作らない役」(あがったときに、たまたま付く。エピローグ後に表示) */
+export const YAKU_HAN: Record<string, string> = {};
+for (const group of CALL_GROUPS) {
+  for (const [id, n] of Object.entries(group.roles)) {
+    YAKU_HAN[id] = group.kind === 'closed' ? `${n}翻・門前のみ`
+      : group.kind === 'same' ? `${n}翻(鳴いても${n}翻)` : `${n}翻(鳴くと${n - 1}翻)`;
+  }
+}
+
+/** 役一覧に足す「ねらって作らない役」(応用5のクリア後に表示) */
 export const EXTRA_YAKU_LUCKY: ExtraYaku[] = [
   { word: '一発', han: '1翻', desc: 'リーチしてから1巡のうちにあがると付く役。途中で誰かが鳴くと消える。' },
   { word: 'ハイテイ', han: '1翻', desc: '山のいちばん最後の牌をツモってあがる([海底摸月|ハイテイモーユエ])。' },
@@ -47,7 +46,7 @@ export const EXTRA_YAKU_LUCKY: ExtraYaku[] = [
   { word: '流し満貫', han: '満貫', desc: '流局まで1・9・字牌だけを捨て続け、一度も鳴かれなかったときの特別なあがり。' },
 ];
 
-/** 役一覧に足す「ほかの役」(エピローグ後に表示) */
+/** 役一覧に足す「ほかの役」(応用4のクリア後に表示) */
 export const EXTRA_YAKU_OTHER: ExtraYaku[] = [
   { word: 'サンアンコー', han: '2翻', desc: '鳴かずに自分でそろえた刻子(暗刻)を3つ作る([三暗刻|サンアンコー])。' },
   { word: 'チャンタ', han: '2翻(鳴くと1翻)', desc: '4つの面子と雀頭のすべてに、1・9・字牌を入れる([混全帯幺九|チャンタ])。順子を1つ以上、字牌も1組以上使う。' },
@@ -156,3 +155,9 @@ export const TERMS: Record<string, Term> = {
   kyotaku: { word: '供託', read: 'キョウタク', desc: 'リーチで場に出された1000点の点棒。あがった人がもらう。流局したときは次の局にそのまま残る。', adv: true },
   chokugeki: { word: '直撃', read: 'チョクゲキ', desc: 'ねらった相手(1位の人など)から直接ロンすること。自分が増えて相手が同じだけ減るため、ロンの点数の2倍ぶん点差がちぢまる(場に出ていたリーチ棒は、もらった分だけ)。', adv: true },
 };
+
+export function rubyHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/\[([^|\]]+)\|([^\]]+)\]/g, (_, base: string, read: string) => `<span class="rb" style="--rb-n:${Array.from(base).length};--rt-n:${Array.from(read).length}">${base}<span class="rt v">${read}</span></span>`);
+}

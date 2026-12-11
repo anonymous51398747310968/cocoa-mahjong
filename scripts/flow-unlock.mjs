@@ -99,6 +99,8 @@ export default async function (page, shot, { settle }) {
   // 6. 応用編の章を開く → 応用編の見出しの文が消え、用語集の応用編の見出しの文も消える。終えた章は増えない
   await page.click(row('adv3')); await settle(300);
   if ((await head()) !== '章をひらく') fail('応用編の章で、聞く画面が出ない');
+  if (!(await page.textContent('.unlock-note')).includes('「つづきから」はこの章に変わります')) fail('再開場所が変わることを案内していない');
+  await shot('u4-progress');
   await page.click('#uOk');
   await started('adv3');
   await toTitle();

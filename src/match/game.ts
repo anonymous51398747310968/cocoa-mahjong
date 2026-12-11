@@ -22,7 +22,8 @@ import { MatchHud, tileImg, type ActButton, type SeatInfo } from './hud';
 import { matchRule, type MatchLength } from './rules';
 import { HumanSeat, type CallOptions, type SeatEvent, type TurnOptions } from './seat';
 import { MatchView, type HandSlot, type Meld, type SeatState } from './view';
-import { scoreLabel, yakuFan, yakuName } from './yaku';
+import { rubyHtml } from '../glossary';
+import { scoreLabel, yakuDescription, yakuFan, yakuName } from './yaku';
 import { localOf } from '../stage';
 
 export interface MatchSetup {
@@ -1099,7 +1100,12 @@ export class MatchGame {
     const before = [0, 1, 2, 3].map((o) => this.board.defen[o]);
     const delta = [0, 1, 2, 3].map((o) => h.fenpei[this.lOf(o)]);
     const head = `<div class="res-head"><b>${this.names[v]}</b>の${from === null ? 'ツモ' : `ロン<small>(${this.names[from]}から)</small>`}</div>`;
-    const yaku = `<ul class="yaku${h.hupai.length > 4 ? ' many' : ''}">${h.hupai.map((y) => `<li><span>${yakuName(y.name)}</span><b>${yakuFan(y.fanshu)}</b></li>`).join('')}</ul>`;
+    const yaku = `<ul class="yaku${h.hupai.length > 4 ? ' many' : ''}">${h.hupai.map((y, i) => {
+      const row = `<span>${yakuName(y.name)}</span><b>${yakuFan(y.fanshu)}</b>`;
+      return yakuDescription(y.name)
+        ? `<li><button class="yaku-help" data-id="role-${i}" aria-label="${yakuName(y.name)}、${yakuFan(y.fanshu)}の説明">${row}</button></li>`
+        : `<li>${row}</li>`;
+    }).join('')}</ul>`;
     const dora = `<div class="dora"><span>ドラ表示</span>${this.tiles(this.dora)}${h.fubaopai ? `<span>裏ドラ表示</span>${this.tiles(h.fubaopai)}` : ''}</div>`;
     // 本場とリーチ棒のぶんは点数の外で受け取るので、点数の動きと合うよう書き添える
     const extra = h.fenpei[h.l] - h.defen;
@@ -1107,7 +1113,17 @@ export class MatchGame {
     const body = `<div class="mt-res">${head}${this.handHtml(h.shoupai, true)}${dora}<div class="mid">${yaku}${pts}</div>${this.scoreRows(before, delta)}</div>`;
     // 自分のあがりは記録する。初めての役があれば、結果のあとにココアが一言
     const fresh = v === 0 ? recordWin(h.hupai) : [];
-    await this.hud.showPanel('あがり', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
+    // 説明から戻っても、記録・音・点数の更新は繰り返さない。
+    while (run === this.run) {
+      const id = await this.hud.showPanel('あがり', body, [{ id: 'next', label: '次へ', primary: true }], 'wide');
+      if (id === 'next' || run !== this.run) break;
+      const role = h.hupai[Number(id.slice('role-'.length))];
+      const desc = role && yakuDescription(role.name);
+      if (!desc) continue;
+      const note = `<div class="yaku-detail"><strong>${yakuName(role.name)}</strong>
+        <b>今回のあがりで ${yakuFan(role.fanshu)}</b><p>${rubyHtml(desc)}</p></div>`;
+      await this.hud.showPanel('あがりの解説', note, [{ id: 'back', label: '結果にもどる', primary: true }], 'first');
+    }
     if (run !== this.run) return;
     this.endScores = before.map((b, o) => b + delta[o]);
     this.refreshPanel(-1);

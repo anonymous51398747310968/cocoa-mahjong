@@ -13,6 +13,24 @@ function actions(chapter, scene) {
   return script.slice(start, end < 0 ? undefined : end).filter(c => c.t === 'three');
 }
 
+test('応用4の例と練習で、チーするとピンフが消え、タンヤオと三色同順で合計2翻になる', () => {
+  const param = Util.hule_param({ rule: matchRule(), menfeng: 1, baopai: ['z1'] });
+  for (const scene of ['kuisagari', 'test']) {
+    const tiles = actions('adv4', scene).find(c => c.act === 'lay').args.rows[0].filter(p => p !== '_');
+    const ron = tiles.pop() + '+';
+    const hand = new Shoupai(tiles);
+    const closed = Util.hule(hand, ron, param);
+    assert.equal(closed.fanshu, 4);
+    assert.ok(closed.hupai.some(y => y.name === '平和'));
+    const [a, b, c] = tiles;
+    const meld = a + '-' + b[1] + c[1];
+    const open = Shoupai.fromString(new Shoupai(tiles.slice(3)).toString() + ',' + meld);
+    const result = Util.hule(open, ron, param);
+    assert.equal(result.fanshu, 2);
+    assert.deepEqual(result.hupai.map(y => y.name).sort(), ['三色同順', '断幺九']);
+  }
+});
+
 test('応用5のオーラスで、ダマ・リーチ・赤5の有無で変わる点数を照合する', () => {
   for (const [scene, index, waits, riichi, ron, tsumo] of [
     ['oorasu', 0, ['s2', 's5'], true, 3900, 5200],

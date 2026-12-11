@@ -7,8 +7,9 @@ import { HumanSeat } from '../src/match/seat';
 import { AssistUi } from '../src/match/assist-ui';
 import { save } from '../src/state';
 import { Shoupai } from '@kobalab/majiang-core';
-import { yakuHints } from '../src/match/assist';
+import { adviseCall, yakuHints } from '../src/match/assist';
 import './check-lessons.mjs';
+import './check-progress.mjs';
 
 function deal(who, hand) {
   const player = typeof who === 'string' ? new CpuPlayer(who, 'normal', () => 0.99) : who;
@@ -36,6 +37,7 @@ test('普段はロンできない手でも、河底でロンを選べる間は�
   seat.action({ zimo: { l: 3, p: '' } });
   await new Promise(resolve => seat.action({ dapai: { l: 3, p: 'm9' } }, resolve));
   assert.equal(call?.ron, true);
+  assert.equal(call.ronTile, 'm9-');
   ui.offer(call);
   assert.doesNotMatch(info, /フリテン|役なし|ロンはできません/);
   ui.refresh();
@@ -81,3 +83,42 @@ for (const [tile, expected] of [['m1', undefined], ['m4', { fulou: 'm234-' }]]) 
     assert.deepEqual(reply(cpu, { dapai: { l: 3, p: tile } }), expected);
   });
 }
+
+test('オーラスではロンの相手・本場・リーチ棒まで含む点差を示す。見逃しは勧めない', () => {
+  const board = {
+    jushu: 3, zhuangfeng: 0, changbang: 0, lizhibang: 1, player_id: [3, 0, 1, 2],
+    defen: [33000, 26000, 22000, 18000], shan: { baopai: ['z1'], paishu: 28 },
+  };
+  const ctx = { board, shoupai: Shoupai.fromString('m234567p345s3466*'), seat: 2, rule: matchRule() };
+  function check(ronTile, reason, text) {
+    const advice = adviseCall(ctx, { ron: true, ronTile, chi: [], pon: [], kan: [] }, []);
+    assert.equal(advice.pick, 'ron');
+    assert.equal(advice.reason, reason);
+    assert.match(advice.text, text);
+  }
+  check('s2-', 'ronLead', /1800点差/);
+  check('s2+', 'ronShort', /2100点差/);
+  ctx.doubleRiichi = true;
+  check('s2+', 'ronLead', /1700点差/);
+  ctx.doubleRiichi = false;
+  board.changbang = 2;
+  check('s2+', 'ronShort', /1500点差/);
+  board.defen = [31500, 26000, 23500, 18000];
+  check('s2+', 'ronTie', /同点/);
+  check(undefined, 'ron', /ロン/);
+  ctx.rule = matchRule('hanchan');
+  check('s2+', 'ron', /ロン/);
+  board.zhuangfeng = 1;
+  check('s2+', 'ronTie', /同点/);
+  board.jushu = 2;
+  check('s2+', 'ron', /ロン/);
+});
+
+test('誰も鳴いていない最初の捨て牌でリーチするとダブルリーチとして数える。次の局には持ち越さない', () => {
+  const seat = deal(new HumanSeat(async () => {}), 'm234567p345s3466');
+  seat.action({ zimo: { l: 0, p: 'z1' } });
+  seat.action({ dapai: { l: 0, p: 'z1_*' } });
+  assert.equal(seat.assistCtx().doubleRiichi, true);
+  deal(seat, 'm234567p345s3466');
+  assert.equal(seat.assistCtx().doubleRiichi, false);
+});

@@ -28,6 +28,12 @@ const AGAIN = process.env.MATCH_AGAIN === '1';
 const RAUTO = process.env.MATCH_RAUTO !== '0';
 const PACE = Number(process.env.MATCH_PACE ?? 0.15);
 
+// 手牌の位置は舞台の座標。小さい画面で撮影する場合も同じ牌を押す。
+export async function clickHand(page, x) {
+  const stage = await page.locator('#stage').boundingBox();
+  await page.mouse.click(stage.x + stage.width * x / 1920, stage.y + stage.height * 984 / 1080);
+}
+
 /** 進行役に、仕込んだ山を使わせる(ページの中で動かす)。主人公の配牌とツモ、相手の配牌、王牌を決め、残りはでたらめ */
 export const INSTALL_RIG = (set) => {
   const g = window.__game.match.game;
@@ -431,7 +437,7 @@ export default async function (page, shot) {
           shotsTaken.add('riichi');
           await shot('match-riichi-pick');
         }
-        await page.mouse.click(ok[0].x, 984);
+        await clickHand(page, ok[0].x);
         stats.discards.mouse++;
       } else if (accept && s.acts.includes('riichi')) {
         await press('riichi');
@@ -453,14 +459,14 @@ export default async function (page, shot) {
           const i = s.slots.filter((x) => !x.drawn).indexOf(slot);
           const codes = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'IntlYen'];
           if (codes[i] === 'IntlYen') {
-            await page.mouse.click(slot.x, 984);
+            await clickHand(page, slot.x);
             stats.discards.mouse++;
           } else {
             await page.keyboard.press(codes[i]);
             stats.discards.key++;
           }
         } else {
-          await page.mouse.click(slot.x, 984);
+          await clickHand(page, slot.x);
           stats.discards.mouse++;
         }
         // 一度だけ、相手の番にメニューを開いて、進行が止まるかを見る

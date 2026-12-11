@@ -106,6 +106,7 @@ declare module '@kobalab/majiang-core' {
     protected _callback: ((reply?: Reply) => void) | undefined;
     /** ロンできる状態か(false ならフリテン)。自分が捨てたときと、待ちの牌を見送ったときに書き換わる */
     protected _neng_rong: boolean;
+    protected _diyizimo: boolean;
     action(msg: Msg, callback?: (reply?: Reply) => void): void;
     readonly shoupai: Shoupai;
     readonly he: He;
@@ -141,9 +142,9 @@ declare module '@kobalab/majiang-core' {
      * あがりの点数。rongpai はロンする牌に向きを付けたもの('m5=' など。ツモなら null で、手は引いたあとの14枚)。
      * あがりの形でなければ undefined、役が無ければ hupai が無く defen は 0
      */
-    hule(shoupai: Shoupai, rongpai: string | null, param: HuleParam): { hupai?: { name: string; fanshu: number | string }[]; fu?: number; fanshu?: number; defen: number } | undefined;
+    hule(shoupai: Shoupai, rongpai: string | null, param: HuleParam): { hupai?: { name: string; fanshu: number | string }[]; fu?: number; fanshu?: number; defen: number; fenpei?: number[] } | undefined;
     /** hule に渡す場の様子。lizhi は 1 でリーチ。baopai はドラ表示の牌 */
-    hule_param(param?: { rule?: Rule; zhuangfeng?: number; menfeng?: number; lizhi?: number; baopai?: string[]; fubaopai?: string[] | null }): HuleParam;
+    hule_param(param?: { rule?: Rule; zhuangfeng?: number; menfeng?: number; lizhi?: number; haidi?: number; changbang?: number; lizhibang?: number; baopai?: string[]; fubaopai?: string[] | null }): HuleParam;
   };
   export type HuleParam = Record<string, unknown>;
 }

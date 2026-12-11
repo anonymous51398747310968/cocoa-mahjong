@@ -1,7 +1,8 @@
 import './style.css';
+import { alignProgress } from './progress';
 import { sfx, stopAudio } from './audio';
 import { CHARS, LITE, bgImage, iconHtml } from './chars';
-import { EXTRA_YAKU_LUCKY, EXTRA_YAKU_OTHER, TERMS, YAKU_HAN, YAKU_IDS } from './glossary';
+import { CALL_GROUPS, rubyHtml, EXTRA_YAKU_LUCKY, EXTRA_YAKU_OTHER, TERMS, YAKU_HAN, YAKU_IDS } from './glossary';
 import { Novel, formatText, preloadChapter } from './novel';
 import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold } from './curtain';
 import { applyDecoVars } from './deco';
@@ -76,6 +77,7 @@ function makeTable(): Table {
 }
 const table = makeTable();
 // 前のページが遊んでいる途中で終わっていたら(スマホでの読み直しなど)、同じ場所へ戻す
+alignProgress(save, CHAPTERS);
 const booted = boot();
 table.onContextLost = noteLost;
 window.addEventListener('error', (e) => noteError(`${e.message} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`));
@@ -319,12 +321,6 @@ function renameSelf(name: string): void {
   }
 }
 
-function rubyHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/\[([^|\]]+)\|([^\]]+)\]/g, (_, base: string, read: string) => `<span class="rb" style="--rb-n:${Array.from(base).length};--rt-n:${Array.from(read).length}">${base}<span class="rt v">${read}</span></span>`);
-}
-
 /** 応用編が開いているか(エピローグを終えた。応用編の章を終えた・読んでいる途中・章セレクトで自分で開いた) */
 function advOpened(): boolean {
   return save.cleared.includes('epilogue')
@@ -336,7 +332,23 @@ function termIdsOf(cmds: Cmd[]): string[] {
   return cmds.flatMap((c) => (c.t === 'term' ? [c.id] : c.t === 'choice' ? c.options.flatMap((o) => termIdsOf(o.then)) : []));
 }
 
-function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
+/** 授業で使う比較表。未習の章や役の解放状態には触れない。 */
+function callChart(): string {
+  const groups = CALL_GROUPS.map(({ label, kind, roles }) => {
+    const rows = Object.entries(roles).map(([id, n]) => {
+      const han = kind === 'lower' ? `${n} → ${n - 1}翻` : `${n}翻`;
+      return `<li><span>${TERMS[id].word}</span><b>${han}</b></li>`;
+    });
+    return `<section class="${kind}"><h3>${label}</h3><ul>${rows.join('')}</ul></section>`;
+  });
+  return `<div class="call-chart"><p>鳴く前に、手の中の役をチェックしよう！</p>
+    <div class="call-groups">${groups.join('')}</div>
+    <p>左の列は鳴く前の翻数。右の列は「鳴く前 → 鳴いた後」だよ。</p>
+    <p class="call-example">たとえば、チーしたら　タンヤオ 1翻 ＋ 三色同順 1翻 ＝ 2翻</p></div>`;
+}
+
+type GlossaryTab = 'terms' | 'yaku' | 'calls';
+function openGlossary(tab: GlossaryTab = 'terms'): void {
   const known = new Set(save.terms);
   for (const ch of CHAPTERS) {
     if (!save.cleared.includes(ch.id)) continue;
@@ -368,6 +380,8 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
   const otherOpen = save.cleared.includes('adv4');
   const luckyOpen = save.cleared.includes('adv5');
   const showHan = known.has('han');
+  const canReviewCalls = known.has('kuisagari');
+  if (tab === 'calls' && !canReviewCalls) tab = 'terms';
   const renderExtraYaku = (list: typeof EXTRA_YAKU_LUCKY): string =>
     list.map((y) => `<div class="term"><span class="w">${y.word}</span><span class="han-badge">${y.han}</span><div class="d">${rubyHtml(y.desc)}</div></div>`).join('');
   // 章セレクトで本編を飛ばしても、応用編で習った役は各章のクリア時に表示する。
@@ -391,12 +405,13 @@ function openGlossary(tab: 'terms' | 'yaku' = 'terms'): void {
   }
   const p = openPanel(`
     <h2>役一覧・用語集</h2>
-    <div class="tabs seg"><button data-tab="terms" class="${tab === 'terms' ? 'sel' : ''}">用語集</button><button data-tab="yaku" class="${tab === 'yaku' ? 'sel' : ''}">役一覧</button></div>
-    <div class="body">${tab === 'terms' ? terms : yaku}</div>
+    <div class="tabs seg"><button data-tab="terms" class="${tab === 'terms' ? 'sel' : ''}">用語集</button><button data-tab="yaku" class="${tab === 'yaku' ? 'sel' : ''}">役一覧</button>
+      ${canReviewCalls ? `<button data-tab="calls" class="${tab === 'calls' ? 'sel' : ''}">鳴きと翻</button>` : ''}</div>
+    <div class="body">${tab === 'calls' ? callChart() : tab === 'terms' ? terms : yaku}</div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`);
   // 用語集と役一覧で、画面の大きさを変えない(設定と同じ。タブを替えたときに、タブの列が上下に動かないように)
   p.classList.add('tall');
-  p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => openGlossary(b.dataset.tab as 'terms' | 'yaku')));
+  p.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => openGlossary(b.dataset.tab as GlossaryTab)));
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
 
@@ -426,7 +441,8 @@ function openMenu(): void {
     </div>
     <div class="foot"><button class="btn primary" id="pClose">とじる</button></div>`, true);
   p.querySelector('#mSettings')!.addEventListener('click', openSettings);
-  p.querySelector('#mGloss')!.addEventListener('click', () => openGlossary());
+  p.querySelector('#mGloss')!.addEventListener('click', () =>
+    openGlossary(!match.active && save.progress?.chapter === 'adv4' && save.progress.scene === 'kuisagari' ? 'calls' : 'terms'));
   p.querySelector('#mTitle')!.addEventListener('click', () => { closePanel(); novel.abort(); resetCurtain(); endMatch(); showTitle(); });
   p.querySelector('#pClose')!.addEventListener('click', closePanel);
 }
@@ -504,7 +520,7 @@ function askUnlock(id: string): void {
     <h2>章をひらく</h2>
     <div class="body center">
       <div class="unlock-name">${ch.title}</div>
-      <div class="unlock-note">この章は、まだ開いていません。<br>前の章をとばして、ここから遊びますか？</div>
+      <div class="unlock-note">この章は、まだ開いていません。<br>前の章をとばして、ここから遊びますか？${save.progress ? '<br>「つづきから」はこの章に変わります。' : ''}</div>
     </div>
     <div class="foot"><button class="btn" id="pClose">やめる</button><button class="btn primary" id="uOk">ひらいて遊ぶ</button></div>`, true);
   p.querySelector('#pClose')!.addEventListener('click', openChapters);

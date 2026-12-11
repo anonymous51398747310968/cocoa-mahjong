@@ -23,7 +23,10 @@ try {
 const shotDir = process.env.SHOT_DIR ?? path.join(os.tmpdir(), 'shots');
 fs.mkdirSync(shotDir, { recursive: true });
 // URL_SUFFIX='#lite1' のように、URL のうしろに付けるものを渡せる(スマホ向けの軽い読み方を、PC の開き方で確かめるとき)
-const url = pathToFileURL(path.resolve(process.argv[2])).href + (process.env.URL_SUFFIX ?? '');
+const entry = fs.realpathSync(process.argv[2]);
+const fixture = process.env.SHOT_HTTP === '1';
+const url = (fixture ? 'http://127.0.0.1/' + encodeURIComponent(path.basename(entry)) : pathToFileURL(entry).href)
+  + (process.env.URL_SUFFIX ?? '');
 const launch = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] };
 if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
 else if (fs.existsSync('/usr/bin/google-chrome')) launch.executablePath = '/usr/bin/google-chrome';
@@ -35,10 +38,15 @@ const page = await browser.newPage({ viewport: { width: vw, height: vh }, ...(pr
 const fast = !process.env.SLOW;
 if (fast) await page.addInitScript(() => { window.__fastTest = true; });
 const errors = [];
+const missingAssets = new Set();
 // 画像やBGMが置かれていないときの「ファイルが無い」は想定どおりなので数えない
 // 「does not belong to this context」は、WebGL を止めて戻す確かめ(flow-gpu.mjs)で、three.js が消えたものを捨てようとして出る(害はない)
 const expected = (t) => t.includes('ERR_FILE_NOT_FOUND') || t.includes('ReadPixels') || t.includes('does not belong to this context');
-page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !expected(m.text())) errors.push(m.type() + ': ' + m.text()); });
+page.on('console', m => {
+  if (m.type() !== 'error' && m.type() !== 'warning') return;
+  if (m.text().includes('404 (Not Found)') && missingAssets.has(m.location().url)) return;
+  if (!expected(m.text())) errors.push(m.type() + ': ' + m.text());
+});
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 // 確認版(dist-web)はフォントを CDN から読む。こちらの環境からは届かないので、手元の @fontsource から返す
 // (どのフォルダから動かしても見つかるよう、このファイルの場所から node_modules を探す)
@@ -50,6 +58,19 @@ await page.route('https://cdn.jsdelivr.net/npm/@fontsource/**', async (route) =>
   const type = file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
   await route.fulfill({ status: 200, body: fs.readFileSync(file), headers: { 'content-type': type, 'access-control-allow-origin': '*' } });
 });
+// ファイルの直接表示ができない環境向け。サーバーを起動せず、ビルド済みの同じフォルダだけを返す。
+if (fixture) {
+  const root = path.dirname(entry) + path.sep;
+  await page.route('http://127.0.0.1/**', route => {
+    const name = decodeURIComponent(new URL(route.request().url()).pathname);
+    const file = path.resolve(root, '.' + name);
+    if (!file.startsWith(root) || !fs.existsSync(file) || !fs.realpathSync(file).startsWith(root) || !fs.statSync(file).isFile()) {
+      if (/^\/(assets|props|lite)\//.test(name)) missingAssets.add(route.request().url());
+      return route.fulfill({ status: 404 });
+    }
+    return route.fulfill({ path: file });
+  });
+}
 await page.goto(url);
 await page.waitForSelector('#title.on', { timeout: 15000 });
 await page.waitForTimeout(fast ? 100 : 800);
