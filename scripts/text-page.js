@@ -141,6 +141,10 @@
     add: 'この行の後ろに、新しい行を足す。話す人をえらんで、文を書く。',
     memo: '「もっとやわらかく」「この説明は前に出したい」のように、してほしいことを書く。',
   };
+  // 選択肢・問題の選択肢・牌えらびの文は、ゲームが書いた文字をそのまま出す(記法も改行も変換しない)
+  var HELP_RAW = 'ここは、書いた文字がそのまま画面に出る。ふりがな・強調・{n}・改行は使えない。';
+  var MARKUP = /\{n\}|\{name\}|\[[^|\]]+\|[^\]]+\]|\*|\n/;
+  function rawText() { return kind === 'edit' && now.t !== 'msg'; }
   var LIMIT = { msg: [26, 26, 24], choice: [18], quiz: [13] };
   function mine() { return edits.filter(function (x) { return now && sameTarget(x, now); }); }
   function dirty() { return !!now && kind !== 'del' && $('edTx').value !== init; }
@@ -166,7 +170,7 @@
     $('edWhoRow').hidden = k !== 'add';
     $('edTx').hidden = k === 'del';
     $('edC').hidden = k === 'del' || k === 'memo';
-    $('edH').textContent = HELP[k];
+    $('edH').textContent = rawText() ? HELP_RAW : HELP[k];
     $('edTx').placeholder = k === 'memo' ? 'してほしいこと' : k === 'add' ? '足す行の文' : '';
     init = k === 'edit' ? (old ? old.text : now.src) : k === 'memo' ? (old ? old.text : '') : '';
     $('edTx').value = init;
@@ -176,6 +180,7 @@
   function count() {
     var box = $('edC'), lim = kind === 'add' ? LIMIT.msg : LIMIT[now.t];
     box.textContent = '';
+    if (rawText() && MARKUP.test($('edTx').value)) box.appendChild(el('span', 'over', '記法と改行は、ここでは使えない'));
     if (kind === 'del' || kind === 'memo' || !lim) return;
     var ls = lengths($('edTx').value);
     ls.forEach(function (len, i) {

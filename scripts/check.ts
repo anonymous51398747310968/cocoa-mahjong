@@ -14,6 +14,12 @@ let bad = 0;
 let count = 0;
 const plain = (s: string): string =>
   s.replace(/\{n\}/g, 'ＮＮＮＮＮＮちゃん').replace(/\{name\}/g, 'ＮＮＮＮＮＮ').replace(/\[([^|\]]+)\|[^\]]+\]/g, '$1').replace(/\*/g, '');
+// 選択肢・クイズの選択肢・牌選択の文は、textContent でそのまま表示される(novel.ts の choose と pick)。
+// {n}、[字|よみ]、*強調* を書くと、記号のまま画面に出る
+const MARKUP = /\{n\}|\{name\}|\[[^|\]]+\|[^\]]+\]|\*/;
+function raw(text: string, kind: string, at: string): void {
+  if (MARKUP.test(text) || text.includes('\n')) { bad++; console.log(`${kind}に、変換されない記法か改行がある ${at}: ${text}`); }
+}
 
 function walk(cmds: Cmd[], where: string): void {
   cmds.forEach((c, i) => {
@@ -31,14 +37,17 @@ function walk(cmds: Cmd[], where: string): void {
     } else if (c.t === 'choice') {
       c.options.forEach((o, j) => {
         if (Array.from(o.label).length > 18) { bad++; console.log(`選択肢が長い ${at}: ${o.label}`); }
+        raw(o.label, '選択肢', at);
         walk(o.then, `${at}.${j}`);
       });
     } else if (c.t === 'quiz') {
       if (c.options.filter((o) => o.ok).length !== 1) { bad++; console.log(`正解が1つではない ${at}`); }
       // 問題の選択肢は卓の場面で横に3つ並ぶので、1行に収まる長さにする
       for (const o of c.options) if (Array.from(o.label).length > 13) { bad++; console.log(`問題の選択肢が長い ${at}: ${o.label}`); }
+      for (const o of c.options) raw(o.label, '問題の選択肢', at);
       walk(c.hint, `${at}.hint`);
     } else if (c.t === 'pick') {
+      raw(c.prompt, '牌選択の文', at);
       walk(c.hint, `${at}.hint`);
     } else if (c.t === 'term' && !TERMS[c.id]) {
       bad++; console.log(`用語集に無い ${at}: ${c.id}`);
