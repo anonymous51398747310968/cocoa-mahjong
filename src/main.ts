@@ -1,7 +1,8 @@
 import './style.css';
+import { createTitleB } from './title-b';
 import { alignProgress } from './progress';
 import { sfx, stopAudio } from './audio';
-import { CHARS, LITE, bgImage, iconHtml } from './chars';
+import { CHARS, LITE, iconHtml } from './chars';
 import { CALL_GROUPS, rubyHtml, EXTRA_YAKU_LUCKY, EXTRA_YAKU_OTHER, TERMS, YAKU_HAN, YAKU_IDS } from './glossary';
 import { Novel, formatText, preloadChapter } from './novel';
 import { closeCurtain, mountCurtain, openCurtain, resetCurtain, skipCurtainHold } from './curtain';
@@ -19,7 +20,7 @@ import { warmGlyphs, waitGlyphs } from './fonts';
 import { ASSIST_GLYPHS } from './match/assist-ui';
 import { LINE_GLYPHS } from './match/lines';
 import { RECORD_GLYPHS, recordsHtml } from './match/records';
-import { clearTileTextures, preloadTileFont, tileDataUrl, tileFontReady } from './tiles';
+import { clearTileTextures, preloadTileFont, tileFontReady } from './tiles';
 import { BUILD, boot, clearLog, logEvents, mark, noteError, noteLost, storage, takeTitleNote, type LogEvent } from './runlog';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -542,41 +543,14 @@ function showTitle(): void {
   const tr = ++titleRun;
   mark('title');
   const t = $('title');
-  const face = (c: string): string => tileDataUrl(c, false);
-  const codes = ['m1', 'p1', 's1', 'z1', 'z5', 'z6', 'z7', 'p5', 's3', 'm9', 'z2', 'p8', 's7', 'z4'];
-  const floats = codes.map((c, i) => {
-    const w = 70 + ((i * 37) % 60);
-    const left = (i * 7.1 + 3) % 100;
-    const d = 16 + ((i * 5) % 14);
-    const dl = -((i * 3.7) % 24);
-    const r0 = -20 + ((i * 23) % 40);
-    return `<div class="ft" style="left:${left}%;--w:${w}px;--d:${d}s;--dl:${dl}s;--r0:${r0}deg;--r1:${r0 + (i % 2 ? 50 : -50)}deg"><img src="${face(c)}" alt=""></div>`;
-  }).join('');
-  const letters = Array.from('まーじゃん教室').map((c) => `<span>${c}</span>`).join('');
-  // ロゴのまわりの星: [横, 縦, 大きさ, 色, 出る時間]
-  const twinkles = ([[-650, -40, 64, '#f48aa8', 0.7], [-560, 120, 40, '#f0b429', 0.85], [640, -70, 54, '#f0b429', 0.75], [700, 90, 38, '#f48aa8', 0.9], [-300, -150, 34, '#9fdcb4', 0.95], [330, -150, 40, '#9fdcb4', 1.0]] as const)
-    .map(([x, y, sz, c, d]) => `<i class="tw" style="--x:${x}px;--y:${y}px;--s:${sz}px;--c:${c};--d:${d}s">✦</i>`).join('');
-  const ic = (d: string): string => `<svg viewBox="0 0 32 32">${d}</svg>`;
-  const html = `
-    <div class="rays"></div>
-    <div class="float-tiles">${floats}</div>
-    <div class="logo">${twinkles}<div class="small">ココア先生の</div><div class="big">${letters}</div><div class="tag">はじめての麻雀レッスン</div></div>
-    <div class="menu">
-      <button class="main" id="tNew">${ic('<path d="M10 6l16 10-16 10z"/>')}はじめから</button>
-      <button id="tCont" ${save.progress ? '' : 'disabled'}>${ic('<path d="M9 4h14v24l-7-6-7 6z"/>')}つづきから</button>
-      <button id="tChap">${ic('<path d="M5 7h9a3 3 0 013 3v16a3 3 0 00-3-3H5zM27 7h-7a3 3 0 00-3 3v16a3 3 0 013-3h7z"/>')}章セレクト</button>
-      <button id="tFree">${ic('<rect x="8" y="4" width="16" height="24" rx="4"/><circle cx="16" cy="16" r="4"/>')}フリー対局</button>
-      <button id="tGloss">${ic('<path d="M7 5h16a2 2 0 012 2v20H9a2 2 0 01-2-2zM12 11h8M12 16h8"/>')}役一覧・用語集</button>
-      <button id="tSet">${ic('<circle cx="16" cy="16" r="4.5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5L25 25M25 7l-3.5 3.5M10.5 21.5L7 25"/>')}設定</button>
-    </div>
-    <div class="foot">${document.documentElement.dataset.build === 'web' ? '確認版　' : ''}オープニング〜エピローグ・応用編、フリー対局(東風戦・半荘戦)を遊べます</div>
-    ${titleNotes()}`;
-  // 字を読み終えてから出す(読み終わる前に出すと、代わりの字から入れ替わって見える)
-  const probe = document.createElement('div');
-  probe.innerHTML = html;
-  const deco = (probe.querySelector('.logo')?.textContent ?? '') + (probe.querySelector('.menu')?.textContent ?? '');
-  const small = ['.foot', '.notes'].map((q) => probe.querySelector(q)?.textContent ?? '').join('');
-  void waitGlyphs(small, deco).then(() => { if (tr === titleRun) showTitleNow(t, html); });
+  void createTitleB({
+    canContinue: !!save.progress,
+    lite: LITE,
+    web: document.documentElement.dataset.build === 'web',
+    notes: titleNotes(),
+  }, waitGlyphs).then((screen) => {
+    if (tr === titleRun) showTitleNow(t, screen);
+  });
 }
 
 /** タイトルに出す知らせ。保存ができない環境と、読み直しでタイトルに戻ったとき */
@@ -630,12 +604,8 @@ function openDiag(): void {
   p.querySelector('#pClose')!.addEventListener('click', () => { sfx('select'); closePanel(); });
 }
 
-function showTitleNow(t: HTMLElement, html: string): void {
-  t.innerHTML = html;
-  void bgImage('title').then((url) => {
-    t.style.backgroundImage = url ? `url("${url}")` : '';
-    t.classList.toggle('has-image', !!url);
-  });
+function showTitleNow(t: HTMLElement, screen: HTMLElement): void {
+  t.replaceChildren(screen);
   t.classList.add('on');
   $('world').classList.remove('playing');
   // 次に遊ぶ章の絵を、タイトルを見ているあいだに読んでおく

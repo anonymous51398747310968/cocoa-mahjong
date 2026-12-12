@@ -57,7 +57,8 @@
 作者は確認版を iPhone でも遊ぶ。ブラウザの自動テストと実機での速度・発熱・メモリの確認は分けて記録する。
 
 - **スマホでは軽量画像を読み込む(`chars.ts` の `LITE`)。** iPhone では、元のサイズの立ち絵25枚をデコードして保持すると、メモリ不足でページが落ちた。タッチ操作の端末で画面の短辺が 1024 以下のときは、`static/lite/<元と同じパス>.webp` を読み込み、プリロードでは画像をデコードしない(立ち絵は表示の直前にデコードする)。
-  - **元の画像(`static/assets/`、`static/props/`)を差し替えたら、`python3 scripts/make-lite.py` で軽量画像も作り直す。** 実行しないと、スマホだけ前の絵のままになる(食い違っていると、ビルド時に ★ の行で知らせる)。
+  - **元のPNG画像(`static/assets/`、`static/props/`)を差し替えたら、`python3 scripts/make-lite.py` で軽量画像も作り直す。** 実行しないと、スマホだけ前の絵のままになる(食い違っていると、ビルド時に ★ の行で知らせる)。
+  - タイトルB案のWebPはこの変換の対象外。`src/title-b.ts` が `LITE` に合わせて `static/props/title-b/` の `poster.webp` と `logo.webp`、または各 `-lite.webp` を選ぶ。旧素材案内の `bg/title.png` は使わない。タイトルの5人は背景に合成済みで、会話用の立ち絵を替えても変わらない。タイトルにも反映するときは元のレイヤーから通常・軽量両方の背景を書き出す。
   - 画像を読み込む経路を追加するときは、`chars.ts` の `probe` を通す(通さないと、スマホでも元のサイズの画像を読み込む)。
   - PC で確認するときは、`URL_SUFFIX='#lite1'` を付けて `shot.mjs` を実行する。
 - **スマホを縦に持っているときは、ステージを90度回転して表示する(`main.ts` の `fit`、`stage.ts`)。** 回転中は、ブラウザの座標(`clientX/Y`、`getBoundingClientRect`)とステージ内の向きが一致しない。押された位置とステージや卓の中の位置を相互に変換するときは、`stage.ts` の `localOf`・`clientOf`・`shownWidth`・`localDelta` を通す(自分で `getBoundingClientRect` から計算しない)。`#stage` の外に要素を置かない(回転しないため)。
@@ -121,6 +122,8 @@
 
 ```
 src/main.ts        画面の土台、タイトル、設定・用語集・ログなどのモーダル
+src/title-b.ts     タイトルB案の文言・画像・アイコン。各ボタンを押したときの処理は main.ts
+src/title-b.css    タイトルB案の配置・色・押したときの反応
 src/novel.ts       ノベルエンジン(メッセージ、選択肢、クイズ、牌選択、既読、オート、スキップ)
 src/progress.ts    自動保存位置・既読の照合と旧データの移行
 src/script.ts      シナリオのコマンドの型と、記述用の関数。3D演出の名前の一覧(THREE_ACTS)
@@ -155,7 +158,7 @@ src/croptool.ts    顔枠の調整(作者用。確認版でタイトルから設
 src/window-design.ts メッセージ枠の大きさ・位置・話者ごとの色。作者が「ウィンドウの調整」で決めた値を書き込む
 src/wintool.ts     ウィンドウの調整(作者用。確認版の、設定の「開発用」から開く)
 src/testmode.ts    動作確認用の高速モード(window.__fastTest)。自動操作だけが使う
-src/style.css      見た目すべて。ステージは 1920×1080 で作り、ウィンドウに合わせて拡縮する
+src/style.css      共通の見た目。ステージは 1920×1080 で作り、ウィンドウに合わせて拡縮する
 static/            そのまま dist/ にコピーされるもの(index.html、README、assets/、props/、lite/)
   assets/          作者の画像
   props/           生成した小物画像(tippybread.png と chess.png は作者の絵)と、生成した背景(props/bg/)

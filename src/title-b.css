@@ -1,0 +1,115 @@
+/* B案。#stage の拡縮と縦持ち回転は main.ts の fit() に一任する。 */
+.tb-screen {
+  position: absolute; inset: 0; isolation: isolate; overflow: hidden;
+  background: linear-gradient(130deg, #84d9bf, #ffb4bd 50%, #ffdf88);
+  color: #704145;
+  font-family: var(--f-deco, "Mochiy Pop One", "Yu Gothic", Meiryo, sans-serif);
+  font-weight: 400; font-synthesis: none; -webkit-font-smoothing: antialiased;
+}
+.tb-screen, .tb-screen * , .tb-screen *::after, .tb-screen *::before { box-sizing: border-box; }
+.tb-screen img:not([hidden]) { display: block; width: 100%; height: auto; }
+.tb-poster, .tb-brand, .tb-caption { position: absolute; pointer-events: none; }
+.tb-poster { inset: 0; }
+.tb-brand {
+  left: 495px; top: 423px; width: 930px; margin: 0; transform: rotate(-1.3deg);
+  filter: drop-shadow(0 3px 0 white) drop-shadow(0 13px 1px #9d51375c) drop-shadow(0 12px 28px #643c291e);
+}
+.tb-brand span { display: none; }
+.tb-brand.tb-text-logo span {
+  display: block; margin: 108px auto 0; padding: 36px 16px; border-radius: 55px;
+  color: #70302a; background: #fff9e7; font-size: 60px; line-height: 1.35; text-align: center;
+}
+.tb-caption {
+  left: 50%; top: 797px; width: 499px; height: 64px;
+  transform: translateX(-50%) rotate(-1.3deg);
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 28px; letter-spacing: 4px; text-align: center;
+  filter: drop-shadow(0 5px 0 #75372e38);
+}
+.tb-caption span {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 62px; padding: 0 8px 3px 12px;
+  background: linear-gradient(#29bfb6, #14877e); border-radius: 25px; border: 4px solid white;
+  box-shadow: 0 3px 0 #146960, inset 0 0 0 3px #33c6bd; text-shadow: 0 2px 0 #197166;
+}
+.tb-caption::before, .tb-caption::after {
+  content: ""; position: absolute; width: 108px; height: 59px; background: #097772; z-index: -1;
+  clip-path: polygon(0 0, 100% 8%, 100% 100%, 0 92%, 25% 49%);
+}
+.tb-caption::before { left: -63px; top: 15px; transform: rotate(-5deg); }
+.tb-caption::after { right: -63px; top: 14px; transform: scaleX(-1) rotate(-5deg); }
+
+/* 文字・当たり判定・アイコンは各ボタンの中に収める。 */
+.tb-menu {
+  position: absolute; left: 46px; right: 46px; top: 899px;
+  display: grid; grid-template-columns: 332px 299px 289px 292px 354px 172px;
+  gap: 18px; align-items: center;
+}
+.tb-menu button {
+  appearance: none; -webkit-appearance: none; margin: 0; padding: 0; height: 110px;
+  position: relative; display: flex; justify-content: center; align-items: center; gap: 10px;
+  font: inherit; font-size: 33px; line-height: 1; letter-spacing: 0; white-space: nowrap;
+  color: #704145; border-radius: 38px; border: 4px solid #fff;
+  background: linear-gradient(white 44%, #fff7ef);
+  box-shadow: 0 7px 0 #dba572, inset 0 -6px #ffe7d0, 0 10px 12px #8c464328, 0 0 0 2px #edaf6b;
+  cursor: pointer; touch-action: manipulation; transition: transform .14s ease-out, filter .14s ease-out;
+}
+.tb-menu button::after {
+  content: ""; position: absolute; inset: 4px; border: 2px solid #f6d1aa; border-radius: 30px;
+  pointer-events: none;
+}
+.tb-menu button span { padding-bottom: 4px; }
+.tb-menu svg { display: block; flex: none; width: 40px; height: 40px; }
+.tb-menu #tNew {
+  color: white; text-shadow: 0 3px 0 #bf244e; font-size: 38px; height: 120px; border-radius: 41px;
+  background: linear-gradient(#ff968b 0%, #ff607a 37%, #f53560 70%, #eb275a);
+  box-shadow: 0 8px 0 #bc254c, inset 0 -6px 0 #c31f4c30, 0 10px 16px #e0525173, 0 0 0 3px #f7766c;
+}
+.tb-menu #tNew::after { border-color: #ffc78e; border-radius: 33px; }
+.tb-menu #tNew svg { width: 45px; height: 45px; filter: drop-shadow(0 3px 0 #d82b50); }
+.tb-menu #tCont svg { color: #f5a233; }
+.tb-menu #tChap svg { color: #6baacf; }
+.tb-menu #tFree svg { color: #0a9d8e; }
+.tb-menu #tGloss svg { color: #9c77c3; }
+.tb-menu #tSet svg { color: #ae735b; }
+.tb-menu #tNew i {
+  position: absolute; pointer-events: none;
+  background: #fff3a1; clip-path: polygon(50% 4%,62% 36%,95% 50%,62% 62%,50% 96%,38% 62%,5% 50%,38% 36%);
+}
+.tb-menu #tNew i:nth-of-type(1) { left: 23px; top: 11px; width: 23px; height: 28px; }
+.tb-menu #tNew i:nth-of-type(2) { left: 283px; top: 65px; width: 21px; height: 25px; background: #fff4b2; }
+.tb-menu #tNew i:nth-of-type(3) { left: 294px; top: 52px; width: 10px; height: 12px; background: #fffcef; }
+.tb-menu button:disabled {
+  cursor: default; color: #867b78; background: #f4efec; filter: grayscale(.75); opacity: .78;
+  box-shadow: 0 5px 0 #b7aaa4, inset 0 -4px #e7dfd9, 0 0 0 2px #c6afa0;
+}
+.tb-menu button:focus-visible { outline: 6px solid #164f74; outline-offset: 5px; }
+@media (hover: hover) {
+  .tb-menu button:enabled:hover { transform: translateY(-6px); filter: saturate(1.2) brightness(1.035); }
+}
+.tb-menu button:enabled:active { transform: translateY(4px) scale(.985); filter: brightness(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .tb-menu button { transition: none; }
+  .tb-menu button:enabled:is(:hover,:active) { transform: none; }
+}
+
+/* 通常時は提案画像と同じ構成。保存に関する通知はボタンより上に置く。 */
+.tb-summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tb-web, .tb-notice {
+  position: absolute; font-family: var(--f-main, "Yu Gothic", Meiryo, sans-serif);
+  font-weight: 800; pointer-events: none;
+}
+.tb-web {
+  right: 30px; top: 828px; font-size: 23px; padding: 5px 18px; border-radius: 25px;
+  background: #6c453a; color: #fffdfa; box-shadow: 0 2px 0 white;
+}
+.tb-notice {
+  top: 18px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 1780px;
+  padding: 10px 28px; border: 2px solid #ebbc82; border-radius: 25px; background: #fffffff7;
+  box-shadow: 0 6px 16px #5f2b3236; text-align: center; color: #723b33; font-size: 26px; line-height: 1.42;
+}
+.tb-screen .tb-notice .notes {
+  position: static; padding: 0; border: 0; box-shadow: none; background: none;
+  font: inherit; color: inherit; overflow-wrap: anywhere;
+}
+
